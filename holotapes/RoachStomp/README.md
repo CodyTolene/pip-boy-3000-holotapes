@@ -13,8 +13,8 @@
 
 **Contributors**
 
-- Artwork and sprites by discord member
-  [@Goji](https://discord.com/users/1548148273674723470). THANK YOU!
+- Artwork and sprites by discord member @Goji. THANK YOU! See his artwork at
+  [reddit](https://www.reddit.com/user/gojiboy69/).
 
 ### Description
 
@@ -32,8 +32,6 @@ the roaches and save the vault!
 An AI assistant was used for detecting issues, improving comments for the
 community to use as a reference, and checking written code against the best
 practices in `agents.md`.
-
-An AI assistant was used to generate the visual assets used in this game.
 
 ### License(s)
 
