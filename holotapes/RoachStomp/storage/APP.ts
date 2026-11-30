@@ -1,6 +1,6 @@
 // =============================================================================
 //  Name: RoachStomp
-//  Author: @tylerjbartlett
+//  Author: @PizzaSquirel
 //  License: CC-BY-NC-4.0
 //  Repository: https://github.com/tylerjbartlett/pip-boy-3000a-holotapes
 // =============================================================================
