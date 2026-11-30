@@ -377,7 +377,7 @@
   function setLanes(count: number): void {
     lanes = [];
     dirtyLanes = [];
-    laneSpawnTimeouts = undefined as never;
+    laneSpawnTimeouts = [];
     for (let i = 0; i < count; i++) lanes.push(null);
     for (let i = 0; i < count; i++) dirtyLanes.push(0);
     for (let i = 0; i < count; i++) laneSpawnTimeouts.push(undefined);
@@ -411,7 +411,7 @@
         if (laneSpawnTimeouts[i] != null) clearTimeout(laneSpawnTimeouts[i]);
       }
     }
-    laneSpawnTimeouts = [];
+    laneSpawnTimeouts = undefined as never;
 
     saveHighScore();
     drawGameOverScreen();
