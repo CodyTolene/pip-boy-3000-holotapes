@@ -508,6 +508,33 @@ interface EspruinoUtils {
    * Handy for reinterpreting a binary string read from disk.
    */
   toArrayBuffer(data: string | ArrayBuffer | Uint8Array): ArrayBuffer;
+  /**
+   * Wraps native machine code as a callable function. With `data`, the code
+   * is copied into a flat string kept alive by the returned function and
+   * `addr` is an offset into it (1 for Thumb code at its start); without,
+   * `addr` is an absolute address. `signature` is C-like, e.g.
+   * `'int(int,int,int)'`. Bad code crashes or reboots the device.
+   */
+  nativeCall(
+    addr: number,
+    signature: string,
+    data?: string,
+  ): (...args: number[]) => number;
+  /**
+   * Memory address of a value's data. With `flatAddress`, returns 0 unless
+   * the data is one contiguous block (flat string, or a typed array backed
+   * by one), which native code can then read or write directly. Flat blocks
+   * are never moved by defragmentation.
+   */
+  getAddressOf(
+    value: string | ArrayBuffer | Uint8Array | Uint16Array | Int32Array,
+    flatAddress?: boolean,
+  ): number;
+  /**
+   * Converts hue, saturation and brightness (each 0..1) to a colour.
+   * `format` 16 returns RGB565, 24 returns 0xRRGGBB.
+   */
+  HSBtoRGB(hue: number, sat: number, bri: number, format?: number): number;
   /** Returns a Uint8Array view of the data without copying when possible. */
   toUint8Array(data: string | ArrayBuffer | Uint8Array | number[]): Uint8Array;
   /** Converts a value to a JS string, like `JSON.stringify` but for code. */
@@ -576,6 +603,17 @@ interface SerialPort {
   removeAllListeners(event?: string): void;
   /** Configures the port (baud rate etc.). */
   setup(baudrate?: number, options?: object): void;
+  /**
+   * Makes this port the JavaScript console (REPL). While a port is the
+   * console its incoming bytes are typed into the REPL and its `data`
+   * listeners never fire, so an app that wants raw binary from `USB` moves
+   * the console elsewhere (e.g. `LoopbackA.setConsole(true)`) and must call
+   * `USB.setConsole()` in `remove()` to give it back.
+   *
+   * @param force When true, the console stays here even if another device
+   *   connects. Omit it when restoring USB so normal auto-switching resumes.
+   */
+  setConsole(force?: boolean): void;
 }
 
 /**
@@ -583,6 +621,14 @@ interface SerialPort {
  * to companion software running on the computer the Pip-Boy is plugged into.
  */
 declare const USB: SerialPort;
+/**
+ * Software loopback serial pair: bytes written to one come out of the other.
+ * Mainly useful as somewhere to park the console while an app reads raw
+ * binary from {@link USB}.
+ */
+declare const LoopbackA: SerialPort;
+/** The other end of {@link LoopbackA}. */
+declare const LoopbackB: SerialPort;
 
 interface Math {
   /**
