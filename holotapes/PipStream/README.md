@@ -13,9 +13,14 @@
 
 Streams your computer's screen, or a single window, to the Pip-Boy over USB. A
 companion app on the computer captures the picture, dithers it down to the
-Pip-Boy's four shades and sends it over the USB cable. Only the rows
-that changed since the last frame are sent, so mostly-still content such as
-menus, documents and desktops updates much faster than full-motion video.
+Pip-Boy's four shades and sends it over the USB cable. Only what changed since
+the last frame is sent, so mostly-still content such as menus, documents and
+desktops updates much faster than full-motion video.
+
+The picture fills the whole 480x320 screen and travels as a compressed stream
+that small native code on the Pip-Boy (`PIPDEC.BIN`) draws straight to the
+screen. With **Turbo USB** it also receives the stream straight from the USB
+hardware, several times faster than Espruino's own USB handling.
 
 ### Requirements
 
@@ -32,7 +37,8 @@ menus, documents and desktops updates much faster than full-motion video.
 
 1. Install the holotape on the Pip-Boy and plug the Pip-Boy into the computer
    with a USB cable.
-2. Close any Pip-Boy.com, Espruino Web IDE, or TWC upgrade page tabs connected to the Pip-Boy. Only one program can use the USB connection at a time.
+2. Close any Pip-Boy.com, Espruino Web IDE, or TWC upgrade page tabs connected
+   to the Pip-Boy. Only one program can use the USB connection at a time.
 3. Open PipStream on the Pip-Boy. It shows `WAITING FOR PC`.
 4. In the PipStreamApp folder, run `python pipstream.py`.
 5. Pick the Pip-Boy's port under **Device** and click **Connect**.
@@ -59,42 +65,43 @@ sent, and how long capture, processing and sending took.
 
 **Output**
 
-| Resolution | How the Pip-Boy draws it  | Data per frame | Speed    |
-| ---------- | ------------------------- | -------------- | -------- |
-| 480x320    | Copied straight to screen | 37.5 KB        | Sharpest |
-| 400x266    | Scaled x1.2               | 26 KB          |          |
-| 360x240    | Scaled x1.33              | 21 KB          |          |
-| 320x213    | Scaled x1.5               | 16.6 KB        |          |
-| 240x160    | Doubled                   | 9.4 KB         |          |
-| 160x106    | Tripled                   | 4.1 KB         | Fastest  |
+The output is always the full 480x320 screen. **Compressed stream** (on by
+default) sends only the bytes that changed, run-length encoded. Turn it off to
+use the 1.0 row-based method ("row mode"). **Turbo USB** (on by default)
+receives the compressed stream with native code; turn it off to send it as
+Espruino packets instead.
 
 **Fit** chooses how the source is shaped to the screen: letterbox (black bars),
 crop to fill, or stretch.
 
 **Image**
 
-- **Dither**: Bayer 4x4, 8x8 or 2x2, Floyd-Steinberg, or none. Bayer keeps still
-  areas identical from frame to frame, so fewer rows need sending.
+- **Dither**: Bayer 2x2 (default), 4x4 or 8x8, Floyd-Steinberg, or none. Bayer
+  keeps still areas identical from frame to frame, so fewer rows need sending.
   Floyd-Steinberg looks smoother on a still image but shimmers in motion, which
   makes nearly every row change.
 - **Brightness**, **contrast**, **gamma** and **invert**, with a reset button.
 
 **Debug**
 
-- **Send only changed rows**: skip rows that match the previous frame.
-- **Flip once per frame**: show each frame all at once (no tearing) instead of
-  band by band. Has no effect at 240x160 and 160x106.
-- **Merge row gaps up to**: join nearby changed rows into one band.
+Each setting has a short explanation under it in the app.
+
+- **Send only changes**: skip what matches the previous frame.
+- **Flip once per frame** (row mode): show each frame all at once (no tearing)
+  instead of band by band.
+- **Merge row gaps up to** (row mode): join nearby changed rows into one band.
 - **Full refresh every**: resend the whole frame every few seconds.
-- **Lines in flight**, **max fps** and **max bytes per line**: tune the USB
-  link.
+- **Lines in flight**, **max capture fps** and **max bytes per line**: tune the
+  USB link and the PC's capture rate.
 
 ### Performance
 
-The USB link carries roughly 60 to 75 KB of picture data per second. When most
-of the picture changes every frame, expect about 1.5 to 2 frames per second at
-480x320 and around 6 at 240x160. When only part of the picture changes, it is
-much faster, because only the changed rows are sent.
+With Turbo USB the compressed stream can move around 900 KB per second, so
+drawing on the Pip-Boy becomes the limit: expect around 25 to 30 frames per
+second for games and video. Without Turbo USB it moves about 200 KB per second.
+Row mode carries roughly 60 to 75 KB of picture data per second, about 1.5 to 2
+frames per second when most of the picture changes. Mostly-still content is much
+faster with any method.
 
 ### Notes
 
@@ -103,6 +110,12 @@ much faster, because only the changed rows are sent.
 - If the companion app is closed or the cable is pulled mid-stream, the Pip-Boy
   keeps showing the last frame until you exit the holotape.
 - The companion app is Windows only for now.
+- The compressed stream draws with the colours of your Pip-Boy's theme, worked
+  out the same way the Pip-Boy OS does.
+- `PIPDEC.BIN` is compiled from C; its source is `storage/PIPDEC.c` in this
+  folder, with the build steps in its header.
+- While Turbo USB is streaming, the Pip-Boy's USB console is busy; the companion
+  app hands it back when you stop streaming.
 
 ### Credits
 

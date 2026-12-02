@@ -1,3 +1,16 @@
+2.0.0 (2026-12-02)
+- New compressed stream for 480x320: only the bytes that changed are sent,
+  run-length encoded, as raw binary Espruino packets, and a small native
+  decoder (PIPDEC.BIN) draws them straight to the screen. Typically several
+  times faster than 1.0.0 for video.
+- Turbo USB: the native code takes the USB data connection from Espruino in
+  short sessions and receives the compressed stream straight from the USB
+  hardware, decoding it as it arrives (around 900 KB/s instead of 200 KB/s).
+  Falls back to packets when turned off in the companion app.
+- Output is now always the full 480x320 screen: the smaller, upscaled sizes
+  were removed (with the compressed stream they were no faster).
+- Rows-over-console streaming is kept as a fallback ("row mode").
+
 1.0.0 (2026-11-23)
 - Initial release.
 - Streams a PC screen or window to the Pip-Boy over USB, driven by the

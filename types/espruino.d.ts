@@ -508,6 +508,33 @@ interface EspruinoUtils {
    * Handy for reinterpreting a binary string read from disk.
    */
   toArrayBuffer(data: string | ArrayBuffer | Uint8Array): ArrayBuffer;
+  /**
+   * Wraps native machine code as a callable function. With `data`, the code
+   * is copied into a flat string kept alive by the returned function and
+   * `addr` is an offset into it (1 for Thumb code at its start); without,
+   * `addr` is an absolute address. `signature` is C-like, e.g.
+   * `'int(int,int,int)'`. Bad code crashes or reboots the device.
+   */
+  nativeCall(
+    addr: number,
+    signature: string,
+    data?: string,
+  ): (...args: number[]) => number;
+  /**
+   * Memory address of a value's data. With `flatAddress`, returns 0 unless
+   * the data is one contiguous block (flat string, or a typed array backed
+   * by one), which native code can then read or write directly. Flat blocks
+   * are never moved by defragmentation.
+   */
+  getAddressOf(
+    value: string | ArrayBuffer | Uint8Array | Uint16Array | Int32Array,
+    flatAddress?: boolean,
+  ): number;
+  /**
+   * Converts hue, saturation and brightness (each 0..1) to a colour.
+   * `format` 16 returns RGB565, 24 returns 0xRRGGBB.
+   */
+  HSBtoRGB(hue: number, sat: number, bri: number, format?: number): number;
   /** Returns a Uint8Array view of the data without copying when possible. */
   toUint8Array(data: string | ArrayBuffer | Uint8Array | number[]): Uint8Array;
   /** Converts a value to a JS string, like `JSON.stringify` but for code. */

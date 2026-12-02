@@ -2,7 +2,7 @@
   "id": "pipstream",
   "name": "PipStream",
   "author": "@AidansLab",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Streams your PC's screen or any window to the Pip-Boy over USB, using the PipStream companion app on the computer.",
   "icon": "storage/PIPSTREAM.png",
   "previews": [],
@@ -13,6 +13,10 @@
     {
       "pipboy": "HOLO/PIPSTREAM/APP.JS",
       "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/PIPSTREAM/PIPDEC.BIN",
+      "source": "storage/PIPDEC.bin"
     }
   ],
   "storageOptional": []
