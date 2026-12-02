@@ -1,6 +1,6 @@
 // =============================================================================
 //  Name: RoachStomp
-//  Author: @tylerjbartlett
+//  Author: @PizzaSquirel
 //  License: CC-BY-NC-4.0
 //  Repository: https://github.com/tylerjbartlett/pip-boy-3000a-holotapes
 // =============================================================================
@@ -377,7 +377,7 @@
   function setLanes(count: number): void {
     lanes = [];
     dirtyLanes = [];
-    laneSpawnTimeouts = undefined as never;
+    laneSpawnTimeouts = [];
     for (let i = 0; i < count; i++) lanes.push(null);
     for (let i = 0; i < count; i++) dirtyLanes.push(0);
     for (let i = 0; i < count; i++) laneSpawnTimeouts.push(undefined);
@@ -411,7 +411,7 @@
         if (laneSpawnTimeouts[i] != null) clearTimeout(laneSpawnTimeouts[i]);
       }
     }
-    laneSpawnTimeouts = [];
+    laneSpawnTimeouts = undefined as never;
 
     saveHighScore();
     drawGameOverScreen();
@@ -609,7 +609,7 @@
     h.setColor(3)
       .setFontMonofonto18()
       .setFontAlign(1, 1)
-      .drawString(APP_VERSION, 160, 115);
+      .drawString(APP_VERSION, 450, 300);
 
     h.setColor(0).fillRect(165, 257, 315, 290);
     h.setColor(1)
