@@ -13,9 +13,9 @@
 
 Streams your computer's screen, or a single window, to the Pip-Boy over USB. A
 companion app on the computer captures the picture, dithers it down to the
-Pip-Boy's four shades and sends it over the USB cable. Only the rows
-that changed since the last frame are sent, so mostly-still content such as
-menus, documents and desktops updates much faster than full-motion video.
+Pip-Boy's four shades and sends it over the USB cable. Only the rows that
+changed since the last frame are sent, so mostly-still content such as menus,
+documents and desktops updates much faster than full-motion video.
 
 ### Requirements
 
@@ -32,7 +32,8 @@ menus, documents and desktops updates much faster than full-motion video.
 
 1. Install the holotape on the Pip-Boy and plug the Pip-Boy into the computer
    with a USB cable.
-2. Close any Pip-Boy.com, Espruino Web IDE, or TWC upgrade page tabs connected to the Pip-Boy. Only one program can use the USB connection at a time.
+2. Close any Pip-Boy.com, Espruino Web IDE, or TWC upgrade page tabs connected
+   to the Pip-Boy. Only one program can use the USB connection at a time.
 3. Open PipStream on the Pip-Boy. It shows `WAITING FOR PC`.
 4. In the PipStreamApp folder, run `python pipstream.py`.
 5. Pick the Pip-Boy's port under **Device** and click **Connect**.
