@@ -576,6 +576,17 @@ interface SerialPort {
   removeAllListeners(event?: string): void;
   /** Configures the port (baud rate etc.). */
   setup(baudrate?: number, options?: object): void;
+  /**
+   * Makes this port the JavaScript console (REPL). While a port is the
+   * console its incoming bytes are typed into the REPL and its `data`
+   * listeners never fire, so an app that wants raw binary from `USB` moves
+   * the console elsewhere (e.g. `LoopbackA.setConsole(true)`) and must call
+   * `USB.setConsole()` in `remove()` to give it back.
+   *
+   * @param force When true, the console stays here even if another device
+   *   connects. Omit it when restoring USB so normal auto-switching resumes.
+   */
+  setConsole(force?: boolean): void;
 }
 
 /**
@@ -583,6 +594,14 @@ interface SerialPort {
  * to companion software running on the computer the Pip-Boy is plugged into.
  */
 declare const USB: SerialPort;
+/**
+ * Software loopback serial pair: bytes written to one come out of the other.
+ * Mainly useful as somewhere to park the console while an app reads raw
+ * binary from {@link USB}.
+ */
+declare const LoopbackA: SerialPort;
+/** The other end of {@link LoopbackA}. */
+declare const LoopbackB: SerialPort;
 
 interface Math {
   /**

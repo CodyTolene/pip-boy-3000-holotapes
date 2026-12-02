@@ -1,0 +1,7 @@
+1.0.0 (2026-11-23)
+- Initial release.
+- Streams a PC screen or window to the Pip-Boy over USB, driven by the
+  PipStream companion app (https://github.com/AidansLab/PipStreamApp).
+- Six output resolutions from 480x320 down to 160x106, all filling the screen.
+- Only rows that changed since the last frame are sent and redrawn.
+- Turns off the screen scan effect while open and restores it on exit.
