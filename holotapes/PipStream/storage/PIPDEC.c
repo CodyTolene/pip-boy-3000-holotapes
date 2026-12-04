@@ -17,30 +17,72 @@
  * register accesses into host_cmd/host_dat/host_rd/host_wr calls, for
  * testing on a PC against a simulated LCD and USB controller.
  *
- * Stream format. Frame data is 2bpp msb-first, `rb` bytes per row (W/4),
- * H rows, raster order. A stream is a sequence of byte ops:
- *   0x00-0x3F  literal: n = op+1 (1..64) bytes follow
- *   0x40-0x7F  repeat:  n = (op&63)+3 (3..66), one byte follows
- *   0x80-0xBF  skip:    n = (op&63)+1 (1..64) bytes left as they are
+ * Stream format. The frame is a sequence of units in raster order, `rb`
+ * units per row, H rows. 2bpp (the theme's 4 shades): a unit is a byte of
+ * 4 pixels, msb-first, rb = W/4. 16bpp: a pixel, RGB565 as 2 bytes
+ * little-endian, rb = W.
+ * A stream is a sequence of byte ops counting units:
+ *   0x00-0x3F  literal: n = op+1 (1..64) units follow
+ *   0x40-0x7F  repeat:  n = (op&63)+3 (3..66), one unit follows
+ *   0x80-0xBF  skip:    n = (op&63)+1 (1..64) units left as they are
  *   0xC0-0xFF  skip:    n = (((op&63)<<8)|next)+1 (1..16384)
- * A stream may start anywhere in the frame (a byte offset).
+ * A stream may start anywhere in the frame (a unit offset).
  *
  *   int pipdec(int op, int tbl, int unused)
  *   tbl -> int32 P[16]:
  *     P[0] src address   P[1] src length (bytes)
- *     P[2] palette address: 8 x RGB565, [0..3] even screen rows,
- *          [4..7] odd screen rows (ops 0, 3)
- *     P[3] row bytes (W/4)   P[4] rows (H)
+ *     P[2] palette address, RGB565 (ops 0, 3). 2bpp: 8 entries, [0..3]
+ *          even screen rows, [4..7] odd screen rows; VQ: the codebook
+ *          and a row buffer (see 'V' frames)
+ *     P[3] units per row (rb)   P[4] rows (H)
  *     P[5] screen x (px)     P[6] screen y (px)
  *     P[7] dst address       P[8] dst capacity (op 2)
  *     P[9] prev frame address, 0 = key frame (op 2)
- *     P[10] frame byte offset the stream starts at (ops 0/1)
+ *     op 3 (timing, sent to the PC as "PS jsgap end start wait len pk
+ *     ready\n" at the start of each session, about the one before): P[9]
+ *     in: time JS spent between the last session and this one, in 0.1 ms;
+ *     P[7], P[8] in/out: how long the last session took to hand USB back
+ *     / to start, in microseconds; P[0] out: time spent waiting for USB
+ *     packets while receiving frame data (us); P[1] out: session length
+ *     (us); P[10] out: packets received + 65536 * packets that were
+ *     already waiting in the FIFO when asked for
+ *     P[10] frame unit offset the stream starts at (ops 0/1)
  *     P[11] session length in ms (op 3)
  *     P[12] out: frames decoded in the session (op 3)
+ *     P[13] bits per pixel: 2 (or 0) or 16 (op 1: 2 only)
  *   op 0: decode src stream straight to the LCD at (x, y)
  *   op 1: decode src stream into the frame at dst (skip leaves dst as is)
  *   op 2: encode frame src (vs prev) into dst; returns length or -1
  *   op 3: turbo session (below); returns 0 (time up), 1 (PC quit) or < 0
+ *   op 6: returns the address the code is running at (to tell RAM from
+ *         flash: Espruino copies `data` given to E.nativeCall into RAM, but
+ *         E.nativeCall(address + 1, sig) runs code in place, e.g. in a
+ *         Storage file in internal flash)
+ *   op 7: as op 0, for an RGB565 pixel stream (below)
+ *   op 8: as op 0, for a 2x2 VQ frame body (below)
+ *
+ * 2x2 VQ ('V' frames, 16bpp only). The frame is in 2x2 pixel blocks,
+ * (W/2) x (H/2), raster order; the offset is a block number. The body:
+ * a flag byte (1 = a codebook follows: 255 entries of 4 RGB565 pixels,
+ * top-left, top-right, bottom-left, bottom-right, little-endian, 2040
+ * bytes, kept at P[2] for later frames), then runs: skip (varint, blocks
+ * left as they are; 0 for the first), count (varint), then `count` blocks:
+ * an index byte, or 255 and the block's 4 pixels raw (8 bytes). P[2] must
+ * have room for 1024 + W/2 halfwords: after the codebook, a row buffer for
+ * the bottom rows (a run's top row is drawn first, then its bottom row).
+ *
+ * RGB565 pixel stream ('R' frames, 16bpp only). The frame is a sequence of
+ * segments, each: skip (varint, pixels left as they are; 0 for the first,
+ * which starts at the given offset), count (varint), then ops drawing
+ * exactly `count` pixels. Varints are 7 bits a byte, low first, high bit =
+ * more. The decoder keeps the last pixel (r, g, b) across segments, starting
+ * from 0 each frame; differences wrap (mod 32/64/32):
+ *   0x00-0x7F  dg = (op>>4)-4, dr = dg/2 + ((op>>2)&3)-2, db = dg/2 + (op&3)-2
+ *   0x80-0xBF  dg = (op&63)-32, next byte: dr = dg/2 + (hi nibble)-8,
+ *              db = dg/2 + (lo nibble)-8   (dg/2 rounds down)
+ *   0xC0-0xFD  the last pixel again, (op-0xBF) times (1..62)
+ *   0xFE       a raw pixel: 2 bytes, little-endian
+ *
  *
  * Turbo session (op 3). Espruino's USB driver takes one 64-byte packet per
  * 1 ms frame (~64 KB/s). The session turns the USB interrupt off, takes the
@@ -48,8 +90,13 @@
  * (~900 KB/s measured), then hands everything back as Espruino's HAL left
  * it. Protocol, all on the USB serial port:
  *   Pip -> PC  0xA5  credit: send one message now
- *   PC -> Pip  6-byte header: 'F', 0, offset (u16 LE), length (u16 LE),
- *              then `length` stream bytes, decoded to the LCD as they come
+ *   PC -> Pip  6-byte header: 'F', hi, offset (u16 LE), length (u16 LE),
+ *              then `length` stream bytes, decoded to the LCD as they come;
+ *              offset in units, length in bytes; hi holds bits 16-19 of
+ *              the offset (low nibble) and of the length (high nibble)
+ *          or  'R', as 'F' but an RGB565 pixel stream (below; offset
+ *              in pixels)
+ *          or  'V', as 'F' but a 2x2 VQ frame (below; offset in blocks)
  *          or  'N', 0, 0, 0, 0, 0: nothing new (answer within ~2 s)
  *          or  'Q', 0, 0, 0, 0, 0: stop turbo (session returns 1)
  *   Pip -> PC  0xA6  session over (after time up, quit or an error); the
@@ -121,6 +168,10 @@ typedef struct {
   const unsigned char *p, *e;
   int left, usb, fail, armed;
   unsigned last, idle;
+  /* receive timing (turbo): in frame data (mid), packets, packets already
+   * waiting, cycles spent polling an empty FIFO */
+  int mid, pk, ready;
+  unsigned wait;
   unsigned pkt[16];
 } Src;
 
@@ -131,6 +182,8 @@ static void arm(void) {
 
 /* Waits for the next EP3 OUT data packet. 0 on failure (S->fail set). */
 static int refill(Src *S) {
+  unsigned t0 = 0;
+  int waited = 0;
   if (!S->usb) { S->fail = -7; return 0; }
   for (;;) {
     unsigned gi = RD(GINTSTS);
@@ -146,11 +199,18 @@ static int refill(Src *S) {
         continue;
       }
       if (!bc) continue;
+      S->pk++;
+      if (!waited) S->ready++;
+      else if (S->mid) S->wait += RD(CYCCNT) - t0;
       for (i = 0; i < (bc + 3) >> 2; i++) S->pkt[i] = RD(RXFIFO);
       S->p = (const unsigned char *)S->pkt;
       S->e = S->p + bc;
       S->last = RD(CYCCNT);
       return 1;
+    }
+    if (!waited) {
+      waited = 1;
+      t0 = RD(CYCCNT);
     }
     if (RD(CYCCNT) - S->last > S->idle) { S->fail = -7; return 0; }
   }
@@ -162,11 +222,20 @@ static inline __attribute__((always_inline)) int nb(Src *S) {
   return *S->p++;
 }
 
-/* Decodes S->left stream bytes from frame offset p0 into dst (RAM) or,
+/* Reads one frame unit: a byte, or with us 2 an RGB565 pixel (LE). */
+static inline __attribute__((always_inline)) int nu(Src *S, int us) {
+  int a = nb(S);
+  if (us == 2) a |= nb(S) << 8;
+  return a;
+}
+
+/* Decodes S->left stream bytes from frame unit p0 into dst (RAM) or,
  * with dst 0, to the LCD. Returns the frame offset reached. */
 static int decode(Src *S, const int *P, int p0, unsigned char *dst) {
   const unsigned short *pal = (const unsigned short *)P[2];
-  int rb = P[3], H = P[4], X = P[5], Y = P[6], wpx = rb * 4;
+  int bpp = (P[13] & 255) == 16 ? 16 : 2;
+  int ppb = bpp == 2 ? 4 : 1, us = bpp == 16 ? 2 : 1;
+  int rb = P[3], H = P[4], X = P[5], Y = P[6], wpx = rb * ppb;
   int total = rb * H, p = p0;
   if (p < 0 || p > total) p = total;
   int row = p / rb, col = p - row * rb;
@@ -191,10 +260,10 @@ static int decode(Src *S, const int *P, int p0, unsigned char *dst) {
     n = rep ? (c & 63) + 3 : c + 1;
     int v = 0;
     if (rep) {
-      if (S->left <= 0) break;
-      v = nb(S);
-    } else if (n > S->left)
-      n = S->left; /* truncated literal: use what is there */
+      if (S->left < us) break;
+      v = nu(S, us);
+    } else if (n * us > S->left)
+      n = S->left / us; /* truncated literal: use what is there */
     if (dst) {
       while (n > 0 && p < total) { dst[p++] = (unsigned char)(rep ? v : nb(S)); n--; }
       while (n-- > 0 && !rep) (void)nb(S); /* clipped by `total` */
@@ -204,14 +273,18 @@ static int decode(Src *S, const int *P, int p0, unsigned char *dst) {
     while (n > 0 && p < total) {
       if (!open) {
         if (col == 0) { win(X, X + wpx - 1, Y + row, Y + H - 1); single = 0; }
-        else { win(X + col * 4, X + wpx - 1, Y + row, Y + row); single = 1; }
+        else { win(X + col * ppb, X + wpx - 1, Y + row, Y + row); single = 1; }
         open = 1;
       }
-      int b = rep ? v : nb(S);
-      DATW(pr[(b >> 6) & 3]);
-      DATW(pr[(b >> 4) & 3]);
-      DATW(pr[(b >> 2) & 3]);
-      DATW(pr[b & 3]);
+      int b = rep ? v : nu(S, us);
+      if (bpp == 16)
+        DATW((unsigned short)b);
+      else {
+        DATW(pr[(b >> 6) & 3]);
+        DATW(pr[(b >> 4) & 3]);
+        DATW(pr[(b >> 2) & 3]);
+        DATW(pr[b & 3]);
+      }
       n--; p++;
       if (++col == rb) {
         col = 0; row++;
@@ -219,33 +292,186 @@ static int decode(Src *S, const int *P, int p0, unsigned char *dst) {
         if (single) open = 0;
       }
     }
-    while (n-- > 0 && !rep) (void)nb(S); /* clipped by `total` */
+    while (n-- > 0 && !rep) (void)nu(S, us); /* clipped by `total` */
   }
   return p;
 }
 
-/* Sends one byte on CDC IN and waits for the host to collect it. Leaves
- * DIEPINT3.XFRC set, so the HAL's DataIn sees a finished transfer. */
-static int send_byte(unsigned v) {
-  unsigned t = RD(CYCCNT);
+static int varint(Src *S) {
+  int v = 0, sh = 0, c;
+  do {
+    if (S->left <= 0) return v;
+    c = nb(S);
+    v |= (c & 127) << sh;
+    sh += 7;
+  } while ((c & 128) && sh < 28);
+  return v;
+}
+
+/* Decodes an RGB565 pixel stream (format above) from frame pixel p0 to
+ * the LCD. */
+static void qdecode(Src *S, const int *P, int p0) {
+  int rb = P[3], H = P[4], X = P[5], Y = P[6];
+  int total = rb * H, p = p0, r = 0, g = 0, b = 0;
+  unsigned short pix = 0;
+  if (p < 0 || p > total) p = total;
+  while (S->left > 0 && !S->fail) {
+    int cnt, row, col, open = 0, single = 0;
+    p += varint(S);
+    cnt = varint(S);
+    if (p > total) p = total;
+    if (cnt > total - p) cnt = total - p;
+    row = p / rb;
+    col = p - row * rb;
+    while (cnt > 0 && S->left > 0 && !S->fail) {
+      int c = nb(S), n = 1;
+      if (c < 0xC0) {
+        int dg, dr, db;
+        if (c < 0x80) {
+          dg = (c >> 4) - 4;
+          dr = ((c >> 2) & 3) - 2;
+          db = (c & 3) - 2;
+        } else {
+          int d = nb(S);
+          dg = (c & 63) - 32;
+          dr = (d >> 4) - 8;
+          db = (d & 15) - 8;
+        }
+        dr += dg >> 1;
+        db += dg >> 1;
+        r = (r + dr) & 31;
+        g = (g + dg) & 63;
+        b = (b + db) & 31;
+        pix = (unsigned short)((r << 11) | (g << 5) | b);
+      } else if (c < 0xFE)
+        n = c - 0xBF;
+      else if (c == 0xFE) {
+        pix = (unsigned short)nb(S);
+        pix |= (unsigned short)(nb(S) << 8);
+        r = pix >> 11;
+        g = (pix >> 5) & 63;
+        b = pix & 31;
+      } else {
+        S->fail = -6;
+        break;
+      }
+      if (n > cnt) n = cnt;
+      cnt -= n;
+      p += n;
+      while (n-- > 0) {
+        if (!open) {
+          if (col == 0) { win(X, X + rb - 1, Y + row, Y + H - 1); single = 0; }
+          else { win(X + col, X + rb - 1, Y + row, Y + row); single = 1; }
+          open = 1;
+        }
+        DATW(pix);
+        if (++col == rb) {
+          col = 0;
+          row++;
+          if (single) open = 0;
+        }
+      }
+    }
+  }
+}
+
+/* Decodes a 2x2 VQ frame body (format above) from block p0 to the LCD. */
+static void vdecode(Src *S, const int *P, int p0) {
+  unsigned short *cb = (unsigned short *)P[2], *rowb = cb + 1024;
+  int bw = P[3] >> 1, bh = P[4] >> 1, X = P[5], Y = P[6];
+  int total = bw * bh, p = p0, i;
+  if (p < 0 || p > total) p = total;
+  if (S->left > 0 && nb(S) == 1)
+    for (i = 0; i < 255 * 4 && S->left > 0; i++) {
+      int lo = nb(S);
+      cb[i] = (unsigned short)(lo | (nb(S) << 8));
+    }
+  while (S->left > 0 && !S->fail) {
+    int cnt;
+    p += varint(S);
+    cnt = varint(S);
+    if (p > total) p = total;
+    if (cnt > total - p) cnt = total - p;
+    while (cnt > 0 && S->left > 0 && !S->fail) {
+      int row = p / bw, col = p - row * bw, n = bw - col, x0;
+      if (n > cnt) n = cnt;
+      x0 = X + col * 2;
+      win(x0, x0 + n * 2 - 1, Y + row * 2, Y + row * 2 + 1);
+      for (i = 0; i < n; i++) {
+        unsigned short a, b;
+        int k = nb(S);
+        if (k == 255) {
+          a = (unsigned short)nb(S); a |= (unsigned short)(nb(S) << 8);
+          b = (unsigned short)nb(S); b |= (unsigned short)(nb(S) << 8);
+          rowb[2 * i] = (unsigned short)nb(S);
+          rowb[2 * i] |= (unsigned short)(nb(S) << 8);
+          rowb[2 * i + 1] = (unsigned short)nb(S);
+          rowb[2 * i + 1] |= (unsigned short)(nb(S) << 8);
+        } else {
+          const unsigned short *e = cb + k * 4;
+          a = e[0];
+          b = e[1];
+          rowb[2 * i] = e[2];
+          rowb[2 * i + 1] = e[3];
+        }
+        DATW(a);
+        DATW(b);
+      }
+      for (i = 0; i < 2 * n; i++) DATW(rowb[i]);
+      p += n;
+      cnt -= n;
+    }
+  }
+}
+
+/* Sends one packet (1..64 bytes) on CDC IN and waits for the host to
+ * collect it. Leaves DIEPINT3.XFRC set, so the HAL's DataIn sees a
+ * finished transfer. */
+static int send_pkt(const unsigned char *b, int n) {
+  unsigned t = RD(CYCCNT), words = (unsigned)(n + 3) >> 2, i;
   while (RD(DIEPCTL3) & EPENA)
     if (RD(CYCCNT) - t > 20 * MS) return -2;
   WR(DIEPINT3, 1u);
-  WR(DIEPTSIZ3, (1u << 19) | 1u);
+  WR(DIEPTSIZ3, (1u << 19) | (unsigned)n);
   WR(DIEPCTL3, RD(DIEPCTL3) | EPENA | CNAK);
-  while ((RD(DTXFSTS3) & 0xFFFF) < 1)
+  while ((RD(DTXFSTS3) & 0xFFFF) < words)
     if (RD(CYCCNT) - t > 20 * MS) return -2;
-  WR(TXFIFO3, v);
+  for (i = 0; i < words; i++) {
+    unsigned w = 0, k;
+    for (k = 0; k < 4; k++)
+      if ((int)(i * 4 + k) < n) w |= (unsigned)b[i * 4 + k] << (8 * k);
+    WR(TXFIFO3, w);
+  }
   while (!(RD(DIEPINT3) & 1u))
     if (RD(CYCCNT) - t > 50 * MS) return -5;
   return 0;
 }
 
+static int send_byte(unsigned v) {
+  unsigned char b = (unsigned char)v;
+  return send_pkt(&b, 1);
+}
+
+/* Appends " <v>" in decimal to b at n; returns the new length. */
+static int put_num(unsigned char *b, int n, unsigned v) {
+  unsigned char d[10];
+  int k = 0;
+  b[n++] = ' ';
+  do {
+    d[k++] = (unsigned char)('0' + v % 10);
+    v /= 10;
+  } while (v && k < 10);
+  while (k) b[n++] = d[--k];
+  return n;
+}
+
 static int session(int *P) {
   Src S;
   int status = 0, frames = 0;
+  unsigned t_in, t_end = 0;
   WR(DEMCR, RD(DEMCR) | (1u << 24)); /* cycle counter on */
   WR(DWT_CTRL, RD(DWT_CTRL) | 1u);
+  t_in = RD(CYCCNT);
   int irq = (RD(ISER2) >> 3) & 1;
   WR(ICER2, 1u << 3); /* USB interrupt off: the HAL no longer runs */
 #ifndef HOST
@@ -256,7 +482,28 @@ static int session(int *P) {
   S.p = S.e = 0;
   S.usb = 1;
   S.fail = 0;
-  status = send_byte(0xA5);
+  S.mid = 0;
+  S.pk = 0;
+  S.ready = 0;
+  S.wait = 0;
+  {
+    /* Timing of the gap before this session (see P[7..9] above). */
+    unsigned char ln[40];
+    int n = 0;
+    ln[n++] = 'P';
+    ln[n++] = 'S';
+    n = put_num(ln, n, (unsigned)P[9]);
+    n = put_num(ln, n, (unsigned)P[7]);
+    n = put_num(ln, n, (unsigned)P[8]);
+    n = put_num(ln, n, (unsigned)P[0]);
+    n = put_num(ln, n, (unsigned)P[1]);
+    n = put_num(ln, n, (unsigned)P[10] & 0xFFFF);
+    n = put_num(ln, n, (unsigned)P[10] >> 16);
+    ln[n++] = '\n';
+    status = send_pkt(ln, n);
+  }
+  if (!status) status = send_byte(0xA5);
+  P[8] = (int)((RD(CYCCNT) - t_in) / 168u);
   if (status) goto handback;
   if (!armed0) arm();
   for (;;) {
@@ -279,18 +526,30 @@ static int session(int *P) {
       break;
     }
     if (hd[0] == 'Q') { status = 1; break; }
-    if (hd[0] == 'F') {
-      S.left = hd[4] | (hd[5] << 8);
+    if (hd[0] == 'F' || hd[0] == 'R' || hd[0] == 'V') {
+      int off = hd[2] | (hd[3] << 8) | ((hd[1] & 15) << 16);
+      S.left = hd[4] | (hd[5] << 8) | ((hd[1] >> 4) << 16);
       S.idle = 200 * MS;
-      decode(&S, P, hd[2] | (hd[3] << 8), 0);
-      while (S.left > 0 && !S.fail) (void)nb(&S); /* past the frame end */
-      if (S.fail) { status = S.fail; break; }
+      S.mid = 1;
+      if (hd[0] == 'R')
+        qdecode(&S, P, off);
+      else if (hd[0] == 'V')
+        vdecode(&S, P, off);
+      else
+        decode(&S, P, off, 0);
       frames++;
+      while (S.left > 0 && !S.fail) (void)nb(&S); /* past the frame end */
+      S.mid = 0;
+      if (S.fail) { status = S.fail; break; }
     } else if (hd[0] != 'N') { status = -6; break; }
     if (RD(CYCCNT) - start >= dur) break;
     status = send_byte(0xA5);
     if (status) goto handback;
   }
+  t_end = RD(CYCCNT);
+  P[0] = (int)(S.wait / 168u);
+  P[1] = (int)((t_end - start) / 168u);
+  P[10] = (S.pk & 0xFFFF) | (S.ready << 16);
   if (status < 0 && status != -2 && status != -5) {
     /* Swallow whatever is still coming, so it cannot reach the console. */
     S.idle = 100 * MS;
@@ -350,6 +609,7 @@ handback:
 #endif
   if (irq) WR(ISER2, 1u << 3);
   P[12] = frames;
+  P[7] = t_end ? (int)((RD(CYCCNT) - t_end) / 168u) : 0;
   return status;
 }
 
@@ -423,14 +683,31 @@ static int encode(const int *P) {
 
 int pipdec(int op, int tbl, int unused) {
   int *P = (int *)tbl;
+  Src S;
   (void)unused;
   if (op == 3) return session(P);
   if (op == 2) return encode(P);
-  Src S;
+  if (op == 6) {
+#ifdef HOST
+    return 0;
+#else
+    int pc;
+    __asm__ volatile("mov %0, pc" : "=r"(pc));
+    return pc;
+#endif
+  }
   S.p = (const unsigned char *)P[0];
   S.e = S.p + P[1];
   S.left = P[1];
   S.usb = 0;
   S.fail = 0;
+  if (op == 7) {
+    qdecode(&S, P, P[10]);
+    return S.fail;
+  }
+  if (op == 8) {
+    vdecode(&S, P, P[10]);
+    return S.fail;
+  }
   return decode(&S, P, P[10], op == 1 ? (unsigned char *)P[7] : 0);
 }
