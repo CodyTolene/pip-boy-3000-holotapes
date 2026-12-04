@@ -11,6 +11,11 @@
 - [Pip-Boy.com](https://www.Pip-Boy.com)
 - [Join the Discord!](https://discord.gg/UKpv9bk5Yj)
 
+**Contributors**
+
+- Artwork and sprites by discord member @Goji. THANK YOU! See his artwork at
+  [reddit](https://www.reddit.com/user/gojiboy69/).
+
 ### Description
 
 Radroaches are swarming the vault and all you've got is your trusty boot. Stomp
@@ -27,8 +32,6 @@ the roaches and save the vault!
 An AI assistant was used for detecting issues, improving comments for the
 community to use as a reference, and checking written code against the best
 practices in `agents.md`.
-
-An AI assistant was used to generate the visual assets used in this game.
 
 ### License(s)
 
