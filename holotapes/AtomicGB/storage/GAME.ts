@@ -505,14 +505,16 @@
         260,
       )
       .drawString(
-        (S!.z ? (S!.p ? 'RAM PAGED' : 'RAM RESIDENT') : 'NO CART RAM') +
-          '  ' +
-          ['FULL', 'BALANCED', 'LOW POWER'][app.pm] +
-          '  FREE ' +
+        // Short words and single spaces: the long form ran off both edges
+        // of the glass on a real device. Cart RAM, performance, free blocks.
+        (S!.z ? (S!.p ? 'PAGED' : 'RESIDENT') : 'NO RAM') +
+          ' ' +
+          ['FULL', 'BAL', 'LOW'][app.pm] +
+          ' FREE ' +
           fb +
           '>' +
           process.memory(false).free +
-          '  RUN ' +
+          ' RUN ' +
           pr +
           'x' +
           mr.toFixed(0) +

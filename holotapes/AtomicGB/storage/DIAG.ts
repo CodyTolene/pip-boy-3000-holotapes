@@ -145,6 +145,35 @@
               ? p.length + ' @ 0x' + E.getAddressOf(p, true).toString(16)
               : 'NONE'),
         );
+        // The audio queue, for game sound later. Lots of 268 samples of
+        // silence (one Game Boy frame at 16 kHz) go in: four plain, then one
+        // with overlap. The free space after each says whether a lot is
+        // added after the one before, replaces it or is mixed over it, and
+        // the time says what a frame of sound would cost. The first run of
+        // this sent two plain lots and read 13568>13568>13300, which fits
+        // both adding and replacing, because the first lot of all doesn't
+        // take queue space. Four settle it. It has its own catch so the
+        // steps after it still run.
+        try {
+          b = new Uint8Array(536);
+          p = 'AUDIO ' + Pip.audioGetFree();
+          for (i = 0; i < 4; i++) {
+            t = getTime();
+            Pip.audioStartVar(b, { encoding: 16, sampleRate: 16000 });
+            t = (getTime() - t) * 1000;
+            p += '>' + Pip.audioGetFree();
+          }
+          Pip.audioStartVar(b, {
+            encoding: 16,
+            sampleRate: 16000,
+            overlap: true,
+          });
+          add(p + ' OV ' + Pip.audioGetFree() + ' IN ' + t.toFixed(1));
+          Pip.audioStop();
+        } catch (e) {
+          add('AUDIO FAILED: ' + e);
+        }
+        b = undefined;
         p = '';
         st = 2;
       } else if (st == 2) {
