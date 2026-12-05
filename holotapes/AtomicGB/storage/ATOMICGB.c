@@ -26,7 +26,10 @@
  *     arg    the length of that table in words (must be >= TABLE_WORDS)
  *
  * Return value: >= 0 is a status, < 0 is an error. Details for errors are in
- * the table (T_ERR_CODE, T_ERR_ADDR, T_WANT_PAGE).
+ * the table (T_ERR_CODE, T_ERR_ADDR, T_WANT_PAGE, T_SLOT, T_RAM_WANT, ...).
+ *
+ * ABI 2 (ABI 1 had a ROM miss that poisoned the state and a caller-managed
+ * cache with no page map)
  *
  * Status codes
  *    0 ST_OK          done
@@ -45,54 +48,94 @@
  *   -4 ERR_STATE       state buffer null, misaligned or too small
  *   -5 ERR_CTX         context buffer null, misaligned or too small
  *   -6 ERR_ROM_BUF     ROM cache buffers null, misaligned, too small, or a
- *                      page size or slot count out of range
+ *                      page size, slot count or ROM length out of range
  *   -7 ERR_RAM_BUF     cart RAM buffer null or wraps the address space
  *   -8 ERR_LCD         screen buffer null, row bytes or origin invalid, or
  *                      the 320x288 window does not fit in the capacity
  *   -9 ERR_NOT_INIT    op needs an initialised emulator
- *  -10 ERR_POISONED    an earlier run faulted. The emulator state is not
- *                      usable. Run RESET or INIT (the rollback order will relax
- *                      this for ERR_ROM_MISS)
+ *  -10 ERR_POISONED    an earlier run hit a real fault (ERR_ROM_RANGE,
+ *                      ERR_RAM_RANGE or ERR_EMU). The emulator state is not
+ *                      usable. Run RESET or INIT. A cache or RAM miss does not
+ *                      do this any more
  *  -11 ERR_BUDGET      run with both budgets zero (it must be bounded)
  *  -12 ERR_OVERLAP     two of the caller's buffers overlap
- *  -13 ERR_CHANGED     ROM length, page size or slot count differs from INIT
+ *  -13 ERR_CHANGED     ROM length, page size, slot count or RAM capacity
+ *                      differs from what INIT was given
  *  -14 ERR_INTERNAL    cross-check against Peanut-GB failed
+ *  -15 ERR_NO_FILL     ROM_LOADED or RAM_LOADED with nothing matching to
+ *                      confirm (no outstanding fill, or the page/slot words in
+ *                      the table are not the ones the miss reported, or the
+ *                      cart RAM is not paged)
+ *  -16 ERR_SLOTS       fewer than ATOMICGB_MIN_SLOTS (4) cache slots
+ *  -17 ERR_RAM_DIRTY   RAM_LOADED while the resident bank is dirty. Write it
+ *                      out and run ACK_SAVE first
+ *  -18 ERR_NO_CACHE    the op needs CACHE_RESET first
  *  -20 ERR_ROM_SHORT   fewer than 0x150 bytes, no complete header
  *  -21 ERR_ROM_CHECKSUM header checksum (0x14D) is wrong
  *  -22 ERR_ROM_TYPE    cartridge type not supported
  *  -23 ERR_ROM_SIZE    ROM size code (0x148) not 0..8
  *  -24 ERR_ROM_LENGTH  ROM length differs from the size the header declares
  *  -25 ERR_RAM_CODE    RAM size code (0x149) invalid or unsupported for the type
- *  -26 ERR_RAM_SMALL   cart RAM capacity is below what the cartridge needs
+ *  -26 ERR_RAM_SMALL   cart RAM capacity can neither hold the whole save nor
+ *                      one 8 KiB bank of a save bigger than that
  *  -30 ERR_ROM_MISS    the ROM page the CPU needed is not in the cache. The
- *                      wanted page index is in T_WANT_PAGE. During INIT and
- *                      RESET nothing was changed. During RUN the emulator
- *                      state is no longer valid (see ERR_POISONED)
+ *                      page is in T_WANT_PAGE and the slot to fill is in
+ *                      T_SLOT. The state is exactly what it was before the
+ *                      instruction that missed. Fill the slot, call ROM_LOADED
+ *                      and call the same op again
  *  -31 ERR_ROM_RANGE   ROM read past the ROM length
  *  -32 ERR_RAM_RANGE   cart RAM access past the RAM the cartridge has
  *  -33 ERR_EMU         Peanut-GB reported an error, code in T_ERR_CODE
+ *  -34 ERR_RAM_MISS    paged cart RAM: the access is to a bank that is not the
+ *                      resident one. T_RAM_WANT is the bank needed, T_RAM_RES
+ *                      the bank in the buffer (-1 for none), T_RAM_DIRTY says
+ *                      whether the buffer holds changes not saved yet. State is
+ *                      exactly what it was before the instruction. Save the
+ *                      resident bank if dirty and ACK_SAVE, load the wanted
+ *                      bank into the buffer, call RAM_LOADED, run again
  *
  * Ops
- *   0 OP_QUERY     Writes T_ABI_OUT, T_STATE_SIZE, T_CTX_SIZE, T_TABLE_WORDS.
- *                  Needs only a valid table. Does not look at the image state
- *   1 OP_INIT      Validates every buffer, then the ROM header (checksum, type,
- *                  size code against the real length, RAM code against the RAM
- *                  capacity), then clears state and context and starts
- *                  Peanut-GB. The page holding 0x100..0x14F must be in the
- *                  cache. Outputs T_CART_TYPE, T_RAM_NEEDED, T_SAVE_SIZE,
- *                  T_SAVE_FLAGS
+ *   0 OP_QUERY     Writes T_ABI_OUT, T_STATE_SIZE, T_CTX_SIZE, T_TABLE_WORDS,
+ *                  T_MIN_SLOTS. Needs only a valid table
+ *   1 OP_INIT      Needs CACHE_RESET first. Validates every buffer, then the
+ *                  ROM header (checksum, type, size code against the real
+ *                  length, RAM code against the RAM capacity), then clears
+ *                  state and the emulator half of the context and starts
+ *                  Peanut-GB. The page holding 0x100..0x14F (page 0) must be
+ *                  in the cache, otherwise it returns ERR_ROM_MISS for it.
+ *                  Picks resident or paged cart RAM (see below). Outputs
+ *                  T_CART_TYPE, T_RAM_NEEDED, T_SAVE_SIZE, T_SAVE_FLAGS
  *   2 OP_RUN       Runs until a frame completes, a budget is used or an error.
  *                  Never calls gb_run_frame. Outputs T_INSNS, T_CYCLES,
- *                  T_FRAMES, T_PC
+ *                  T_FRAMES, T_PC. Resumable on ERR_ROM_MISS and ERR_RAM_MISS
  *   3 OP_RESET     Hardware-style restart (clears WRAM, VRAM, OAM and I/O,
- *                  then gb_reset). Keeps cart RAM. Clears an earlier fault
+ *                  then gb_reset). Keeps cart RAM and the cache. Clears an
+ *                  earlier fault. Returns ERR_ROM_MISS if page 0 is missing
  *   4 OP_JOYPAD    Sets the joypad from T_JOY (low 8 bits, active low)
- *   5 OP_STATUS    Writes T_STATE_FLAGS, T_FRAMES, T_PC, T_HALT_STALLS and the
- *                  last error words. Works before INIT
+ *   5 OP_STATUS    Writes T_STATE_FLAGS, T_FRAMES, T_PC, T_HALT_STALLS, the
+ *                  cache counters and the last error words. Works before INIT
  *   6 OP_SAVEINFO  Writes T_SAVE_SIZE and T_SAVE_FLAGS
- *   7 OP_SHUTDOWN  Detaches every pointer and marks the context uninitialised,
- *                  so the buffers can be freed. Reports dirty in T_SAVE_FLAGS
+ *   7 OP_SHUTDOWN  Detaches every pointer and wipes the context, so the
+ *                  buffers can be freed. Reports dirty in T_SAVE_FLAGS
  *   8 OP_ACK_SAVE  Clears the dirty flag once the caller has saved cart RAM
+ *                  (the whole buffer, or in paged mode the resident bank)
+ *   9 OP_CACHE_RESET  Wipes the context, empties the ROM cache (every tag -1,
+ *                  every map byte 0xFF, counters zero) and records the cache
+ *                  shape. Call before INIT and whenever a new ROM starts. The
+ *                  caller does not need to clear any of its buffers first
+ *  10 OP_ROM_REQUEST  Ask for the page in T_WANT_PAGE ahead of time. ST_OK if
+ *                  it is already in the cache (T_SLOT says where), otherwise
+ *                  the same ERR_ROM_MISS answer a run gives. Use it to load
+ *                  page 0 before INIT. Do not use it between a miss and the
+ *                  retry of that instruction, it may pick a slot the retry
+ *                  needs
+ *  11 OP_ROM_LOADED  Confirms the outstanding fill: the data for T_WANT_PAGE is
+ *                  now in the data buffer at slot T_SLOT. Both words must be
+ *                  the ones the miss reported
+ *  12 OP_RAM_LOADED  Paged cart RAM only. Confirms the 8 KiB bank in T_RAM_WANT
+ *                  is now in the RAM buffer. It is also how a bank is loaded
+ *                  before the first run. Refused with ERR_RAM_DIRTY if the
+ *                  resident bank is dirty
  *
  * Table (Int32Array, TABLE_WORDS words). IN is set by the caller, OUT by us.
  *    0 T_ABI_IN       IN  ABI the caller was written for (every op but QUERY)
@@ -102,12 +145,14 @@
  *    4 T_CTX_CAP      IN  its capacity in bytes
  *    5 T_ROM          IN  ROM page cache data buffer
  *    6 T_ROM_CAP      IN  its capacity (must be >= slots << page shift)
- *    7 T_TAGS         IN  tag array, one int32 per slot (4-byte aligned). A
- *                         slot holds the page index it was loaded with, or -1
- *    8 T_TAGS_CAP     IN  its capacity in bytes (>= 4 * slots)
- *    9 T_ROM_LEN      IN  ROM length in bytes
+ *    7 T_TAGS         IN  slot table (4-byte aligned): slots int32 tags (the
+ *                         page in each slot, or -1) followed by slots uint32
+ *                         use stamps. We own the contents, the caller only has
+ *                         to give us the memory
+ *    8 T_TAGS_CAP     IN  its capacity in bytes (>= 8 * slots)
+ *    9 T_ROM_LEN      IN  ROM length in bytes (at most 8 MiB)
  *   10 T_PAGE_SHIFT   IN  log2 of the page size, 9..14
- *   11 T_SLOTS        IN  slot count, 1..512
+ *   11 T_SLOTS        IN  slot count, 4..254
  *   12 T_RAM          IN  cart RAM buffer (may be 0 when the cartridge has none)
  *   13 T_RAM_CAP      IN  its capacity in bytes
  *   14 T_LCD          IN  screen buffer address (the 2bpp MSB-first firmware
@@ -130,32 +175,97 @@
  *                         for ERR_EMU, else 0)
  *   29 T_ERR_ADDR     OUT address of the last error (ROM or RAM offset, or the
  *                         Game Boy address for ERR_EMU)
- *   30 T_WANT_PAGE    OUT page index the CPU needed (ERR_ROM_MISS)
+ *   30 T_WANT_PAGE    OUT page index the CPU needed (ERR_ROM_MISS). IN for
+ *                         ROM_REQUEST and ROM_LOADED
  *   31 T_FRAMES       OUT frames completed since INIT or RESET
- *   32 T_INSNS        OUT run: instructions executed this call
+ *   32 T_INSNS        OUT run: instructions completed this call (an aborted
+ *                         one is not counted)
  *   33 T_CYCLES       OUT run: cycles consumed this call
  *   34 T_SAVE_SIZE    OUT cart RAM bytes the cartridge needs and saves
- *   35 T_SAVE_FLAGS   OUT bit 0 battery, 1 dirty, 2 RTC chip, 3 has cart RAM
+ *   35 T_SAVE_FLAGS   OUT bit 0 battery, 1 dirty, 2 RTC chip, 3 has cart RAM,
+ *                         4 paged
  *   36 T_CART_TYPE    OUT cartridge type byte (0x147)
- *   37 T_RAM_NEEDED   OUT cart RAM bytes that must be resident
+ *   37 T_RAM_NEEDED   OUT cart RAM bytes that must be resident (the save size,
+ *                         or 8192 in paged mode)
  *   38 T_STATE_FLAGS  OUT bit 0 initialised, 1 poisoned, 2 halted, 3 LCD on,
  *                         4 IME, 5 dirty
  *   39 T_HALT_STALLS  OUT times a run ended in ST_HALT_STALL
  *   40 T_PC           OUT program counter
- *   41..47            reserved, untouched
+ *   41 T_SLOT         OUT slot to fill (ERR_ROM_MISS) or where the page is
+ *                         (ROM_REQUEST). IN for ROM_LOADED, leave it as it was
+ *   42 T_HITS         OUT ROM reads served from the cache (a retried
+ *                         instruction counts again)
+ *   43 T_MISSES       OUT ROM misses reported
+ *   44 T_EVICTIONS   OUT pages thrown out to make room
+ *   45 T_RAM_WANT     OUT bank needed (ERR_RAM_MISS). IN for RAM_LOADED
+ *   46 T_RAM_RES      OUT resident bank in paged mode, -1 if none or not paged
+ *   47 T_RAM_DIRTY    OUT 1 if cart RAM has changes not acknowledged yet
+ *   48 T_MAP          IN  page to slot byte map, one byte per ROM page (the
+ *                         page count is the ROM length over the page size,
+ *                         rounded up). We own the contents
+ *   49 T_MAP_CAP      IN  its capacity in bytes
+ *   50 T_RAM_MISSES   OUT RAM bank misses reported
+ *   51 T_MIN_SLOTS    OUT op 0: the smallest slot count INIT accepts (4)
+ *   52..55            reserved, untouched
  *
- * ROM access. Every ROM read goes through rom_fetch(): the linear offset maps
- * to page = offset >> T_PAGE_SHIFT, found by scanning the tags (one remembered
- * hit makes straight-line code cost one compare). The caller decides what to
- * load into which slot and writes the tag after the data. A page that is not
- * there stops the slice with ERR_ROM_MISS and the page index in T_WANT_PAGE.
- * The byte handed to the CPU for that one access is 0xFF, but the fault is
- * recorded first and the state is marked unusable, so it is never treated as
- * real. The hook for instruction-boundary rollback and resume is marked
- * ATOMICGB_SNAPSHOT / ATOMICGB_ROLLBACK in op_run().
+ * Caller loop (JavaScript side, pseudo-code):
  *
- * Cart RAM is fully resident. Reads and writes are bounds checked against
- * T_RAM_NEEDED. A write that changes a byte sets the dirty flag.
+ *   call(CACHE_RESET)
+ *   while ((rc = call(ROM_REQUEST, T_WANT_PAGE = 0)) == ERR_ROM_MISS)
+ *       fillRom()                      // see below
+ *   [paged only: loadBank(0); call(RAM_LOADED)]
+ *   call(INIT)
+ *   each frame:
+ *       rc = call(RUN)
+ *       if rc == ERR_ROM_MISS:  fillRom();  continue
+ *       if rc == ERR_RAM_MISS:  swapRamBank();  continue
+ *       if rc < 0: report and stop
+ *       // ST_FRAME: draw, read input, call(JOYPAD), loop
+ *   fillRom():
+ *       page = t[T_WANT_PAGE]; slot = t[T_SLOT]
+ *       read the ROM file at page << shift into the data buffer at
+ *       slot << shift (the whole page, the last one may be short, zero fill)
+ *       call(ROM_LOADED)               // T_WANT_PAGE, T_SLOT left as they were
+ *   swapRamBank():
+ *       if t[T_RAM_DIRTY]: write the RAM buffer to the save file at
+ *                          t[T_RAM_RES] * 8192;  call(ACK_SAVE)
+ *       read t[T_RAM_WANT] * 8192 of the save file into the RAM buffer
+ *       (zeros if the file does not reach that far);  call(RAM_LOADED)
+ *
+ * ROM cache. Every ROM read goes through rom_fetch(): the linear offset maps
+ * to page = offset >> T_PAGE_SHIFT and the page to a slot through the byte map,
+ * one load, with the last page used remembered so straight-line code costs one
+ * compare. Native code picks the slot to fill. It prefers an empty slot, then
+ * the least recently used one, and never picks page 0 (the interrupt and RST
+ * vectors, the header), the page the CPU is reading right now, or any page the
+ * instruction being retried has already touched (see native/README.md for why
+ * that holds). One instruction can touch three pages besides page 0 (an opcode
+ * and its operand across a page boundary plus a data page, or POP/RET across
+ * one), so a retry needs 3 + 1 = 4 slots to always make progress. INIT and
+ * CACHE_RESET refuse fewer with ERR_SLOTS. The victim's tag and map byte are
+ * cleared when the miss is reported, so a slot that is half overwritten is
+ * never a hit. The caller writes the data, then confirms with ROM_LOADED.
+ *
+ * Resuming. Before every instruction run() saves the registers, the halt and
+ * IME flags and IF and IE. A miss leaves __gb_step_cpu through a non-local exit
+ * (a few lines of Thumb on the device, the compiler's setjmp on a PC), so the
+ * timer, LCD and serial section never runs for that instruction and no byte
+ * that was never read is ever used. The registers are put back and the call
+ * returns. Everything else one instruction can have written before the miss is
+ * written again with the same values when it is run again, which the audit in
+ * native/README.md goes through case by case.
+ *
+ * Cart RAM. Two modes, picked by INIT from the capacity in T_RAM_CAP. If it
+ * holds the whole save the RAM is resident: reads and writes go straight to
+ * the buffer and the dirty flag covers the whole buffer. If it does not, but
+ * it holds at least one 8 KiB bank and the save is bigger than that, the RAM is
+ * paged: the buffer holds one bank (the first 8 KiB of it), an access to any
+ * other bank is ERR_RAM_MISS before anything is read or written, and dirty
+ * covers that one bank. Bank numbers come from Peanut-GB (offset / 8192), the
+ * RAM enable and MBC bank registers are Peanut-GB's own. Every access is
+ * bounds checked against the save size, and a write that changes a byte sets
+ * dirty. MBC3 RTC registers (bank 8 to 12) live in the emulator state, not in
+ * cart RAM, so they never miss.
  *
  * LCD. The Peanut-GB line callback writes each 160 pixel line straight into
  * the screen buffer: 2x scale, so one Game Boy line becomes two screen rows,
@@ -169,10 +279,14 @@
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
 
-#define ATOMICGB_ABI 1
-#define ATOMICGB_TABLE_WORDS 48
+#define ATOMICGB_ABI 2
+#define ATOMICGB_TABLE_WORDS 56
 #define ATOMICGB_HALT_DEFAULT 4096
 #define ATOMICGB_HALT_STEP 4096
+#define ATOMICGB_MIN_SLOTS 4
+#define ATOMICGB_MAX_SLOTS 254
+#define ATOMICGB_RAM_BANK 0x2000u
+#define ATOMICGB_MAX_ROM 0x800000u
 
 /* Peanut-GB configuration. */
 #define ENABLE_LCD 1
@@ -186,6 +300,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef HOST
+#include <setjmp.h>
+#endif
 
 #if defined(HOST) || defined(_MSC_VER)
 #define AGB_ENTRY_ATTR
@@ -236,6 +353,17 @@
 #define T_STATE_FLAGS 38
 #define T_HALT_STALLS 39
 #define T_PC 40
+#define T_SLOT 41
+#define T_HITS 42
+#define T_MISSES 43
+#define T_EVICTIONS 44
+#define T_RAM_WANT 45
+#define T_RAM_RES 46
+#define T_RAM_DIRTY 47
+#define T_MAP 48
+#define T_MAP_CAP 49
+#define T_RAM_MISSES 50
+#define T_MIN_SLOTS 51
 
 /* Ops. */
 #define OP_QUERY 0
@@ -247,7 +375,11 @@
 #define OP_SAVEINFO 6
 #define OP_SHUTDOWN 7
 #define OP_ACK_SAVE 8
-#define OP_LAST 8
+#define OP_CACHE_RESET 9
+#define OP_ROM_REQUEST 10
+#define OP_ROM_LOADED 11
+#define OP_RAM_LOADED 12
+#define OP_LAST 12
 
 /* Status and error codes. */
 #define ST_OK 0
@@ -268,6 +400,10 @@
 #define ERR_OVERLAP (-12)
 #define ERR_CHANGED (-13)
 #define ERR_INTERNAL (-14)
+#define ERR_NO_FILL (-15)
+#define ERR_SLOTS (-16)
+#define ERR_RAM_DIRTY (-17)
+#define ERR_NO_CACHE (-18)
 #define ERR_ROM_SHORT (-20)
 #define ERR_ROM_CHECKSUM (-21)
 #define ERR_ROM_TYPE (-22)
@@ -279,47 +415,76 @@
 #define ERR_ROM_RANGE (-31)
 #define ERR_RAM_RANGE (-32)
 #define ERR_EMU (-33)
+#define ERR_RAM_MISS (-34)
 
-#define CTX_MAGIC 0x31424741u /* "AGB1" */
+#define CTX_MAGIC 0x32424741u   /* "AGB2" */
+#define CACHE_MAGIC 0x43424741u /* "AGBC" */
 #define ST_F_INIT 1u
 #define ST_F_POISONED 2u
+#define SLOT_NONE 0xFFFFFFFFu
+#define BANK_NONE 0xFFFFFFFFu
 
 /*
- * Platform context. It lives in the caller's buffer. The pointer members are
- * rebuilt from the table on every call and mean nothing between calls.
+ * Platform context. It lives in the caller's buffer. The first block (the
+ * cache) is wiped by CACHE_RESET and kept by INIT. Everything from `magic` on
+ * is the emulator half that INIT clears. The pointer members are rebuilt from
+ * the table on every call and mean nothing between calls.
  */
 struct atomicgb_ctx {
-  uint32_t magic;
-  uint32_t flags;        /* ST_F_* */
-  int32_t fault;         /* first ERR_* seen since the last clear, or 0 */
-  uint32_t fault_detail; /* gb_error_e for ERR_EMU */
-  uint32_t fault_addr;
-  uint32_t want_page;
-  uint32_t dirty;
-  uint32_t frames;
-  uint32_t halt_stalls;
-  /* Fixed at INIT, checked on every later call. */
+  /* Cache. Fixed by CACHE_RESET, checked on every later call. */
+  uint32_t cache_magic;
   uint32_t rom_len;
   uint32_t shift;
   uint32_t slots;
+  uint32_t clock; /* use stamp source, one tick per page change */
+  uint32_t hits;
+  uint32_t misses;
+  uint32_t evictions;
+  uint32_t pend;      /* a ROM fill is outstanding */
+  uint32_t pend_page; /* its page and slot */
+  uint32_t pend_slot;
+  /* Emulator half. */
+  uint32_t magic;
+  uint32_t flags; /* ST_F_* */
+  int32_t fault;  /* first ERR_* seen since the last clear, or 0 */
+  uint32_t fault_detail; /* gb_error_e for ERR_EMU */
+  uint32_t fault_addr;
+  uint32_t want_page;
+  uint32_t want_slot;
+  uint32_t want_bank;
+  uint32_t dirty;
+  uint32_t frames;
+  uint32_t halt_stalls;
+  uint32_t ram_misses;
   uint32_t cart_type;
-  uint32_t ram_size; /* bytes the cartridge needs and saves */
+  uint32_t ram_size;  /* bytes the cartridge needs and saves */
+  uint32_t ram_need;  /* bytes that must be resident: ram_size, or one bank */
+  uint32_t ram_paged;
+  uint32_t ram_bank;  /* resident bank in paged mode, BANK_NONE for none */
   /* Rebuilt each call. */
   uint32_t mask;
   uint32_t npages;
   uint32_t mru_page;
+  uint32_t mru_slot;
   uint8_t *mru_base;
   uint8_t *rom_data;
   int32_t *tags;
+  uint32_t *stamps;
+  uint8_t *map;
   uint8_t *ram;
   uint8_t *lcd;
   uint32_t lcd_rb;
   uint32_t lcd_off; /* byte offset of the window's first byte */
+  void *jb;         /* the jump buffer on op_run's frame, only while it runs */
   /* Per run. */
   uint32_t cycles;
+  uint32_t insns;
   uint32_t halt_iters;
   uint32_t halt_budget;
   uint32_t halt_stalled;
+  /* What one instruction may change before it can miss. See README. */
+  uint16_t sn_bc, sn_de, sn_hl, sn_sp, sn_pc;
+  uint8_t sn_a, sn_f, sn_halt, sn_ime, sn_if, sn_ie;
 };
 
 /* Hooks the vendored header calls. See native/README.md. */
@@ -391,7 +556,42 @@ void *memcpy(void *d, const void *s, size_t n) {
 void __aeabi_memclr4(void *d, size_t n) { memset(d, 0, n); }
 #endif
 
-/* ---------- ROM, cart RAM, error and LCD callbacks ---------- */
+/* ---------- non-local exit ---------- */
+
+/*
+ * A miss has to leave the middle of __gb_step_cpu. The host build uses the
+ * compiler's setjmp. On the device this is the smallest pair that does the job:
+ * save r4 to r11, sp and lr, and later put them back and return 1 from the
+ * setjmp. No libc, no data, no literal pool, so it stays position independent.
+ * There is no FPU state to keep (soft float).
+ */
+#ifdef HOST
+typedef jmp_buf agb_jb;
+#define AGB_SETJMP(jb) setjmp(jb)
+#define AGB_LONGJMP(jb) longjmp((jb), 1)
+#else
+typedef uint32_t agb_jb[10];
+__attribute__((naked, noinline, used, returns_twice)) static int
+agb_setjmp(uint32_t *jb) {
+  __asm__ volatile("stmia r0!, {r4-r11}\n\t"
+                   "mov r1, sp\n\t"
+                   "stmia r0!, {r1, lr}\n\t"
+                   "movs r0, #0\n\t"
+                   "bx lr\n\t");
+}
+__attribute__((naked, noinline, used, noreturn)) static void
+agb_longjmp(uint32_t *jb) {
+  __asm__ volatile("ldmia r0!, {r4-r11}\n\t"
+                   "ldmia r0!, {r1, r2}\n\t"
+                   "mov sp, r1\n\t"
+                   "movs r0, #1\n\t"
+                   "bx r2\n\t");
+}
+#define AGB_SETJMP(jb) agb_setjmp(jb)
+#define AGB_LONGJMP(jb) agb_longjmp((uint32_t *)(jb))
+#endif
+
+/* ---------- ROM cache, cart RAM, error and LCD callbacks ---------- */
 
 static void fault(struct atomicgb_ctx *c, int32_t code, uint32_t addr) {
   if (c->fault == 0) {
@@ -400,27 +600,85 @@ static void fault(struct atomicgb_ctx *c, int32_t code, uint32_t addr) {
   }
 }
 
+/* Is this page in a slot? Returns the slot or SLOT_NONE. Trusts nothing the
+ * caller's buffers say without checking the tag. */
+static __inline uint32_t slot_of(struct atomicgb_ctx *c, uint32_t page) {
+  uint32_t s = c->map[page];
+  if (s < c->slots && (uint32_t)c->tags[s] == page) return s;
+  return SLOT_NONE;
+}
+
+/*
+ * Pick the slot a missing page goes into and mark it empty. Order: an empty
+ * slot, then the one unused for longest. Never page 0, never the slot the CPU
+ * is reading from now (mru_slot). Slots the retried instruction touched
+ * earlier are the most recently left ones, so the oldest stamp is never one of
+ * them as long as there are the minimum number of slots.
+ */
+static void rom_claim(struct atomicgb_ctx *c, uint32_t page) {
+  uint32_t i, best = SLOT_NONE, age, best_age = 0, old;
+  for (i = 0; i < c->slots && best == SLOT_NONE; i++)
+    if (c->tags[i] < 0 || (uint32_t)c->tags[i] >= c->npages) best = i;
+  if (best == SLOT_NONE) {
+    for (i = 0; i < c->slots; i++) {
+      if (c->tags[i] == 0 || i == c->mru_slot) continue;
+      age = c->clock - c->stamps[i];
+      if (best == SLOT_NONE || age > best_age) {
+        best = i;
+        best_age = age;
+      }
+    }
+  }
+  if (best == SLOT_NONE) best = (c->mru_slot == 0) ? 1 : 0; /* not reachable */
+  old = (uint32_t)c->tags[best];
+  if (old < c->npages) {
+    c->map[old] = 0xFF;
+    c->evictions++;
+  }
+  c->tags[best] = -1;
+  c->pend = 1;
+  c->pend_page = page;
+  c->pend_slot = best;
+  c->want_page = page;
+  c->want_slot = best;
+  c->misses++;
+}
+
+/* A page the CPU needs is not there. Report it and leave the step. */
+static void rom_miss(struct atomicgb_ctx *c, uint32_t page, uint32_t off) {
+  if (c->fault) return; /* a real fault came first, keep that one */
+  rom_claim(c, page);
+  fault(c, ERR_ROM_MISS, off);
+  if (c->jb) AGB_LONGJMP(c->jb);
+}
+
 static uint8_t rom_slow(struct atomicgb_ctx *c, uint32_t off) {
-  uint32_t page = off >> c->shift, i;
+  uint32_t page = off >> c->shift, s;
   if (page >= c->npages) {
     fault(c, ERR_ROM_RANGE, off);
     return 0xFF;
   }
-  for (i = 0; i < c->slots; i++) {
-    if ((uint32_t)c->tags[i] == page) {
-      c->mru_page = page;
-      c->mru_base = c->rom_data + (i << c->shift);
-      return c->mru_base[off & c->mask];
-    }
+  s = slot_of(c, page);
+  if (s != SLOT_NONE) {
+    /* Leaving a page stamps it. The pages an instruction touched are
+     * therefore the newest stamps (plus the one being read). */
+    if (c->mru_slot < c->slots) c->stamps[c->mru_slot] = ++c->clock;
+    c->mru_slot = s;
+    c->mru_page = page;
+    c->mru_base = c->rom_data + (s << c->shift);
+    c->hits++;
+    return c->mru_base[off & c->mask];
   }
-  c->want_page = page;
-  fault(c, ERR_ROM_MISS, off);
-  return 0xFF; /* flagged above, never trusted as a real byte */
+  rom_miss(c, page, off);
+  return 0xFF; /* only reached with no jump buffer. The fault is recorded */
 }
 
 /* The one path every ROM read takes. */
 static __inline uint8_t rom_fetch(struct atomicgb_ctx *c, uint32_t off) {
-  if ((off >> c->shift) == c->mru_page) return c->mru_base[off & c->mask];
+  if ((off >> c->shift) == c->mru_page) {
+    c->hits++;
+    return c->mru_base[off & c->mask];
+  }
   return rom_slow(c, off);
 }
 
@@ -428,24 +686,48 @@ static uint8_t cb_rom_read(struct gb_s *gb, const uint_fast32_t addr) {
   return rom_fetch((struct atomicgb_ctx *)gb->direct.priv, (uint32_t)addr);
 }
 
+static void ram_miss(struct atomicgb_ctx *c, uint32_t bank, uint32_t addr) {
+  if (c->fault) return;
+  c->ram_misses++;
+  c->want_bank = bank;
+  fault(c, ERR_RAM_MISS, addr);
+  if (c->jb) AGB_LONGJMP(c->jb);
+}
+
 static uint8_t cb_ram_read(struct gb_s *gb, const uint_fast32_t addr) {
   struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+  uint32_t a = (uint32_t)addr;
   if (addr >= c->ram_size) {
-    fault(c, ERR_RAM_RANGE, (uint32_t)addr);
+    fault(c, ERR_RAM_RANGE, a);
     return 0xFF;
   }
-  return c->ram[addr];
+  if (c->ram_paged) {
+    if ((a >> 13) != c->ram_bank) {
+      ram_miss(c, a >> 13, a);
+      return 0xFF;
+    }
+    a &= ATOMICGB_RAM_BANK - 1u;
+  }
+  return c->ram[a];
 }
 
 static void cb_ram_write(struct gb_s *gb, const uint_fast32_t addr,
                          const uint8_t val) {
   struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+  uint32_t a = (uint32_t)addr;
   if (addr >= c->ram_size) {
-    fault(c, ERR_RAM_RANGE, (uint32_t)addr);
+    fault(c, ERR_RAM_RANGE, a);
     return;
   }
-  if (c->ram[addr] != val) {
-    c->ram[addr] = val;
+  if (c->ram_paged) {
+    if ((a >> 13) != c->ram_bank) {
+      ram_miss(c, a >> 13, a);
+      return;
+    }
+    a &= ATOMICGB_RAM_BANK - 1u;
+  }
+  if (c->ram[a] != val) {
+    c->ram[a] = val;
     c->dirty = 1;
   }
 }
@@ -502,9 +784,10 @@ struct geom {
   struct atomicgb_ctx *c;
   uint8_t *rom;
   int32_t *tags;
+  uint8_t *map;
   uint8_t *ram;
   uint8_t *lcd;
-  uint32_t rom_len, shift, slots, ram_cap, lcd_rb, lcd_x, lcd_y;
+  uint32_t rom_len, shift, slots, npages, ram_cap, lcd_rb, lcd_x, lcd_y;
 };
 
 #define NEED_ROM 1u
@@ -522,11 +805,12 @@ static int overlap(uint32_t a, uint32_t al, uint32_t b, uint32_t bl) {
 }
 
 static int bind(const int32_t *t, struct geom *g, unsigned needs) {
-  uint32_t ra[6], rl[6], i, j, n = 0;
+  uint32_t ra[8], rl[8], i, j, n = 0;
   const uint32_t al = (uint32_t)sizeof(void *);
-  g->rom_len = g->shift = g->slots = g->ram_cap = 0;
+  g->rom_len = g->shift = g->slots = g->npages = g->ram_cap = 0;
   g->rom = 0;
   g->tags = 0;
+  g->map = 0;
   g->ram = 0;
   g->lcd = 0;
   if (!span_ok(W(T_STATE), W(T_STATE_CAP), (uint32_t)sizeof(struct gb_s), al))
@@ -540,18 +824,26 @@ static int bind(const int32_t *t, struct geom *g, unsigned needs) {
   ra[n] = W(T_CTX); rl[n++] = (uint32_t)sizeof(struct atomicgb_ctx);
   if (needs & NEED_ROM) {
     uint32_t shift = W(T_PAGE_SHIFT), slots = W(T_SLOTS), len = W(T_ROM_LEN);
-    if (shift < 9 || shift > 14 || slots < 1 || slots > 512 || len == 0)
+    uint32_t pages;
+    if (shift < 9 || shift > 14 || len == 0 || len > ATOMICGB_MAX_ROM ||
+        slots > ATOMICGB_MAX_SLOTS)
       return ERR_ROM_BUF;
+    if (slots < ATOMICGB_MIN_SLOTS) return ERR_SLOTS;
+    pages = (len >> shift) + ((len & ((1u << shift) - 1u)) != 0);
     if (!span_ok(W(T_ROM), W(T_ROM_CAP), slots << shift, 1) ||
-        !span_ok(W(T_TAGS), W(T_TAGS_CAP), slots * 4u, al))
+        !span_ok(W(T_TAGS), W(T_TAGS_CAP), slots * 8u, al) ||
+        !span_ok(W(T_MAP), W(T_MAP_CAP), pages, 1))
       return ERR_ROM_BUF;
     g->rom = (uint8_t *)(uintptr_t)W(T_ROM);
     g->tags = (int32_t *)(uintptr_t)W(T_TAGS);
+    g->map = (uint8_t *)(uintptr_t)W(T_MAP);
     g->rom_len = len;
     g->shift = shift;
     g->slots = slots;
+    g->npages = pages;
     ra[n] = W(T_ROM); rl[n++] = slots << shift;
-    ra[n] = W(T_TAGS); rl[n++] = slots * 4u;
+    ra[n] = W(T_TAGS); rl[n++] = slots * 8u;
+    ra[n] = W(T_MAP); rl[n++] = pages;
     if (W(T_RAM) != 0 || W(T_RAM_CAP) != 0) {
       if (!span_ok(W(T_RAM), W(T_RAM_CAP), 1, 1)) return ERR_RAM_BUF;
       g->ram = (uint8_t *)(uintptr_t)W(T_RAM);
@@ -584,13 +876,17 @@ static void install(struct geom *g, const int32_t *t, unsigned needs) {
   if (needs & NEED_ROM) {
     c->rom_data = g->rom;
     c->tags = g->tags;
+    c->stamps = (uint32_t *)(g->tags + g->slots);
+    c->map = g->map;
     c->ram = g->ram;
     c->shift = g->shift;
     c->slots = g->slots;
     c->mask = (1u << g->shift) - 1u;
-    c->npages = (g->rom_len + c->mask) >> g->shift;
+    c->npages = g->npages;
     c->mru_page = 0xFFFFFFFFu;
+    c->mru_slot = SLOT_NONE;
     c->mru_base = 0;
+    c->jb = 0;
   }
   if (needs & NEED_LCD) {
     c->lcd = g->lcd;
@@ -610,24 +906,32 @@ static void install(struct geom *g, const int32_t *t, unsigned needs) {
   gb->direct.interlace = (W(T_FLAGS) & 2u) != 0;
 }
 
-/* After INIT the geometry must not change under us. */
+/* After CACHE_RESET and INIT the geometry must not change under us. */
 static int same_geometry(struct geom *g) {
   struct atomicgb_ctx *c = g->c;
-  return c->rom_len == g->rom_len && c->shift == g->shift &&
-         c->slots == g->slots;
-}
-
-static int resident(struct atomicgb_ctx *c, uint32_t page) {
-  uint32_t i;
-  for (i = 0; i < c->slots; i++)
-    if ((uint32_t)c->tags[i] == page) return 1;
-  return 0;
+  if (c->rom_len != g->rom_len || c->shift != g->shift || c->slots != g->slots)
+    return 0;
+  if (c->magic == CTX_MAGIC && c->ram_need &&
+      (g->ram == 0 || g->ram_cap < c->ram_need))
+    return 0;
+  return 1;
 }
 
 static void put_error(int32_t *t, struct atomicgb_ctx *c) {
   t[T_ERR_CODE] = (int32_t)c->fault_detail;
   t[T_ERR_ADDR] = (int32_t)c->fault_addr;
   t[T_WANT_PAGE] = (int32_t)c->want_page;
+  t[T_SLOT] = (int32_t)c->want_slot;
+  t[T_RAM_WANT] = (int32_t)c->want_bank;
+}
+
+static void put_stats(int32_t *t, struct atomicgb_ctx *c) {
+  t[T_HITS] = (int32_t)c->hits;
+  t[T_MISSES] = (int32_t)c->misses;
+  t[T_EVICTIONS] = (int32_t)c->evictions;
+  t[T_RAM_MISSES] = (int32_t)c->ram_misses;
+  t[T_RAM_RES] = c->ram_paged ? (int32_t)c->ram_bank : -1;
+  t[T_RAM_DIRTY] = c->dirty ? 1 : 0;
 }
 
 static void put_save(int32_t *t, struct atomicgb_ctx *c) {
@@ -636,33 +940,67 @@ static void put_save(int32_t *t, struct atomicgb_ctx *c) {
   if (c->dirty) f |= 2;
   if (BIT(type & 31) & TYPES_RTC) f |= 4;
   if (c->ram_size) f |= 8;
+  if (c->ram_paged) f |= 16;
   t[T_SAVE_SIZE] = (int32_t)c->ram_size;
   t[T_SAVE_FLAGS] = (int32_t)f;
   t[T_CART_TYPE] = (int32_t)type;
-  t[T_RAM_NEEDED] = (int32_t)c->ram_size;
+  t[T_RAM_NEEDED] = (int32_t)c->ram_need;
+  put_stats(t, c);
+}
+
+/*
+ * Is the page there? If not, claim a slot for it and fill in the answer the
+ * caller needs. Used by INIT, RESET and ROM_REQUEST, which have no instruction
+ * to roll back.
+ */
+static int rom_ensure(int32_t *t, struct atomicgb_ctx *c, uint32_t page) {
+  uint32_t s = slot_of(c, page);
+  if (s != SLOT_NONE) {
+    t[T_SLOT] = (int32_t)s;
+    return ST_OK;
+  }
+  rom_claim(c, page);
+  t[T_WANT_PAGE] = (int32_t)page;
+  t[T_SLOT] = (int32_t)c->want_slot;
+  t[T_ERR_ADDR] = (int32_t)(page << c->shift);
+  put_stats(t, c);
+  return ERR_ROM_MISS;
 }
 
 /* ---------- ops ---------- */
 
+static int op_cache_reset(int32_t *t, struct geom *g) {
+  struct atomicgb_ctx *c = g->c;
+  uint32_t i;
+  memset(g->gb, 0, sizeof *g->gb);
+  memset(c, 0, sizeof *c);
+  c->cache_magic = CACHE_MAGIC;
+  c->rom_len = g->rom_len;
+  install(g, t, NEED_ROM | NEED_LCD);
+  for (i = 0; i < g->slots; i++) {
+    g->tags[i] = -1;
+    c->stamps[i] = 0;
+  }
+  for (i = 0; i < g->npages; i++) g->map[i] = 0xFF;
+  c->cache_magic = CACHE_MAGIC;
+  put_stats(t, c);
+  return ST_OK;
+}
+
 static int op_init(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
-  uint32_t len = g->rom_len, type, code, need, declared, sum, i;
-  uint32_t header_page;
+  uint32_t len = g->rom_len, type, code, need, declared, sum, i, rc;
 
   memset(gb, 0, sizeof *gb);
-  memset(c, 0, sizeof *c);
-  c->rom_len = len;
+  memset(&c->magic, 0, sizeof *c - offsetof(struct atomicgb_ctx, magic));
   install(g, t, NEED_ROM | NEED_LCD);
+  c->ram_bank = BANK_NONE;
 
   if (len < 0x150u) return ERR_ROM_SHORT;
-  header_page = 0x100u >> g->shift; /* shift >= 9, so 0x100..0x14F is one page */
-  if (!resident(c, header_page)) {
-    c->want_page = header_page;
-    t[T_WANT_PAGE] = (int32_t)header_page;
-    t[T_ERR_ADDR] = 0x100;
-    return ERR_ROM_MISS;
-  }
+  /* shift >= 9, so 0x100..0x14F is inside page 0 */
+  rc = (uint32_t)rom_ensure(t, c, 0);
+  if (rc) return (int)rc;
 
   for (sum = 0, i = 0x134; i <= 0x14C; i++)
     sum = (sum - rom_fetch(c, i) - 1u) & 0xFFu;
@@ -684,12 +1022,24 @@ static int op_init(int32_t *t, struct geom *g) {
     need = code == 1u ? 0x800u : code == 2u ? 0x2000u
          : code == 3u ? 0x8000u : 0x20000u;
   }
-  if (need && g->ram == 0) return ERR_RAM_SMALL;
-  if (need > g->ram_cap) return ERR_RAM_SMALL;
+  c->ram_need = need;
+  c->ram_paged = 0;
+  if (need) {
+    if (g->ram == 0) return ERR_RAM_SMALL;
+    if (g->ram_cap < need) {
+      /* Does not fit whole. One bank of a bigger save can still be resident. */
+      if (need > ATOMICGB_RAM_BANK && g->ram_cap >= ATOMICGB_RAM_BANK) {
+        c->ram_paged = 1;
+        c->ram_need = ATOMICGB_RAM_BANK;
+      } else {
+        return ERR_RAM_SMALL;
+      }
+    }
+  }
   if (c->fault) {
-    int rc = c->fault;
+    int frc = c->fault;
     c->fault = 0;
-    return rc;
+    return frc;
   }
 
   if (gb_init(gb, cb_rom_read, cb_ram_read, cb_ram_write, cb_error, c) !=
@@ -699,9 +1049,9 @@ static int op_init(int32_t *t, struct geom *g) {
   install(g, t, NEED_ROM | NEED_LCD); /* gb_init cleared what install set */
   if (need && gb_get_save_size(gb) != need) return ERR_INTERNAL;
   if (c->fault) {
-    int rc = c->fault;
+    int frc = c->fault;
     c->fault = 0;
-    return rc;
+    return frc;
   }
 
   c->cart_type = type;
@@ -713,11 +1063,83 @@ static int op_init(int32_t *t, struct geom *g) {
   return ST_OK;
 }
 
+/* ---------- running ---------- */
+
+/*
+ * What one __gb_step_cpu can change before its last possible ROM or cart RAM
+ * access, and that its second run would then read. native/README.md has the
+ * audit. It comes down to the CPU registers, halt, IME, and IF and IE (an
+ * interrupt dispatch clears a bit of IF, and a push can land on IF or IE).
+ */
+static __inline void agb_snapshot(struct gb_s *gb, struct atomicgb_ctx *c) {
+  c->sn_a = gb->cpu_reg.a;
+  c->sn_f = gb->cpu_reg.f.reg;
+  c->sn_bc = gb->cpu_reg.bc.reg;
+  c->sn_de = gb->cpu_reg.de.reg;
+  c->sn_hl = gb->cpu_reg.hl.reg;
+  c->sn_sp = gb->cpu_reg.sp.reg;
+  c->sn_pc = gb->cpu_reg.pc.reg;
+  c->sn_halt = gb->gb_halt;
+  c->sn_ime = gb->gb_ime;
+  c->sn_if = gb->hram_io[IO_IF];
+  c->sn_ie = gb->hram_io[IO_IE];
+}
+
+static void agb_rollback(struct gb_s *gb, struct atomicgb_ctx *c) {
+  gb->cpu_reg.a = c->sn_a;
+  gb->cpu_reg.f.reg = c->sn_f;
+  gb->cpu_reg.bc.reg = c->sn_bc;
+  gb->cpu_reg.de.reg = c->sn_de;
+  gb->cpu_reg.hl.reg = c->sn_hl;
+  gb->cpu_reg.sp.reg = c->sn_sp;
+  gb->cpu_reg.pc.reg = c->sn_pc;
+  gb->gb_halt = c->sn_halt;
+  gb->gb_ime = c->sn_ime;
+  gb->hram_io[IO_IF] = c->sn_if;
+  gb->hram_io[IO_IE] = c->sn_ie;
+}
+
+/*
+ * The step loop. The setjmp is here, once per call, and the buffer lives in
+ * op_run's frame. Nothing local is read after the jump comes back (everything
+ * that survives is in the context), which is what keeps the register
+ * restore of setjmp from mattering.
+ */
+static int agb_loop(struct gb_s *gb, struct atomicgb_ctx *c, agb_jb jb,
+                    uint32_t max_i, uint32_t max_c) {
+  if (AGB_SETJMP(jb)) {
+    agb_rollback(gb, c);
+    return c->fault;
+  }
+  c->jb = jb;
+  for (;;) {
+    c->halt_iters = 0;
+    c->halt_stalled = 0;
+    agb_snapshot(gb, c);
+    __gb_step_cpu(gb);
+    c->insns++;
+
+    if (c->fault) return c->fault;
+    /* Halted with nothing pending: finish the HALT, no interrupt entry. */
+    if (gb->gb_halt && (gb->hram_io[IO_IF] & gb->hram_io[IO_IE]) == 0)
+      gb->gb_halt = false;
+    if (c->halt_stalled) c->halt_stalls++;
+    if (gb->gb_frame) {
+      c->frames++;
+      return ST_FRAME;
+    }
+    if (c->halt_stalled) return ST_HALT_STALL;
+    if ((max_i && c->insns >= max_i) || (max_c && c->cycles >= max_c))
+      return ST_BUDGET;
+  }
+}
+
 static int op_run(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
-  uint32_t max_i = W(T_MAX_INSNS), max_c = W(T_MAX_CYCLES), insns = 0;
+  uint32_t max_i = W(T_MAX_INSNS), max_c = W(T_MAX_CYCLES);
   uint32_t hb = W(T_HALT_BUDGET);
+  agb_jb jb;
   int rc;
 
   if (c->magic != CTX_MAGIC || !(c->flags & ST_F_INIT)) return ERR_NOT_INIT;
@@ -725,50 +1147,19 @@ static int op_run(int32_t *t, struct geom *g) {
   if (max_i == 0 && max_c == 0) return ERR_BUDGET;
   c->halt_budget = hb ? hb : ATOMICGB_HALT_DEFAULT;
   c->cycles = 0;
+  c->insns = 0;
   c->fault = 0;
   gb->gb_frame = false;
 
-  for (;;) {
-    c->halt_iters = 0;
-    c->halt_stalled = 0;
-    /*
-     * ATOMICGB_SNAPSHOT: the next order saves the registers (and the few
-     * counters one instruction can change) here, once per instruction, so a
-     * ROM page miss can be rolled back to this boundary and resumed.
-     */
-    __gb_step_cpu(gb);
-    insns++;
+  rc = agb_loop(gb, c, jb, max_i, max_c);
+  c->jb = 0;
 
-    if (c->fault) {
-      /*
-       * ATOMICGB_ROLLBACK: the next order restores the snapshot here for
-       * ERR_ROM_MISS and returns with the state still valid. Until then a
-       * fault leaves the state unusable.
-       */
-      rc = c->fault;
-      c->flags |= ST_F_POISONED;
-      put_error(t, c);
-      break;
-    }
-    /* Halted with nothing pending: finish the HALT, no interrupt entry. */
-    if (gb->gb_halt && (gb->hram_io[IO_IF] & gb->hram_io[IO_IE]) == 0)
-      gb->gb_halt = false;
-    if (c->halt_stalled) c->halt_stalls++;
-    if (gb->gb_frame) {
-      c->frames++;
-      rc = ST_FRAME;
-      break;
-    }
-    if (c->halt_stalled) {
-      rc = ST_HALT_STALL;
-      break;
-    }
-    if ((max_i && insns >= max_i) || (max_c && c->cycles >= max_c)) {
-      rc = ST_BUDGET;
-      break;
-    }
+  if (rc < 0) {
+    /* A miss is not a fault: the state is the one before the instruction. */
+    if (rc != ERR_ROM_MISS && rc != ERR_RAM_MISS) c->flags |= ST_F_POISONED;
+    put_error(t, c);
   }
-  t[T_INSNS] = (int32_t)insns;
+  t[T_INSNS] = (int32_t)c->insns;
   t[T_CYCLES] = (int32_t)c->cycles;
   t[T_FRAMES] = (int32_t)c->frames;
   t[T_HALT_STALLS] = (int32_t)c->halt_stalls;
@@ -780,14 +1171,10 @@ static int op_run(int32_t *t, struct geom *g) {
 static int op_reset(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
-  uint32_t page = 0x100u >> g->shift;
+  int rc;
   if (c->magic != CTX_MAGIC || !(c->flags & ST_F_INIT)) return ERR_NOT_INIT;
-  if (!resident(c, page)) {
-    c->want_page = page;
-    t[T_WANT_PAGE] = (int32_t)page;
-    t[T_ERR_ADDR] = 0x100;
-    return ERR_ROM_MISS;
-  }
+  rc = rom_ensure(t, c, 0);
+  if (rc) return rc;
   memset(gb->wram, 0, sizeof gb->wram);
   memset(gb->vram, 0, sizeof gb->vram);
   memset(gb->oam, 0, sizeof gb->oam);
@@ -801,6 +1188,44 @@ static int op_reset(int32_t *t, struct geom *g) {
   t[T_FRAMES] = 0;
   t[T_ERR_CODE] = 0;
   t[T_ERR_ADDR] = 0;
+  return ST_OK;
+}
+
+static int op_rom_request(int32_t *t, struct geom *g) {
+  struct atomicgb_ctx *c = g->c;
+  uint32_t page = W(T_WANT_PAGE);
+  int rc;
+  if (page >= c->npages) return ERR_ROM_RANGE;
+  rc = rom_ensure(t, c, page);
+  put_stats(t, c);
+  return rc;
+}
+
+static int op_rom_loaded(int32_t *t, struct geom *g) {
+  struct atomicgb_ctx *c = g->c;
+  uint32_t page = W(T_WANT_PAGE), slot = W(T_SLOT);
+  if (!c->pend || page != c->pend_page || slot != c->pend_slot ||
+      slot >= c->slots || page >= c->npages)
+    return ERR_NO_FILL;
+  c->tags[slot] = (int32_t)page; /* data first (the caller did), tag now */
+  c->map[page] = (uint8_t)slot;
+  c->stamps[slot] = ++c->clock;
+  c->pend = 0;
+  put_stats(t, c);
+  return ST_OK;
+}
+
+static int op_ram_loaded(int32_t *t, struct geom *g) {
+  struct atomicgb_ctx *c = g->c;
+  uint32_t bank = W(T_RAM_WANT);
+  if (c->magic != CTX_MAGIC) return ERR_NOT_INIT;
+  if (!c->ram_paged) return ERR_NO_FILL;
+  if (bank >= (c->ram_size >> 13)) return ERR_RAM_RANGE;
+  if (bank != c->ram_bank) {
+    if (c->dirty) return ERR_RAM_DIRTY;
+    c->ram_bank = bank;
+  }
+  put_save(t, c);
   return ST_OK;
 }
 
@@ -819,6 +1244,9 @@ static int op_status(int32_t *t, struct geom *g) {
     t[T_HALT_STALLS] = (int32_t)c->halt_stalls;
     t[T_PC] = (int32_t)gb->cpu_reg.pc.reg;
     put_error(t, c);
+    put_stats(t, c);
+  } else if (c->cache_magic == CACHE_MAGIC) {
+    put_stats(t, c);
   }
   t[T_STATE_FLAGS] = (int32_t)f;
   return ST_OK;
@@ -840,28 +1268,44 @@ int atomicgb(int op, int table, int arg) {
     t[T_STATE_SIZE] = (int32_t)sizeof(struct gb_s);
     t[T_CTX_SIZE] = (int32_t)sizeof(struct atomicgb_ctx);
     t[T_TABLE_WORDS] = ATOMICGB_TABLE_WORDS;
+    t[T_MIN_SLOTS] = ATOMICGB_MIN_SLOTS;
     return ST_OK;
   }
   if (t[T_ABI_IN] != ATOMICGB_ABI) return ERR_ABI;
 
-  needs = (op == OP_INIT || op == OP_RUN || op == OP_RESET)
+  needs = (op == OP_INIT || op == OP_RUN || op == OP_RESET ||
+           op == OP_CACHE_RESET || op == OP_ROM_REQUEST ||
+           op == OP_ROM_LOADED)
               ? (NEED_ROM | NEED_LCD)
               : 0;
+  if (op == OP_RAM_LOADED) needs = 0;
   rc = bind(t, &g, needs);
   if (rc) return rc;
 
-  if (op == OP_INIT) return op_init(t, &g);
+  if (op == OP_CACHE_RESET) return op_cache_reset(t, &g);
 
-  /* Every later op needs the context INIT left behind, and the same shape. */
   if (needs) {
-    if (g.c->magic == CTX_MAGIC && !same_geometry(&g)) return ERR_CHANGED;
+    /* Everything below needs the cache CACHE_RESET set up, with the same shape. */
+    if (g.c->cache_magic != CACHE_MAGIC)
+      return (op == OP_INIT || op == OP_ROM_REQUEST || op == OP_ROM_LOADED)
+                 ? ERR_NO_CACHE
+                 : ERR_NOT_INIT;
+    if (!same_geometry(&g)) return ERR_CHANGED;
     install(&g, t, needs);
   }
   switch (op) {
+  case OP_INIT:
+    return op_init(t, &g);
   case OP_RUN:
     return op_run(t, &g);
   case OP_RESET:
     return op_reset(t, &g);
+  case OP_ROM_REQUEST:
+    return op_rom_request(t, &g);
+  case OP_ROM_LOADED:
+    return op_rom_loaded(t, &g);
+  case OP_RAM_LOADED:
+    return op_ram_loaded(t, &g);
   case OP_JOYPAD:
     if (g.c->magic != CTX_MAGIC) return ERR_NOT_INIT;
     g.gb->direct.joypad = (uint8_t)W(T_JOY);
