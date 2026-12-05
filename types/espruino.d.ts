@@ -403,8 +403,28 @@ interface MemoryInfo {
   [key: string]: number | undefined;
 }
 
+/**
+ * Sets a pin's mode. The OS sets the encoder B lines to `'input'` before it
+ * watches the A lines.
+ */
+declare function pinMode(
+  pin: Pin,
+  mode: 'input' | 'analog' | 'output' | 'opendrain' | 'input_pullup',
+): void;
+
+/**
+ * Reads a 16-bit value straight from a memory address. On this STM32F4,
+ * `peek16(0x1FFF7A22)` is the chip's flash size in KiB (512 or 1024).
+ */
+declare function peek16(addr: number): number;
+
 /** The Espruino process object. */
 interface Process {
+  /**
+   * Removes every listener for an event. The OS has one on
+   * `'uncaughtException'` that logs the error and shows its error box.
+   */
+  removeAllListeners(event?: string): void;
   /**
    * Returns memory usage statistics.
    *
@@ -472,6 +492,16 @@ interface EspruinoUtils {
   defrag(): void;
   /** Forces a garbage collection pass. */
   gc(): void;
+  /**
+   * Resets the hardware watchdog timer. The OS calls it from its encoder
+   * watches.
+   */
+  kickWatchdog(): void;
+  /**
+   * Removes every listener for an event on `E`. The OS has one on
+   * `'errorFlag'` that shows its error box and reloads on `LOW_MEMORY`.
+   */
+  removeAllListeners(event?: string): void;
   /**
    * Opens a file on the SD card for streaming.
    *
@@ -655,6 +685,10 @@ declare const ENC1_PRESS: Pin;
 declare const ENC1_A: Pin;
 /** Encoder quadrature line B (used by the OS; rarely watched directly). */
 declare const ENC1_B: Pin;
+/** Second encoder (left-right wheel) quadrature line A, watched by the OS. */
+declare const ENC2_A: Pin;
+/** Second encoder quadrature line B, sampled by the OS's watch on line A. */
+declare const ENC2_B: Pin;
 /**
  * The radio Play button. Has no `Pip.on` event, so apps that use it watch it
  * directly with `setWatch(fn, BTN_PLAY, { edge: 'rising', ... })`.
@@ -664,6 +698,8 @@ declare const BTN_PLAY: Pin;
 declare const BTN_DATA: Pin;
 /** The STATS mode button. */
 declare const BTN_STATS: Pin;
+/** The ITEMS mode button. */
+declare const BTN_ITEMS: Pin;
 /** The power button (PA0). Handled by the OS; do not watch from apps. */
 declare const BTN_POWER: Pin;
 /** The torch (flashlight) button, when present on the hardware revision. */

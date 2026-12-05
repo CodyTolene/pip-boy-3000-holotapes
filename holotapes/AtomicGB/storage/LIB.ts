@@ -65,12 +65,12 @@
     try {
       mk('HOLO');
       mk('HOLO/ATOMICGB');
-      mk('HOLO/ATOMICGB/ROMS');
+      mk('ROMS');
       mk('HOLO/ATOMICGB/SAVES');
-      d = fs.readdir('HOLO/ATOMICGB/ROMS').sort();
+      d = fs.readdir('ROMS').sort();
       for (i = 0; i < d.length; i++)
         if (d[i].slice(d[i].length - 3).toLowerCase() == '.gb') {
-          s = fs.statSync('HOLO/ATOMICGB/ROMS/' + d[i]);
+          s = fs.statSync('ROMS/' + d[i]);
           if (s && !s.dir) {
             ls.push(d[i]);
             zs.push(s.size);
@@ -106,7 +106,7 @@
           16,
           230,
         )
-        .drawString('HOLO/ATOMICGB/ROMS/', 16, 250)
+        .drawString('ROMS/', 16, 250)
         .drawString('THEN OPEN THIS SCREEN AGAIN.', 16, 270);
     else if (cur)
       h.setColor(3)
@@ -140,7 +140,7 @@
     if (n < 336) m = "IT'S TOO SHORT TO HOLD A GAME BOY HEADER.";
     else {
       try {
-        f = E.openFile('HOLO/ATOMICGB/ROMS/' + ls[sel - 1], 'r');
+        f = E.openFile('ROMS/' + ls[sel - 1], 'r');
         s = f.read(336) as string;
         f.close();
       } catch (e) {

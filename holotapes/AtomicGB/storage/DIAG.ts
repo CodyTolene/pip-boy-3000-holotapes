@@ -75,16 +75,20 @@
   }
 
   // Allocates b bytes and returns the array only if it's one flat block.
-  // A throw, a chained array, or a zero address all count as a failure.
+  // It never asks for a chained array. On a real device one of those used
+  // up the last free blocks, and the firmware answers that with LOW_MEMORY
+  // and a reload.
   function flat(b: number): Uint8Array | undefined {
     const m = process.memory(false);
     let a: Uint8Array | undefined;
-    // Don't bother when it can't fit. A doomed attempt would chew through
-    // every free block first.
-    if (b > (m.free - 50) * m.blocksize) return a;
+    let s: string | undefined;
+    // Don't bother when it can't fit with 300 blocks to spare.
+    if (b > (m.free - 300) * m.blocksize) return a;
     try {
-      a = new Uint8Array(b);
-      if (!E.getAddressOf(a, true)) a = undefined;
+      // Nothing comes back when there's no single run of blocks long enough.
+      s = E.toFlatString({ data: 0, count: b } as never);
+      if (s && s.length == b) a = new Uint8Array(E.toArrayBuffer(s));
+      if (a && !E.getAddressOf(a, true)) a = undefined;
     } catch (e) {
       a = undefined;
     }
@@ -125,6 +129,23 @@
             (a ? '@ 0x' + a.toString(16) : 'NOT FLAT'),
         );
         E.defrag();
+        // Internal flash, where the game scene keeps the native image so it
+        // takes no variable blocks. The address is 0 when flash isn't memory
+        // mapped, and NONE until a game has been started once.
+        p = require('Storage').read('atomicgb.bin') || '';
+        // 0x1FFF7A22 is the STM32F4's flash size register, in KiB. There
+        // are 512 and 1024 KiB Pip-Boys.
+        add(
+          'FLASH ' +
+            peek16(0x1fff7a22) +
+            ' K FREE ' +
+            require('Storage').getFree() +
+            ' IMAGE ' +
+            (p
+              ? p.length + ' @ 0x' + E.getAddressOf(p, true).toString(16)
+              : 'NONE'),
+        );
+        p = '';
         st = 2;
       } else if (st == 2) {
         // 3. Largest single flat array, one size per timeout. The probe is
@@ -191,12 +212,12 @@
       } else if (st == 5) {
         // 5a. Pick the SD test file: the first .gb ROM, or this app.
         p = 'HOLO/ATOMICGB/APP.JS';
-        s = fs.statSync('HOLO/ATOMICGB/ROMS');
+        s = fs.statSync('ROMS');
         if (s && s.dir) {
-          d = fs.readdir('HOLO/ATOMICGB/ROMS');
+          d = fs.readdir('ROMS');
           for (i = 0; i < d.length; i++)
             if (d[i].slice(d[i].length - 3).toLowerCase() == '.gb') {
-              p = 'HOLO/ATOMICGB/ROMS/' + d[i];
+              p = 'ROMS/' + d[i];
               break;
             }
         }
@@ -309,6 +330,9 @@
     h.clear();
   }
 
+  // A game leaves its buffers with the shell for the next one. The numbers
+  // in here are only worth anything without them.
+  app.b = undefined;
   Pip.onExclusive('knob1', onKnob);
   Pip.onExclusive('knob2', onKnob);
   draw();

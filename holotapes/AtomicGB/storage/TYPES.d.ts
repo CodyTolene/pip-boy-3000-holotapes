@@ -274,7 +274,7 @@ type AtomicGBNative = (op: AtomicGBOp, table: number, words: number) => number;
 
 /** One ROM picked in the browser, already validated against its header. */
 interface AtomicGBRom {
-  /** File name inside HOLO/ATOMICGB/ROMS. */
+  /** File name inside ROMS. */
   f: string;
   /** File length in bytes. */
   n: number;
@@ -350,6 +350,29 @@ interface AtomicGBApp extends AtomicGBSettings {
    * close the app, which calls the shell's remove().
    */
   quit: () => void;
+  /**
+   * Shuts the OS down for good: its timers, its button watches and its own
+   * JavaScript all go, and the shell takes over the buttons, the wheels and
+   * the screen flush. Only load() brings the OS back, and quit() calls it.
+   * Returns 1 the first time and 0 after that. It calls `p` with 0.1 to 0.9
+   * as it finishes each stage, so the caller can show how far it got.
+   */
+  take: (p: (n: number) => void) => number;
+  /**
+   * 1 while a running game flushes its own frames to the screen, so the
+   * shell's flush interval leaves the screen alone.
+   */
+  f: number;
+  /**
+   * What went wrong while the OS was being shut down, or ''. 'T' is the
+   * timers, 'W' the button watches, 'D' deleting the OS's JavaScript. The game still starts.
+   */
+  e: string;
+  /**
+   * The last game's buffers, kept so the next game gets the same ones and
+   * not whatever is left in one piece by then. The diagnostic drops them.
+   */
+  b: AtomicGBSession | undefined;
   /** Row the ROM browser was on, so it comes back to the same game. */
   i: number;
 }
@@ -360,6 +383,12 @@ interface AtomicGBApp extends AtomicGBSettings {
  * when it's removed.
  */
 type AtomicGBModeListener = (...args: PipValue[]) => void;
+
+/**
+ * Pip or the global scope as a plain bag of named values, for deleting what
+ * the OS put there once a game has taken the device over.
+ */
+type AtomicGBBag = Record<string, PipValue>;
 
 /** What a scene gives back to the shell. */
 interface AtomicGBScene {
@@ -386,7 +415,7 @@ interface AtomicGBSession {
   s: Uint8Array;
   /** Platform context. Size comes from QUERY. */
   c: Uint8Array;
-  /** ROM page cache data: `n` pages of 2048 bytes. */
+  /** ROM page cache data: `n` pages of `1 << q` bytes. */
   r: Uint8Array;
   /** Slot table for the cache (tags and use stamps). */
   g: Uint8Array;
@@ -394,8 +423,10 @@ interface AtomicGBSession {
   m: Uint8Array;
   /** Cart RAM: the whole save, or one 8192 byte bank when paged. */
   k?: Uint8Array;
-  /** ROM cache slot count: 16, 8 or 4. */
+  /** ROM cache slot count, 4 to 64. */
   n: number;
+  /** log2 of the ROM page size: 9 up to a 1 MiB ROM, one more per doubling. */
+  q: number;
   /** Cart RAM bytes the cartridge saves, from the native core. 0 for none. */
   z: number;
   /** Non-zero when the cartridge has a battery, so cart RAM goes to a file. */

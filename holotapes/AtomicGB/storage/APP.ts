@@ -12,6 +12,13 @@
   let np: AtomicGBSceneParam;
   // What SETTINGS.JSON held, while it's being checked.
   let st!: AtomicGBSettings;
+  // Once the OS has been shut down: the screen flush interval, my own button
+  // watches, the last state of the left wheel's B line and the timeout that
+  // turns a held left wheel press into a long one.
+  let fl: number | undefined;
+  let wt: number[] = [];
+  let eb: number | undefined;
+  let lp: number | undefined;
 
   // Reads one scene file from the SD card and starts it. The game scene uses
   // this too, for the Settings screen it opens over a paused game.
@@ -26,7 +33,8 @@
   // Asking for the current mode page makes the OS close a notDefault app.
   // The scene goes first. The game scene writes its save and gives the mode
   // buttons back to the OS in there, and until it has, the emit would only
-  // reach the game's own listener.
+  // reach the game's own listener. Once a game has shut the OS down there's
+  // nothing to hand back to, so the firmware is loaded again from scratch.
   function quit(): void {
     const old = sc;
     sc = undefined;
@@ -35,7 +43,184 @@
     } catch (e) {
       print('ATOMIC GB QUIT: ' + e);
     }
-    Pip.emit('mode', Pip.MODE);
+    if (fl) load();
+    else Pip.emit('mode', Pip.MODE);
+  }
+
+  // The left wheel's press, once the watches are mine. A release inside 0.8
+  // seconds is a press, and holding it that long is a long press.
+  function press(e: WatchEvent): void {
+    // Still set on a release means the long press hasn't fired.
+    const was = lp;
+    if (lp) clearTimeout(lp);
+    lp = undefined;
+    if (e.state)
+      lp = setTimeout((): void => {
+        lp = undefined;
+        Pip.emit('knob1', 0, true);
+      }, 800);
+    else if (was) Pip.emit('knob1', 0);
+  }
+
+  // Shuts the OS down so a game gets its memory and its processor time. It
+  // stops every OS timer and button watch, deletes the OS's own JavaScript
+  // (everything it put on Pip and in the global scope), and takes over the
+  // buttons, the wheels and the screen flush. Nothing puts the OS back but
+  // load(), which quit() calls. Returns 1 the first time, 0 after that.
+  //
+  // What's gone until then: the idle sleep timer, the battery and charging
+  // checks, the radio, the alarm, the torch, the tap glitch and the OS's
+  // error box. POWER leaves the app.
+  function take(p: (n: number) => void): number {
+    const P = Pip as never as AtomicGBBag;
+    let k!: string[];
+    // What an earlier stage left in app.e, kept while the names go past.
+    let w = '';
+    let i = 0;
+    if (fl) return 0;
+    // Each stage reports its number to p() before the next one starts. The
+    // game scene draws it and flushes it on the spot, so if the device stops
+    // dead in here the last number on screen says which stage did it.
+    p(0.1);
+    // My own screen flush first, while the OS's is still running, so there's
+    // never a moment with nothing flushing the screen.
+    fl = setInterval((): void => {
+      if (!app.f) Pip.blitScreen(h, Pip.blitOptions);
+    }, 50);
+    p(0.2);
+    // The OS's timers, one at a time by the ids it keeps. Not a bare
+    // clearInterval(), which would take the game scene's own timers with
+    // it. An entry can be undefined (the idle timer is, on USB power), and
+    // clearInterval(undefined) throws on this firmware.
+    try {
+      k = Object.keys(Pip.timers);
+      for (i = 0; i < k.length; i++)
+        if (typeof Pip.timers[k[i]] == 'number')
+          clearInterval(Pip.timers[k[i]]);
+    } catch (e) {
+      app.e = 'T ' + e;
+    }
+    p(0.3);
+    try {
+      clearWatch();
+      p(0.4);
+      hold();
+    } catch (e) {
+      app.e = 'W ' + e;
+    }
+    p(0.5);
+    // What's left is only there to free memory, and none of it is allowed
+    // to stop the game starting. What went wrong ends up in app.e, which the
+    // loading screen and the pause menu show.
+    try {
+      E.removeAllListeners('errorFlag');
+      process.removeAllListeners('uncaughtException');
+      p(0.6);
+      // Every listener goes with the '#on...' keys. Scenes put theirs back.
+      // Only names the OS's JavaScript could have made are touched: a
+      // listener key, or one that starts like an identifier.
+      k = Object.keys(P);
+      for (i = 0; i < k.length; i++)
+        if (
+          ['blitOptions', 'settings', 'MODE', 'CURRENT', 'onExclusive'].indexOf(
+            k[i],
+          ) < 0 &&
+          (k[i][0] == '#' || /^[A-Za-z_$]/.test(k[i]))
+        )
+          delete P[k[i]];
+      p(0.7);
+      w = app.e;
+      // Only what the firmware's own script is known to declare at the top
+      // level (sapling 1.1.6). The first version deleted every global with
+      // an ordinary name, and something in that set stopped the device dead
+      // on real hardware. The name about to go is on screen as it goes, so
+      // if one of these is the cause it says which.
+      k = [
+        'player',
+        'icons',
+        'Player',
+        'DataFile',
+        'InvFile',
+        'C',
+        'BR',
+        'EMU',
+        'NV',
+        'loadJSONWithDefaults',
+        'RGBtoHSV',
+        'generatePalette',
+        'setRGB',
+        'debug',
+      ];
+      for (i = 0; i < k.length; i++) {
+        app.e = k[i];
+        p(0.75);
+        delete global[k[i]];
+      }
+      app.e = w;
+      p(0.8);
+    } catch (e) {
+      app.e = 'D ' + e;
+    }
+    k = [];
+    process.memory(true);
+    p(0.9);
+    // Last, so a flush that can't cope with it shows up as its own stage.
+    // The moving scan line costs time on every flush.
+    Pip.blitOptions.noScanEffect = 1;
+    return 1;
+  }
+
+  // The shell's own screen flush, wheels and buttons, in place of the OS's.
+  function hold(): void {
+    // The OS's onExclusive logs through functions that are about to go.
+    Pip.onExclusive = ((n: string, f: (...args: never[]) => void): void => {
+      Pip.removeAllListeners(n);
+      Pip.on(n, f);
+    }) as never;
+    // The wheels, the way the OS reads them but one step per click.
+    pinMode(ENC1_B, 'input');
+    pinMode(ENC2_B, 'input');
+    wt = [
+      setWatch(
+        (e: WatchEvent): void => {
+          // The B line has to change between steps, which drops a bounce.
+          if (eb !== e.data) {
+            eb = e.data;
+            if (e.state) Pip.emit('knob1', e.data ? -1 : 1);
+          }
+        },
+        ENC1_A,
+        { data: ENC1_B, edge: 'both', repeat: true, debounce: 0 },
+      ),
+      setWatch(
+        (e: WatchEvent): void => {
+          Pip.emit('knob2', e.data ? -1 : 1);
+        },
+        ENC2_A,
+        { data: ENC2_B, edge: 'rising', repeat: true, debounce: 0 },
+      ),
+      setWatch(press, ENC1_PRESS, { edge: 'both', repeat: true, debounce: 20 }),
+      setWatch((): void => Pip.emit('mode', 0), BTN_STATS, {
+        edge: 'rising',
+        repeat: true,
+        debounce: 20,
+      }),
+      setWatch((): void => Pip.emit('mode', 1), BTN_ITEMS, {
+        edge: 'rising',
+        repeat: true,
+        debounce: 20,
+      }),
+      setWatch((): void => Pip.emit('mode', 2), BTN_DATA, {
+        edge: 'rising',
+        repeat: true,
+        debounce: 20,
+      }),
+      setWatch(quit, BTN_POWER, {
+        edge: 'rising',
+        repeat: false,
+        debounce: 20,
+      }),
+    ];
   }
 
   // Only used when the error screen itself can't load. A press leaves.
@@ -43,7 +228,8 @@
     if (!dir) quit();
   }
 
-  function load(): void {
+  // Named so it can't hide the firmware's own load(), which quit() needs.
+  function scene(): void {
     tm = undefined;
     // The old scene's code is unreferenced by now. Collect it first.
     process.memory(true);
@@ -77,12 +263,18 @@
     nx = n;
     np = p;
     if (tm) clearTimeout(tm);
-    tm = setTimeout(load, 30);
+    tm = setTimeout(scene, 30);
   }
 
   function remove(): void {
     if (tm) clearTimeout(tm);
-    tm = undefined;
+    if (lp) clearTimeout(lp);
+    if (fl) {
+      clearInterval(fl);
+      delete Pip.blitOptions.noScanEffect;
+    }
+    while (wt.length) clearWatch(wt.pop());
+    tm = lp = fl = undefined;
     np = undefined;
     // The game scene saves, closes its files and drops the native code and
     // its buffers in here. If remove() throws, the OS reloads the whole
@@ -103,6 +295,10 @@
     go: go,
     quit: quit,
     sub: sub,
+    take: take,
+    f: 0,
+    e: '',
+    b: undefined,
     pm: 1,
     hf: 8,
     bh: 6,

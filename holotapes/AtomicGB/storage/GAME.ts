@@ -45,25 +45,117 @@
   let f0 = 0;
   let ft = 0;
   let fps = 0;
+  // Where the time goes, for the pause menu: seconds spent in RUN calls and
+  // in ROM page reads during the current one second window with their
+  // counts, then that window's RUN calls, milliseconds per RUN and
+  // milliseconds per page read.
+  let tr = 0;
+  let nr = 0;
+  let tf = 0;
+  let nm = 0;
+  let pr = 0;
+  let mr = 0;
+  let mf = 0;
+  // The same for my own screen flushes: seconds, count, milliseconds each.
+  // Then the time of the last flush and 1 when a frame has been drawn since.
+  let tb = 0;
+  let nb = 0;
+  let mb = 0;
+  let lf = 0;
+  let fd = 0;
   // Pause menu row and its message line.
   let mi = 0;
   let ms = '';
   // The Settings screen, while it's open over the pause menu.
   let ss: AtomicGBScene | undefined;
 
-  // Allocates b bytes as one flat block, or nothing. It keeps 500 variable
-  // blocks free, plus x more bytes for a buffer that still has to fit.
+  // Allocates b zeroed bytes as one flat block, or nothing. It keeps 500
+  // variable blocks free, plus x more bytes for a buffer that still has to
+  // fit. The firmware reboots on an allocation that runs out of blocks, so
+  // nothing in here is allowed to try one.
   function flat(b: number, x: number): Uint8Array | undefined {
     const m = process.memory(false);
     let a: Uint8Array | undefined;
+    let s: string | undefined;
     if (b + x > (m.free - 500) * m.blocksize) return a;
     try {
-      a = new Uint8Array(b);
+      // toFlatString gives nothing back when there's no single run of blocks
+      // long enough. new Uint8Array would fall back to a chained array, which
+      // takes more blocks than the flat one and can use up the last of them.
+      s = E.toFlatString({ data: 0, count: b } as never);
+      if (s === undefined) return a;
+      if (s.length == b) a = new Uint8Array(E.toArrayBuffer(s));
+    } catch (e) {
+      a = undefined;
+    }
+    s = undefined;
+    // Only reached on firmware whose toFlatString won't take a count.
+    try {
+      if (!a) a = new Uint8Array(b);
       if (!E.getAddressOf(a, true)) a = undefined;
     } catch (e) {
       a = undefined;
     }
     return a;
+  }
+
+  // Puts the native image in internal flash as 'atomicgb.bin', where it runs
+  // in place and takes no variable blocks, and returns its address. It's only
+  // written when the flash copy isn't byte for byte the one on the SD card.
+  // A negative number says where it gave up (-5 is not enough free flash),
+  // and the image is loaded into memory instead.
+  function img(z: number): number {
+    const st = require('Storage');
+    let f: EspruinoFile | undefined;
+    let c: string | Uint8Array | undefined;
+    let s: string | undefined;
+    let o = 0;
+    let w = 0;
+    try {
+      for (w = 0; w < 2; w++) {
+        s = st.read('atomicgb.bin');
+        o = s && s.length == z ? 0 : -1e9;
+        s = undefined;
+        f = E.openFile('HOLO/ATOMICGB/ATOMICGB.BIN', 'r');
+        for (; o >= 0 && o < z; o += 2048) {
+          c = f.read(2048);
+          if (typeof c != 'string' || c != st.read('atomicgb.bin', o, c.length))
+            o = -1e9;
+        }
+        f.close();
+        f = undefined;
+        if (o >= 0) break;
+        // Written and read back, and it's still not the same.
+        if (w) return -3;
+        // Only into room that's already free, with 16 KiB left over. A
+        // write that doesn't fit makes the firmware compact its flash,
+        // which rewrites the OS's own files, and the OS wants 4 KiB free
+        // for its logs. The 512 KiB Pip-Boy may have less room than this.
+        if (st.getFree() < z + 16384) return -5;
+        st.erase('atomicgb.bin');
+        f = E.openFile('HOLO/ATOMICGB/ATOMICGB.BIN', 'r');
+        for (o = 0; o < z; o += 2048) {
+          c = f.read(2048);
+          if (typeof c != 'string' || !st.write('atomicgb.bin', c, o, z)) {
+            f.close();
+            return -2;
+          }
+        }
+        f.close();
+        f = undefined;
+      }
+      // Zero when the flash isn't memory mapped. Thumb code has to sit on a
+      // 4 byte boundary for its literal loads to land.
+      o = E.getAddressOf(st.read('atomicgb.bin')!, true);
+      return o && !(o & 3) ? o : -4;
+    } catch (e) {
+      try {
+        if (f) f.close();
+      } catch (x) {
+        f = undefined;
+      }
+      return -1;
+    }
   }
 
   // Makes a whole .TMP the save. The old save waits in .BAK and is only
@@ -102,7 +194,13 @@
     // 1 with changes the .SAV doesn't have, 2 when the working file has all
     // of them (the core's dirty flag is clear). Read before T goes.
     let u = rdy && S && S.b && (sd || T[47]) ? (wf && !T[47] ? 2 : 1) : 0;
+    // A session that got all the way up leaves its buffers with the shell,
+    // and the next game takes the same ones. Allocating them again after
+    // the library has been loaded in between can't be counted on to find
+    // the same room in one piece.
+    if (rdy) app.b = S;
     on = pz = rdy = 0;
+    band(0);
     if (tm) clearTimeout(tm);
     if (iv) clearInterval(iv);
     if (si) clearInterval(si);
@@ -223,13 +321,13 @@
   function fill(): boolean {
     let s: string | Uint8Array | undefined;
     try {
-      rf!.seek(T[30] << 11);
-      s = rf!.read(2048);
+      rf!.seek(T[30] << S!.q);
+      s = rf!.read(1 << S!.q);
     } catch (e) {
       return false;
     }
-    if (!s || s.length != 2048) return false;
-    S!.r.set(s, T[41] << 11);
+    if (!s || s.length != 1 << S!.q) return false;
+    S!.r.set(s, T[41] << S!.q);
     return nat!(11, ta, 56) >= 0;
   }
 
@@ -348,6 +446,19 @@
     return true;
   }
 
+  // 1 while the game owns the screen: only the rows the picture is on get
+  // flushed, and only by tick(). 0 hands the whole screen back to the shell.
+  function band(g: number): void {
+    app.f = g;
+    if (g) {
+      Pip.blitOptions.y1 = 16;
+      Pip.blitOptions.y2 = 303;
+    } else {
+      delete Pip.blitOptions.y1;
+      delete Pip.blitOptions.y2;
+    }
+  }
+
   function menu(): void {
     let i = 0;
     h.clear()
@@ -380,7 +491,9 @@
         fps.toFixed(1) +
           ' FPS  CACHE ' +
           S!.n +
-          'x2K  ROM MISS ' +
+          'x' +
+          (1 << S!.q) +
+          '  ROM MISS ' +
           T[43] +
           '  RAM MISS ' +
           T[50],
@@ -392,12 +505,20 @@
           '  ' +
           ['FULL', 'BALANCED', 'LOW POWER'][app.pm] +
           '  FREE ' +
-          process.memory(false).free,
+          process.memory(false).free +
+          '  RUN ' +
+          pr +
+          'x' +
+          mr.toFixed(0) +
+          ' FILL ' +
+          mf.toFixed(0) +
+          ' BLIT ' +
+          mb.toFixed(0),
         240,
         279,
       )
       .setColor(3)
-      .drawString(ms, 240, 299);
+      .drawString(ms || app.e.slice(0, 50), 240, 299);
   }
 
   // DATA. All input is dropped and the core isn't called again until the
@@ -405,6 +526,7 @@
   function pause(): void {
     on = 0;
     pz = 1;
+    band(0);
     mi = vx = vy = 0;
     ms = '';
     bt.fill(0);
@@ -422,6 +544,7 @@
     nf = 1;
     tn = ft = getTime();
     f0 = fc;
+    band(1);
     on = 1;
   }
 
@@ -560,19 +683,42 @@
         }
       }
       // RUN. One call is one frame or 70224 cycles, whichever is first.
+      k = getTime();
       rc = nat!(2, ta, 56);
+      tr += getTime() - k;
+      nr++;
       if (rc > 0) {
         nf = 1;
         tn += 0.016743;
         if (rc == 1) fc++;
+        fd = 1;
       } else if (rc == -30) {
+        k = getTime();
         if (!fill()) fail(4, 'ROM PAGE ' + T[30]);
+        tf += getTime() - k;
+        nm++;
       } else if (rc == -34) {
         if (!swap()) fail(5, 'RAM BANK ' + T[45]);
       } else fail(rc || -14, 'PC 0x' + T[40].toString(16));
     }
+    // My own flush, 20 times a second at the most and only when the core
+    // has finished a frame since the last one. With frames still due the
+    // game is behind, and it gets 10 a second so the core has the time.
+    if (on && fd && getTime() - lf >= (tn <= t ? 0.1 : 0.05)) {
+      fd = 0;
+      lf = getTime();
+      Pip.blitScreen(h, Pip.blitOptions);
+      tb += getTime() - lf;
+      nb++;
+    }
     if (t - ft >= 1) {
+      mb = nb ? (tb / nb) * 1000 : 0;
+      tb = nb = 0;
       fps = (fc - f0) / (t - ft);
+      pr = nr;
+      mr = nr ? (tr / nr) * 1000 : 0;
+      mf = nm ? (tf / nm) * 1000 : 0;
+      tr = nr = tf = nm = 0;
       f0 = fc;
       ft = t;
     }
@@ -583,24 +729,68 @@
     if (on && (T[47] || sd) && !flush()) fail(5, rom.s + '.SAV');
   }
 
+  // Where start() has got to, under the loading text, flushed on the spot
+  // so it shows even if the next step never comes back. 0 is before the
+  // OS is shut down and 1 after, 2 the native image, 3 the buffers, 4 the
+  // cartridge, 5 the save.
+  function step(n: number): void {
+    h.clearRect(0, 190, 479, 212)
+      .setColor(2)
+      .setFontMonofonto16()
+      .setFontAlign(0, 0)
+      .drawString('STEP ' + n + (app.e ? '  ' + app.e : ''), 240, 200);
+    Pip.blitScreen(h, Pip.blitOptions);
+  }
+
   // Session setup. Runs once from a timeout so the scene is in place first.
   function start(): void {
     let r: Uint8Array | undefined;
-    let n = 32;
+    let n = 64;
+    let m!: MemoryInfo;
+    // log2 of the ROM page size. 512 byte pages miss far less often than
+    // 2 KiB ones in the same memory (a sixth as often over Pokemon Red's
+    // first 1500 frames). A bigger ROM gets bigger pages, so the page map
+    // stays at 2 KiB or under.
+    let q = 9;
     let rc = 0;
+    // Free blocks before anything is allocated, for the error screen, and
+    // the native image's address in flash (negative when it isn't there).
+    let fb = 0;
+    let ia = 0;
+    let st: { size: number; dir: boolean } | undefined;
     // The smallest cart RAM buffer that works: one bank of a big save.
     const k = rom.r > 8192 ? 8192 : rom.r;
     tm = undefined;
     try {
+      // The OS goes first: its timers, its watches and its JavaScript. The
+      // listeners went with it, so mine go back on.
+      step(0);
+      if (app.take(step)) {
+        om = [];
+        Pip.on('mode', md);
+        Pip.onExclusive('knob1', k1);
+        Pip.onExclusive('knob2', k2);
+      }
+      step(1);
       // Once, before anything is allocated, and never again in a session.
       E.defrag();
+      fb = process.memory(false).free;
       if (typeof E.nativeCall != 'function') return fail(9);
-      if (!fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN')) return fail(1);
-      nat = E.nativeCall(
-        1,
-        'int(int,int,int)',
-        fs.readFileSync('HOLO/ATOMICGB/ATOMICGB.BIN'),
+      st = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
+      if (!st) return fail(1);
+      ia = img(st.size);
+      // From flash it's called at its own address. In memory it's an offset
+      // into a copy the function keeps, and that copy is 15 KiB of blocks.
+      nat = (
+        ia > 0
+          ? E.nativeCall(ia + 1, 'int(int,int,int)')
+          : E.nativeCall(
+              1,
+              'int(int,int,int)',
+              fs.readFileSync('HOLO/ATOMICGB/ATOMICGB.BIN'),
+            )
       ) as AtomicGBNative;
+      step(2);
       T = new Int32Array(56);
       ta = E.getAddressOf(T, true);
       if (!ta) return fail(3, 'TABLE');
@@ -608,32 +798,83 @@
       rc = nat(0, ta, 56);
       if (rc < 0) return fail(rc);
       if (T[24] != 2 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
-      S = {
-        s: flat((T[25] + 3) & ~3, 0)!,
-        c: flat((T[26] + 3) & ~3, 0)!,
-        g: flat(128, 0)!,
-        m: flat(Math.max(64, rom.n >> 11), 0)!,
-        // Filled in once the slot count is known.
-        r: r!,
-        n: 0,
-        z: 0,
-        b: 0,
-        p: 0,
-      };
-      // ROM cache: 2 KiB pages in 16 slots, then 8, then 4, whichever fits
-      // with room left for the cart RAM.
-      while (!r && n > 4) {
-        n >>= 1;
-        r = flat(n << 11, k);
+      while (rom.n >> q > 2048) q++;
+      // The last game's buffers, if they're the sizes this cartridge needs.
+      // They're zeroed, which is how new ones come.
+      S = app.b;
+      app.b = undefined;
+      rc = S && S.k ? S.k.length : 0;
+      if (
+        S &&
+        S.q == q &&
+        S.m.length == Math.max(64, rom.n >> q) &&
+        (rc == rom.r || rc == k)
+      ) {
+        r = S.r;
+        n = S.n;
+        S.s.fill(0);
+        S.c.fill(0);
+        S.g.fill(0);
+        S.m.fill(0);
+        r.fill(0);
+        if (S.k) S.k.fill(0);
+        S.z = S.b = S.p = 0;
+      } else {
+        // Dropped first, so the old ones are free before the new ones go in.
+        S = undefined;
+        S = {
+          s: flat((T[25] + 3) & ~3, 0)!,
+          c: flat((T[26] + 3) & ~3, 0)!,
+          // 8 bytes a slot, for the most slots there can be.
+          g: flat(512, 0)!,
+          m: flat(Math.max(64, rom.n >> q), 0)!,
+          // Filled in once the slot count is known.
+          r: r!,
+          n: 0,
+          q: q,
+          z: 0,
+          b: 0,
+          p: 0,
+        };
+        // ROM cache: as many pages as fit with room left for the cart RAM,
+        // 64 at the most and 4 at the least. If that many won't go in one
+        // piece it tries three quarters as many.
+        m = process.memory(false);
+        // 503, not 500: the cache's own header block and its rounding.
+        n = Math.min(n, ((m.free - 503) * m.blocksize - k) >> q);
+        while (!r && n > 3) {
+          r = flat(n << q, k);
+          if (!r) n = n > 5 ? (n * 3) >> 2 : n - 1;
+        }
+        // Cart RAM: the whole save if it still fits, otherwise one bank.
+        if (k) S.k = (k < rom.r && flat(rom.r, 0)) || flat(k, 0);
       }
-      // Cart RAM: the whole save if it still fits, otherwise one bank.
-      if (k) S.k = (k < rom.r && flat(rom.r, 0)) || flat(k, 0);
       if (!S.s || !S.c || !S.g || !S.m || !r || (k && !S.k))
-        return fail(3, 'FREE ' + process.memory(false).free);
+        // The first buffer that didn't fit, the free blocks before and now
+        // (with the ones that fit still held), the size of a block, and
+        // where the native image is.
+        return fail(
+          3,
+          (!S.s
+            ? 'STATE'
+            : !S.c || !S.g || !S.m
+              ? 'TABLES'
+              : !r
+                ? 'CACHE'
+                : 'RAM') +
+            '  FREE ' +
+            fb +
+            '>' +
+            process.memory(false).free +
+            '  BLOCK ' +
+            process.memory(false).blocksize +
+            (ia > 0 ? '  FLASH' : '  IMG ' + ia),
+        );
       S.r = r;
       S.n = n;
+      step(3);
       try {
-        rf = E.openFile('HOLO/ATOMICGB/ROMS/' + rom.f, 'r');
+        rf = E.openFile('ROMS/' + rom.f, 'r');
       } catch (e) {
         rf = undefined;
       }
@@ -645,11 +886,11 @@
         E.getAddressOf(S.c, true),
         S.c.length,
         E.getAddressOf(r, true),
-        n << 11,
+        n << q,
         E.getAddressOf(S.g, true),
-        128,
+        512,
         rom.n,
-        11,
+        q,
         n,
         S.k ? E.getAddressOf(S.k, true) : 0,
         S.k ? S.k.length : 0,
@@ -678,9 +919,12 @@
       while ((rc = nat(10, ta, 56)) == -30) if (!fill()) return fail(4, rom.f);
       if (rc >= 0) rc = nat(1, ta, 56);
       if (rc < 0) return fail(rc, 'AT 0x' + T[29].toString(16));
+      step(4);
       if (!restore()) return;
+      step(5);
       h.clear();
       tn = ft = getTime();
+      band(1);
       on = 1;
       iv = setInterval(tick, 16);
       si = setInterval(auto, 30000);
