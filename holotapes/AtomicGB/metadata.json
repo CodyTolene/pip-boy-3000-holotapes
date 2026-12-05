@@ -1,0 +1,18 @@
+{
+  "id": "atomicgb",
+  "name": "Atomic GB",
+  "author": "@CodyTolene",
+  "version": "1.0.0",
+  "description": "A Game Boy emulator for the Pip-Boy 3000, currently a device diagnostic that measures memory and SD card speed.",
+  "icon": "storage/ATOMICGB.png",
+  "previews": [],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/ATOMICGB/APP.JS",
+      "source": "storage/APP.ts"
+    }
+  ],
+  "storageOptional": []
+}
