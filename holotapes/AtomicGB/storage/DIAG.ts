@@ -47,6 +47,7 @@
   }
 
   function draw(): void {
+    let r = 0;
     h.clear()
       .setColor(3)
       .setFontMonofonto23()
@@ -54,7 +55,7 @@
       .drawString('ATOMIC GB', 240, 8)
       .setFontMonofonto16()
       .setFontAlign(-1, -1);
-    for (let r = pg * 13; r < L.length && r < pg * 13 + 13; r++)
+    for (r = pg * 13; r < L.length && r < pg * 13 + 13; r++)
       h.drawString(L[r], 12, 44 + (r - pg * 13) * 19);
     foot();
   }
@@ -102,6 +103,9 @@
     let x: string | Uint8Array | undefined;
     let t!: number;
     let o!: number;
+    // Declared up here, not in the loop. Espruino doesn't block scope let, and
+    // the minifier is free to give a loop variable the name of another local.
+    let i = 0;
     tm = undefined;
     try {
       if (st == 0) {
@@ -190,7 +194,7 @@
         s = fs.statSync('HOLO/ATOMICGB/ROMS');
         if (s && s.dir) {
           d = fs.readdir('HOLO/ATOMICGB/ROMS');
-          for (let i = 0; i < d.length; i++)
+          for (i = 0; i < d.length; i++)
             if (d[i].slice(d[i].length - 3).toLowerCase() == '.gb') {
               p = 'HOLO/ATOMICGB/ROMS/' + d[i];
               break;
