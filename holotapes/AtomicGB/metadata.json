@@ -12,6 +12,10 @@
     {
       "pipboy": "HOLO/ATOMICGB/APP.JS",
       "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGB/ATOMICGB.BIN",
+      "source": "storage/ATOMICGB.bin"
     }
   ],
   "storageOptional": []
