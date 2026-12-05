@@ -371,6 +371,28 @@ interface StorageModule {
   erase(name: string): void;
   /** Returns the free space in bytes. */
   getFree(): number;
+  /**
+   * Returns how the storage area is used. `trashBytes` is space held by
+   * erased or replaced files, which only {@link StorageModule.compact} or
+   * erasing everything gives back.
+   */
+  getStats(): StorageStats;
+}
+
+/** Result of {@link StorageModule.getStats}. */
+interface StorageStats {
+  /** Size of the whole storage area in bytes. */
+  totalBytes: number;
+  /** Bytes never written since the last erase. */
+  freeBytes: number;
+  /** Bytes used by files that exist. */
+  fileBytes: number;
+  /** Number of files that exist. */
+  fileCount: number;
+  /** Bytes used by files that have been erased or replaced. */
+  trashBytes: number;
+  /** Number of erased or replaced files still taking space. */
+  trashCount: number;
 }
 
 /** Internal flash storage (also available via `require("Storage")`). */

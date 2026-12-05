@@ -32,11 +32,30 @@
   function src(n: string): string {
     let s = fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
     let st!: StorageModule;
+    // The native core's size on the card and in flash.
+    let b: { size: number; dir: boolean } | undefined;
+    let c: string | undefined;
     if (n == 'GAME')
       try {
         st = require('Storage');
         if (st.read('atomicgb.js') !== s) {
-          if (st.getFree() < s.length + 16384) return s;
+          // The native core goes into flash after this, and it matters
+          // more: in memory it costs three times the blocks this scene
+          // does. If the one in flash isn't the size of the one on the
+          // card it's about to be written, and its room is left for it.
+          // On a real device this scene took the last of the room first,
+          // and the core ran from memory with almost no ROM cache.
+          b = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
+          c = st.read('atomicgb.bin');
+          if (
+            st.getFree() <
+            s.length + 16384 + (b && (!c || c.length != b.size) ? b.size : 0)
+          ) {
+            // The game scene makes the room, once (see its start()).
+            app.nr = 1;
+            return s;
+          }
+          c = undefined;
           st.erase('atomicgb.js');
           st.write('atomicgb.js', s);
         }
@@ -345,10 +364,12 @@
     sub: sub,
     p: step,
     f: 0,
+    nr: 0,
     e: '',
     pm: 1,
     hf: 8,
     bh: 6,
+    sn: 0,
     i: 0,
   };
 
@@ -367,6 +388,8 @@
         app.pm = st.pm;
         app.hf = st.hf;
         app.bh = st.bh;
+        // Not in a file saved before sound existed, and off then.
+        app.sn = st.sn == 1 ? 1 : 0;
       }
     }
   } catch (e) {

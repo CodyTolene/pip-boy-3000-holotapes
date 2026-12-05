@@ -6,14 +6,14 @@
  * ABOUT (credits and controls), ERR (the error screen) and DIAG (the device
  * diagnostic).
  *
- * The native part mirrors ABI 2 of storage/ATOMICGB.c. The comment block at
+ * The native part mirrors ABI 4 of storage/ATOMICGB.c. The comment block at
  * the top of that file is the source of truth. None of the number lists below
  * exist at runtime: the scenes use the literal numbers with a comment naming
  * the constant, so they cost no memory on the device.
  */
 
 /* ------------------------------------------------------------------ */
-/* Native ABI 2                                                       */
+/* Native ABI 4                                                       */
 /* ------------------------------------------------------------------ */
 
 /** Op numbers, the first argument of the native call. */
@@ -67,7 +67,7 @@ interface AtomicGBErrors {
   OP: -1;
   /** Table null, not 4-byte aligned or too short. */
   TABLE: -2;
-  /** T.ABI_IN isn't 2. */
+  /** T.ABI_IN isn't the core's ABI number. */
   ABI: -3;
   /** State buffer null, misaligned or too small. */
   STATE: -4;
@@ -174,7 +174,7 @@ interface AtomicGBTable {
   MAX_INSNS: 20;
   /** In: RUN cycle budget in 4.19 MHz clocks, 0 for none. */
   MAX_CYCLES: 21;
-  /** In: bit 0 frame skip, bit 1 interlace. */
+  /** In: bit 0 frame skip, bit 1 interlace, bit 2 draw nothing in this RUN. */
   FLAGS: 22;
   /** In: halt loop iterations per instruction, 0 for 4096. */
   HALT_BUDGET: 23;
@@ -234,6 +234,14 @@ interface AtomicGBTable {
   RAM_MISSES: 50;
   /** Out, QUERY: the smallest slot count INIT accepts (4). */
   MIN_SLOTS: 51;
+  /** In: sound buffer address, 2-byte aligned, or 0 for no sound. */
+  AUD: 52;
+  /** In: the sound buffer's capacity in bytes. */
+  AUD_CAP: 53;
+  /** Out, RUN: samples written by this call, or 0. */
+  AUD_N: 54;
+  /** In, RUN: samples to write for the frame, 268 to 804. */
+  AUD_WANT: 55;
 }
 
 /** Joypad bits in T.JOY. A clear bit is a pressed button. */
@@ -325,6 +333,8 @@ interface AtomicGBSettings {
   hf: number;
   /** Frames a button press lasts: 3, 4, 6, 8 or 12. */
   bh: number;
+  /** Sound: 0 off (the default), 1 on. */
+  sn: number;
 }
 
 /** The optional second argument a scene is started with. */
@@ -360,6 +370,8 @@ interface AtomicGBApp extends AtomicGBSettings {
    * shell's flush interval leaves the screen alone.
    */
   f: number;
+  /** 1 when the game scene's code didn't fit in internal flash. */
+  nr: number;
   /**
    * What went wrong while the OS was being shut down, or ''. 'T' is the
    * timers, 'W' the button watches, 'D' deleting the OS's JavaScript. The game still starts.
@@ -415,6 +427,17 @@ interface AtomicGBSession {
   m: Uint8Array;
   /** Cart RAM: the whole save, or one 8192 byte bank when paged. */
   k?: Uint8Array;
+  /**
+   * One frame of sound from the core: 268 signed 16-bit samples at 16 kHz.
+   * Missing when it didn't fit, and then there's no sound.
+   */
+  a?: Uint8Array;
+  /** One frame of silence, queued ahead when the audio queue has run dry. */
+  e?: Uint8Array;
+  /** Two frames of sound, for a game that's running slow. Only with sound on. */
+  y?: Uint8Array;
+  /** Three frames of sound, the same. */
+  x?: Uint8Array;
   /** ROM cache slot count, 4 to 64. */
   n: number;
   /** log2 of the ROM page size: 9 up to a 1 MiB ROM, one more per doubling. */

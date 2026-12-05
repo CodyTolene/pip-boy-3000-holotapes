@@ -1,7 +1,7 @@
 (function (app: AtomicGBApp, p?: AtomicGBSceneParam): AtomicGBScene {
   // One game session: the native core, its buffers, the run loop, input, the
   // pause menu and the save file. Settings opens on top of the pause menu. The numbers passed to nat() and the T[]
-  // indexes are ABI 2 of ATOMICGB.c, named in TYPES.d.ts.
+  // indexes are ABI 4 of ATOMICGB.c, named in TYPES.d.ts.
 
   const rom = p as AtomicGBRom;
   // Save path without an extension. .SAV is the save, .TMP is a whole new
@@ -66,6 +66,29 @@
   // Free blocks when start() began, before any buffer. The pause menu and
   // error 3 show it.
   let fb = 0;
+  // How a frame of sound is handed to the firmware: 16-bit samples at
+  // 16 kHz. Then the audio queue's free space when it's empty.
+  const AO: PipAudioVarOptions = { encoding: 16, sampleRate: 16000 };
+  let aq = 0;
+  // For the pause menu while sound is being brought up on a real device:
+  // frames of sound queued this session, and the queue's free space at the
+  // last one.
+  let sq = 0;
+  let sk = 0;
+  // The buffer the core writes the next frame's sound to while sound is
+  // on, and the ones it's picked from: one, two and three frames long.
+  let ab: Uint8Array | undefined;
+  let ar: Uint8Array[] | undefined;
+  // Seconds spent queueing sound in the current one second window, and
+  // the last window's milliseconds a frame, for the pause menu.
+  let ts = 0;
+  let mq = 0;
+  // 1 when something has run that can make the firmware move a buffer.
+  let mv = 1;
+  // 1 when the last tick ended with frames still due: the game is behind.
+  let lg = 0;
+  // For the pause menu, when the native core didn't fit in flash.
+  let cw = '';
   // Pause menu row and its message line.
   let mi = 0;
   let ms = '';
@@ -161,6 +184,37 @@
     }
   }
 
+  // Every address in the table, as it is now. On a real device the firmware
+  // has moved these buffers under a running game: the core found nothing at
+  // the old address of its context and answered -9.
+  function ref(): void {
+    mv = 0;
+    ta = E.getAddressOf(T, true);
+    if (S && S.r) {
+      T[1] = E.getAddressOf(S.s, true);
+      T[3] = E.getAddressOf(S.c, true);
+      T[5] = E.getAddressOf(S.r, true);
+      T[7] = E.getAddressOf(S.g, true);
+      T[12] = S.k ? E.getAddressOf(S.k, true) : 0;
+      T[48] = E.getAddressOf(S.m, true);
+      T[52] = ab ? E.getAddressOf(ab, true) : 0;
+    }
+  }
+
+  // One call into the core. The addresses are taken again first, except
+  // for a RUN with nothing to say they've changed: that's the one call made
+  // every frame, and it only checks the table and the context.
+  function go(o: AtomicGBOp): number {
+    if (
+      o != 2 ||
+      mv ||
+      E.getAddressOf(T, true) != ta ||
+      E.getAddressOf(S!.c, true) != T[3]
+    )
+      ref();
+    return nat!(o, ta, 56);
+  }
+
   // Makes a whole .TMP the save. The old save waits in .BAK and is only
   // deleted once the new .SAV is in place and the right size. If it isn't,
   // put() tries to move the old one back. False means the swap isn't confirmed.
@@ -198,6 +252,7 @@
     // of them (the core's dirty flag is clear). Read before T goes.
     let u = rdy && S && S.b && (sd || T[47]) ? (wf && !T[47] ? 2 : 1) : 0;
     on = pz = rdy = 0;
+    if (ab) Pip.audioStop();
     band(0);
     if (tm) clearTimeout(tm);
     if (iv) clearInterval(iv);
@@ -224,10 +279,8 @@
     // SHUTDOWN and the ROM close each get their own catch. Neither one says
     // anything about the working file, so a throw there doesn't cost the save.
     try {
-      // SHUTDOWN, so the core lets go of every buffer. With the table's
-      // address as it is now, in case it has moved since start() took it.
-      if (T) ta = E.getAddressOf(T, true);
-      if (nat && ta) nat(7, ta, 56);
+      // SHUTDOWN, so the core lets go of every buffer.
+      if (nat && T && E.getAddressOf(T, true)) go(7);
     } catch (y) {
       print('ATOMIC GB STOP: ' + y);
     }
@@ -274,7 +327,7 @@
         // Paged: the resident bank goes back to the working file. ACK_SAVE.
         wf!.seek(T[46] << 13);
         if (wf!.write(S.k!) != 8192) return 0;
-        nat(8, ta, 56);
+        go(8);
         sd = 1;
       }
       if (!sd || !S.b) return 1;
@@ -282,6 +335,8 @@
       if (S.p)
         for (k = 0; k < S.z; k += 2048) {
           wf!.seek(k);
+          // The last piece goes before the next one is read.
+          s = undefined;
           s = wf!.read(2048);
           if (!s || s.length != 2048 || o.write(s) != 2048) k = 1e9;
         }
@@ -290,7 +345,7 @@
       o = undefined;
       if (k > 1e8 || !put()) return 0;
       // ACK_SAVE for the whole buffer.
-      if (!S.p) nat(8, ta, 56);
+      if (!S.p) go(8);
       sd = 0;
       return 2;
     } catch (e) {
@@ -328,7 +383,7 @@
     }
     if (!s || s.length != 1 << S!.q) return false;
     S!.r.set(s, T[41] << S!.q);
-    return nat!(11, ta, 56) >= 0;
+    return go(11) >= 0;
   }
 
   // ERR_RAM_MISS: writes the resident bank back if it's dirty (ACK_SAVE),
@@ -340,11 +395,13 @@
       if (T[47]) {
         wf!.seek(T[46] << 13);
         if (wf!.write(S!.k!) != 8192) return false;
-        nat!(8, ta, 56);
+        go(8);
         sd = 1;
       }
       wf!.seek(T[45] << 13);
       for (k = 0; k < 8192; k += 2048) {
+        // The last piece goes before the next one is read.
+        s = undefined;
         s = wf!.read(2048);
         if (!s || s.length != 2048) return false;
         S!.k!.set(s, k);
@@ -352,7 +409,7 @@
     } catch (e) {
       return false;
     }
-    return nat!(12, ta, 56) >= 0;
+    return go(12) >= 0;
   }
 
   // Loads the save after INIT, which is when the core knows the save size.
@@ -365,9 +422,11 @@
     let s: string | Uint8Array | undefined;
     let k = 0;
     let n = 0;
+    // The step numbers in here are for a real device that stopped at 4.
     S!.z = T[34];
     S!.b = T[35] & 1;
     S!.p = T[35] & 16;
+    app.p(4.1);
     if (!S!.z) {
       rdy = 1;
       return true;
@@ -403,15 +462,19 @@
       }
       // A new save starts as 0xFF, like an empty cartridge.
       if (!st) S!.k!.fill(255);
+      app.p(4.2);
       if (S!.p) {
         o = E.openFile(sv + '.WRK', 'w');
         if (!st)
           for (k = 0; k < S!.z; k += 8192) if (o.write(S!.k!) != 8192) n = -1;
       }
+      app.p(4.3);
       if (st) {
         i = E.openFile(sv + '.SAV', 'r');
         for (k = 0; k < S!.z && n >= 0; k += 2048) {
           n = Math.min(2048, S!.z - k);
+          // The last piece goes before the next one is read.
+          s = undefined;
           s = i.read(n);
           if (!s || s.length != n || (o && o.write(s) != n)) n = -1;
           else if (!o) S!.k!.set(s, k);
@@ -419,6 +482,7 @@
         i.close();
         i = undefined;
       }
+      app.p(4.4);
       if (o) {
         o.close();
         o = undefined;
@@ -461,6 +525,82 @@
       delete Pip.blitOptions.y1;
       delete Pip.blitOptions.y2;
     }
+  }
+
+  // Sound on or off, from the setting. The core writes a frame's samples
+  // when the table has a buffer's address, and makes none when it has 0.
+  // With sound on the queue is emptied, so its free space is the empty
+  // figure.
+  function son(): void {
+    ab = ar = undefined;
+    // Sound that's switched on from the pause menu of a game that was
+    // loaded without it has no memory set aside, and waits for the next
+    // game.
+    if (app.sn && S!.a && S!.e && process.memory(false).free > 1200) {
+      Pip.audioStop();
+      aq = Pip.audioGetFree();
+      ab = S!.a;
+      ar = S!.y && S!.x ? [ab, S!.y, S!.x] : [ab];
+    }
+    T[52] = ab ? E.getAddressOf(ab, true) : 0;
+    T[53] = T[52] ? 536 : 0;
+    T[55] = 268;
+    mv = 1;
+  }
+
+  // Queues the frame of sound the core has just made. Each call goes on
+  // the end of what's already queued (measured: free space drops by 268 a
+  // call). When the queue has run dry, three frames of silence go in ahead,
+  // so the frames after this one can be a little late without a gap. With
+  // 3,000 samples already waiting, this frame is dropped.
+  //
+  // A game that runs slower than a real one makes sound slower than the
+  // speaker plays it, and the gaps are what made it choppy on a real
+  // device. So the fewer samples there are waiting, the longer the buffer
+  // the core is given for the next frame, up to three frames' worth: the
+  // music slows down with the game, at its own pitch, and doesn't break up.
+  //
+  // Every buffer handed to the firmware is a whole flat one. Views of part
+  // of a longer buffer played nothing on a real device and took about
+  // 35 ms a call, and so does anything that isn't flat.
+  function snd(): void {
+    const k = Pip.audioGetFree();
+    if (k > aq) aq = k;
+    if (k >= aq) {
+      Pip.audioStartVar(S!.e!, AO);
+      Pip.audioStartVar(S!.e!, AO);
+      Pip.audioStartVar(S!.e!, AO);
+    }
+    if (k > aq - 3000) {
+      Pip.audioStartVar(ab!, AO);
+      sq++;
+    }
+    sk = k;
+    if (ar!.length > 1) {
+      ab = ar![E.clip(2 - (((aq - k) / 800) | 0), 0, 2)];
+      T[52] = E.getAddressOf(ab, true);
+      T[53] = ab.length;
+      T[55] = ab.length >> 1;
+    }
+  }
+
+  // What sound is doing, for the pause menu's last line: frames queued, the
+  // samples waiting at the last one out of the queue's size, the samples
+  // asked for in the next frame (268 is a game at full speed), and the
+  // milliseconds a frame that queueing took.
+  function sst(): string {
+    return (
+      'SOUND ' +
+      sq +
+      ' Q ' +
+      (aq - sk) +
+      '/' +
+      aq +
+      ' N ' +
+      T[55] +
+      ' MS ' +
+      mq.toFixed(1)
+    );
   }
 
   function menu(): void {
@@ -526,7 +666,17 @@
         279,
       )
       .setColor(3)
-      .drawString(ms || app.e.slice(0, 50), 240, 299);
+      .drawString(
+        ms ||
+          cw ||
+          (ab
+            ? sst()
+            : app.sn
+              ? 'SOUND STARTS WITH THE NEXT GAME YOU LOAD.'
+              : app.e.slice(0, 50)),
+        240,
+        299,
+      );
   }
 
   // DATA. All input is dropped and the core isn't called again until the
@@ -534,6 +684,7 @@
   function pause(): void {
     on = 0;
     pz = 1;
+    if (ab) Pip.audioStop();
     band(0);
     mi = vx = vy = 0;
     ms = '';
@@ -544,10 +695,10 @@
   function resume(): void {
     pz = 0;
     h.clear();
-    // The core reads the flags on every call, so a change made in Settings
-    // takes effect from the next frame. The two hold lengths are read from
-    // app when a wheel or button is used.
-    T[22] = app.pm ? app.pm * 2 - 1 : 0;
+    // tick() reads the performance setting for every frame, and the two
+    // hold lengths are read from app when a wheel or button is used, so a
+    // change made in Settings is in effect from here.
+    son();
     lj = -1;
     nf = 1;
     tn = ft = getTime();
@@ -610,8 +761,7 @@
     } else {
       if (mi == 1) {
         // RESET. Page 0 never leaves the cache, but the core can still ask.
-        while ((rc = nat!(3, ta, 56)) == -30)
-          if (!fill()) return fail(4, rom.f);
+        while ((rc = go(3)) == -30) if (!fill()) return fail(4, rom.f);
         if (rc < 0) return fail(rc);
       }
       resume();
@@ -687,21 +837,39 @@
         // JOYPAD, only when it changed.
         if (j != lj) {
           T[19] = lj = j;
-          nat!(4, ta, 56);
+          go(4);
         }
+        // Bit 2 tells the core to draw nothing this frame. Drawing is two
+        // thirds of a frame's work, and a frame is only worth drawing when
+        // the screen is about to be flushed: 20 times a second with the
+        // game on time, else 14, 10 or 8 by the performance setting, and
+        // less often still with sound on. A drawn frame takes about 30 ms,
+        // so it starts that long before the flush is due. LOW POWER
+        // interlaces as well (bit 1).
+        T[22] =
+          (app.pm > 1 ? 2 : 0) |
+          (fd ||
+          getTime() - lf < (lg ? 0.04 + app.pm * 0.03 + (ab ? 0.03 : 0) : 0.035)
+            ? 4
+            : 0);
       }
       // RUN. One call is one frame or 70224 cycles, whichever is first.
       k = getTime();
-      rc = nat!(2, ta, 56);
+      rc = go(2);
       tr += getTime() - k;
       nr++;
       if (rc > 0) {
         nf = 1;
+        if (T[54]) {
+          k = getTime();
+          snd();
+          ts += getTime() - k;
+        }
         tn += 0.016743;
-        // A skipped frame drew nothing, so it isn't worth a flush.
         if (rc == 1) {
           fc++;
-          fd = 1;
+          // A frame the core didn't draw isn't worth a flush.
+          if (!(T[22] & 4)) fd = 1;
         }
       } else if (rc == -30) {
         k = getTime();
@@ -712,10 +880,10 @@
         if (!swap()) fail(5, 'RAM BANK ' + T[45]);
       } else fail(rc || -14, 'PC 0x' + T[40].toString(16));
     }
-    // My own flush, 20 times a second at the most and only when the core
-    // has finished a frame since the last one. With frames still due the
-    // game is behind, and it gets 10 a second so the core has the time.
-    if (on && fd && getTime() - lf >= (tn <= t ? 0.1 : 0.05)) {
+    lg = tn <= getTime() ? 1 : 0;
+    // My own flush, as soon as the core has drawn a frame. How often that
+    // is was decided when the frame started.
+    if (on && fd) {
       fd = 0;
       lf = getTime();
       Pip.blitScreen(h, Pip.blitOptions);
@@ -728,24 +896,22 @@
       fps = (fc - f0) / (t - ft);
       pr = nr;
       mr = nr ? (tr / nr) * 1000 : 0;
+      mq = nr ? (ts / nr) * 1000 : 0;
+      ts = 0;
       mf = nm ? (tf / nm) * 1000 : 0;
       tr = nr = tf = nm = 0;
       f0 = fc;
       ft = t;
-      // Once a second: if the firmware has moved the table or the state,
-      // the core is working on memory that isn't its own. Stop here, not
-      // after it has written over something.
-      if (
-        on &&
-        (E.getAddressOf(T, true) != ta || E.getAddressOf(S!.s, true) != T[1])
-      )
-        fail(10, 'MEMORY MOVED');
+      // Once a second every address is taken again, whatever the two that
+      // RUN checks say.
+      mv = 1;
     }
   }
 
   // Every 30 seconds, outside the frame loop, and only when cart RAM changed.
   function auto(): void {
     if (on && (T[47] || sd) && !flush()) fail(5, rom.s + '.SAV');
+    mv = 1;
   }
 
   // Session setup. Runs once from a timeout so the scene is in place first.
@@ -775,6 +941,39 @@
       st = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
       if (!st) return fail(1);
       ia = img(st.size);
+      // No room in internal flash for the core, or for this scene's code.
+      // Flash doesn't give back the room of a file that's been replaced,
+      // so every update of the holotape leaves it with less. The firmware
+      // has its own way to start the flash afresh: at boot, if the file
+      // VERSION isn't in it, it erases all of it and installs the OS again
+      // from FW.JS on the SD card. So VERSION is deleted and the Pip-Boy
+      // restarted. Once only: a file on the card says it's been done, and
+      // it stays there until the core is in flash, so a Pip-Boy whose flash
+      // is too small even when it's clean isn't restarted every time.
+      if (ia == -5 || app.nr) {
+        if (fs.statSync('FW.JS') && !fs.statSync('HOLO/ATOMICGB/RECLAIM')) {
+          h.clear()
+            .setColor(3)
+            .setFontMonofonto18()
+            .setFontAlign(0, 0)
+            .drawString(
+              'MAKING ROOM IN INTERNAL FLASH.\n\nTHE PIP-BOY WILL RESTART AND SAY "UPGRADING".\nOPEN ATOMIC GB AGAIN WHEN IT HAS FINISHED.',
+              240,
+              160,
+            );
+          Pip.blitScreen(h, Pip.blitOptions);
+          tm = setTimeout(function (): void {
+            fs.writeFileSync('HOLO/ATOMICGB/RECLAIM', '1');
+            require('Storage').erase('VERSION');
+            E.reboot();
+          }, 3000);
+          return;
+        }
+      } else if (fs.statSync('HOLO/ATOMICGB/RECLAIM'))
+        fs.unlink('HOLO/ATOMICGB/RECLAIM');
+      // In memory the core takes about 1,800 blocks that would have been
+      // ROM cache, and a real device ran at a crawl like that.
+      if (ia < 0) cw = 'CORE IN RAM (' + ia + '). INTERNAL FLASH IS FULL.';
       // From flash it's called at its own address. In memory it's an offset
       // into a copy the function keeps, and that copy is 15 KiB of blocks.
       nat = (
@@ -788,12 +987,13 @@
       ) as AtomicGBNative;
       app.p(2);
       T = new Int32Array(56);
-      ta = E.getAddressOf(T, true);
-      if (!ta) return fail(3, 'TABLE');
+      if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       // QUERY. The buffer sizes come from the core, not from constants.
-      rc = nat(0, ta, 56);
+      rc = go(0);
       if (rc < 0) return fail(rc);
-      if (T[24] != 2 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
+      // An older ATOMICGB.BIN left on the card answers a lower number. One
+      // ran on a real device with no sound and nothing to say why.
+      if (T[24] != 4 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
       while (rom.n >> q > 2048) q++;
       S = {
         s: flat((T[25] + 3) & ~3, 0)!,
@@ -813,25 +1013,44 @@
       // a cache that went in ahead of it left 1,149 blocks free with no 8 KiB
       // run among them (error 3, RAM).
       if (k) S.k = flat(k, 0);
+      // One frame of sound (268 samples of 16 bits) and one of silence.
+      // They're there with sound off too, so it can be switched on from the
+      // pause menu.
+      S.a = flat(536, 0);
+      S.e = flat(536, 0);
+      // Two and three frames' worth, for sound stretched over a slow game.
+      // Only made with sound on: they'd be cache pages otherwise.
+      if (app.sn) {
+        S.y = flat(1072, 0);
+        S.x = flat(1608, 0);
+      }
       // ROM cache: as many pages as still fit, 64 at the most and 4 at the
       // least. If that many won't go in one piece it tries one page fewer.
       // On a real device three quarters as many left 1,370 blocks unused
       // next to a 17 page cache.
       m = process.memory(false);
-      // 503, not 500: the cache's own header block and its rounding.
-      n = Math.min(n, ((m.free - 503) * m.blocksize) >> q);
+      // 1,000 blocks stay free, and 3 for the cache's own header block and
+      // its rounding. With 500 left a real device ran out of memory, which
+      // this firmware doesn't come back from: once reading the save in
+      // (two 2 KiB strings at a time) and once queueing sound. The runs
+      // that worked had 880 to 970 free.
+      // With sound on another 400 stay free: the firmware ran out inside
+      // audioStartVar, so what's queued takes blocks until it's played.
+      n = Math.min(n, ((m.free - (app.sn ? 1403 : 1003)) * m.blocksize) >> q);
       while (!r && n > 3) {
         r = flat(n << q, 0);
         if (!r) n--;
       }
       // The whole save in place of the one bank, if there's still room.
-      if (k < rom.r) S.k = flat(rom.r, 0) || S.k;
+      if (k < rom.r) S.k = flat(rom.r, 6500) || S.k;
       if (!S.s || !S.c || !S.g || !S.m || !r || (k && !S.k))
         // The first buffer that didn't fit, the free blocks before and now
         // (with the ones that fit still held), the size of a block, and
         // where the native image is.
         return fail(
-          3,
+          // -5 is no room in flash for the native core. It's in memory then,
+          // where the buffers were meant to go, and a real device got here.
+          ia == -5 ? 11 : 3,
           (!S.s
             ? 'STATE'
             : !S.c || !S.g || !S.m
@@ -849,13 +1068,11 @@
         );
       S.r = r;
       S.n = n;
-      // The table's address again, now that every buffer is in. A flat
-      // allocation that doesn't fit first time can make the firmware
-      // rearrange memory, and the address from before QUERY was stale by
-      // here on a real device: the core read a table that wasn't there any
-      // more and answered -3. Every other address is taken below.
-      ta = E.getAddressOf(T, true);
-      if (!ta) return fail(3, 'TABLE');
+      // A flat allocation that doesn't fit first time can make the firmware
+      // rearrange memory. The table's address from before QUERY was stale
+      // by here on a real device, and the core answered -3. go() takes
+      // every address again before the calls below.
+      if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       app.p(3);
       try {
         rf = E.openFile('ROMS/' + rom.f, 'r');
@@ -864,7 +1081,7 @@
       }
       if (!rf) return fail(7, rom.f);
       T.set([
-        2,
+        4,
         E.getAddressOf(S.s, true),
         S.s.length,
         E.getAddressOf(S.c, true),
@@ -886,22 +1103,22 @@
         255,
         0,
         70224,
-        // FULL draws every frame, BALANCED skips every other one, LOW POWER
-        // also interlaces.
-        app.pm ? app.pm * 2 - 1 : 0,
+        // The flags. tick() sets them for every frame.
+        0,
       ]);
       T[48] = E.getAddressOf(S.m, true);
       T[49] = S.m.length;
+      son();
       if (!T[14]) return fail(9, 'SCREEN');
       // A zero address means the buffer isn't one flat block after all.
       if (!T[1] || !T[3] || !T[5] || !T[7] || !T[48] || (S.k && !T[12]))
         return fail(3, 'ADDRESS');
       // CACHE_RESET, then ROM_REQUEST for page 0 until it's in, then INIT.
-      rc = nat(9, ta, 56);
+      rc = go(9);
       if (rc < 0) return fail(rc);
       T[30] = 0;
-      while ((rc = nat(10, ta, 56)) == -30) if (!fill()) return fail(4, rom.f);
-      if (rc >= 0) rc = nat(1, ta, 56);
+      while ((rc = go(10)) == -30) if (!fill()) return fail(4, rom.f);
+      if (rc >= 0) rc = go(1);
       if (rc < 0) return fail(rc, 'AT 0x' + T[29].toString(16));
       app.p(4);
       if (!restore()) return;
@@ -909,6 +1126,8 @@
       h.clear();
       tn = ft = getTime();
       band(1);
+      // Still on the screen if the first frame never comes back.
+      app.p(6);
       on = 1;
       iv = setInterval(tick, 16);
       si = setInterval(auto, 30000);

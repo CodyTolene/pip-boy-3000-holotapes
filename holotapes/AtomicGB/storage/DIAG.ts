@@ -110,6 +110,7 @@
     // Declared up here, not in the loop. Espruino doesn't block scope let, and
     // the minifier is free to give a loop variable the name of another local.
     let i = 0;
+    let gs!: StorageStats;
     tm = undefined;
     try {
       if (st == 0) {
@@ -145,6 +146,23 @@
               ? p.length + ' @ 0x' + E.getAddressOf(p, true).toString(16)
               : 'NONE'),
         );
+        // How the storage area is used, and what's in it. TRASH is space
+        // held by old copies of the native image and the game scene, which
+        // a write can't use until the area is compacted or erased.
+        try {
+          gs = require('Storage').getStats();
+          add(
+            'STORAGE ' +
+              gs.totalBytes +
+              ' FILES ' +
+              gs.fileBytes +
+              ' TRASH ' +
+              gs.trashBytes,
+          );
+          add(('IN IT: ' + require('Storage').list().join(' ')).slice(0, 56));
+        } catch (e) {
+          add('STORAGE STATS: ' + e);
+        }
         // The audio queue, for game sound later. Lots of 268 samples of
         // silence (one Game Boy frame at 16 kHz) go in: four plain, then one
         // with overlap. The free space after each says whether a lot is

@@ -28,7 +28,8 @@
  * Return value: >= 0 is a status, < 0 is an error. Details for errors are in
  * the table (T_ERR_CODE, T_ERR_ADDR, T_WANT_PAGE, T_SLOT, T_RAM_WANT, ...).
  *
- * ABI 2 (ABI 1 had a ROM miss that poisoned the state and a caller-managed
+ * ABI 3 (ABI 2 had no sound: table words 52 to 54 were reserved, and a
+ * caller asking it for sound got silence and no error. ABI 1 had a ROM miss that poisoned the state and a caller-managed
  * cache with no page map)
  *
  * Status codes
@@ -165,7 +166,11 @@
  *                         RIGHT 10 LEFT 20 UP 40 DOWN 80. 0xFF is released
  *   20 T_MAX_INSNS    IN  run: instruction budget, 0 = no instruction limit
  *   21 T_MAX_CYCLES   IN  run: cycle budget (4.19 MHz clocks), 0 = no limit
- *   22 T_FLAGS        IN  bit 0 frame skip, bit 1 interlace (Peanut-GB's own)
+ *   22 T_FLAGS        IN  bit 0 frame skip, bit 1 interlace (Peanut-GB's own).
+ *                         Bit 2, read by every run: draw nothing in this call.
+ *                         The caller sets it for the frames it won't show.
+ *                         With bit 1 too, the interlace field only changes
+ *                         on a frame that was drawn
  *   23 T_HALT_BUDGET  IN  run: halt loop iterations per instruction, 0 = 4096
  *   24 T_ABI_OUT      OUT op 0: ABI version
  *   25 T_STATE_SIZE   OUT op 0: sizeof(struct gb_s) in this build
@@ -206,7 +211,25 @@
  *   49 T_MAP_CAP      IN  its capacity in bytes
  *   50 T_RAM_MISSES   OUT RAM bank misses reported
  *   51 T_MIN_SLOTS    OUT op 0: the smallest slot count INIT accepts (4)
- *   52..55            reserved, untouched
+ *   52 T_AUD          IN  sound buffer address (2-byte aligned), or 0 for no
+ *                         sound. When it's set and a run completes a frame,
+ *                         that frame's sound is written to it: AUD_SAMPLES
+ *                         signed 16-bit mono samples at 16 kHz
+ *   53 T_AUD_CAP      IN  its capacity in bytes (>= 2 * AUD_SAMPLES)
+ *   54 T_AUD_N        OUT run: samples written by this call, or 0
+ *   55 T_AUD_WANT     IN  run: samples to write for the frame, AUD_SAMPLES to
+ *                         AUD_MAX (anything else is brought into that range).
+ *                         More than AUD_SAMPLES stretches the frame's sound
+ *                         in time at the same pitch, for a game that's
+ *                         running slower than a real one
+ *   55                reserved, untouched
+ *
+ * Sound. The four Game Boy channels are emulated in the platform layer (no
+ * external library). Register writes take effect at once, and the samples for
+ * a frame are made in one go when the frame completes, so a note can start up
+ * to one frame late. A frame is 70224 clocks and gets 268 samples, which is
+ * 16003 Hz: three parts in ten thousand fast. With T_AUD zero the registers
+ * are still kept, so sound can be switched on in the middle of a game.
  *
  * Caller loop (JavaScript side, pseudo-code):
  *
@@ -280,7 +303,7 @@
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
 
-#define ATOMICGB_ABI 2
+#define ATOMICGB_ABI 4
 #define ATOMICGB_TABLE_WORDS 56
 #define ATOMICGB_HALT_DEFAULT 4096
 #define ATOMICGB_HALT_STEP 4096
@@ -291,7 +314,7 @@
 
 /* Peanut-GB configuration. */
 #define ENABLE_LCD 1
-#define ENABLE_SOUND 0
+#define ENABLE_SOUND 1
 #define PEANUT_GB_12_COLOUR 0
 #define PEANUT_GB_HIGH_LCD_ACCURACY 1
 
@@ -365,6 +388,10 @@
 #define T_MAP_CAP 49
 #define T_RAM_MISSES 50
 #define T_MIN_SLOTS 51
+#define T_AUD 52
+#define T_AUD_CAP 53
+#define T_AUD_N 54
+#define T_AUD_WANT 55
 
 /* Ops. */
 #define OP_QUERY 0
@@ -425,6 +452,30 @@
 #define SLOT_NONE 0xFFFFFFFFu
 #define BANK_NONE 0xFFFFFFFFu
 
+/* Samples per frame, and 4.19 MHz clocks per sample as 24.8 fixed point. */
+#define AUD_SAMPLES 268u
+#define AUD_MAX 804u
+#define AUD_STEP ((70224u << 8) / AUD_SAMPLES)
+
+/* One sound channel. 0 and 1 are the squares, 2 is the wave, 3 is noise. */
+struct agb_ch {
+  uint32_t ph;   /* clocks since the last step of the waveform, 24.8 */
+  uint16_t len;  /* length counter */
+  uint8_t on;
+  uint8_t vol;   /* envelope volume, 0..15 */
+  uint8_t env_t; /* envelope timer */
+  uint8_t pos;   /* duty step, or wave sample index */
+};
+struct agb_apu {
+  struct agb_ch ch[4];
+  uint32_t seq_ph;  /* clocks towards the next 512 Hz sequencer step, 24.8 */
+  uint16_t lfsr;
+  uint16_t sw_freq; /* sweep shadow frequency */
+  uint8_t sw_t;
+  uint8_t sw_on;
+  uint8_t step;     /* sequencer step, 0..7 */
+};
+
 /*
  * Platform context. It lives in the caller's buffer. The first block (the
  * cache) is wiped by CACHE_RESET and kept by INIT. Everything from `magic` on
@@ -462,6 +513,7 @@ struct atomicgb_ctx {
   uint32_t ram_need;  /* bytes that must be resident: ram_size, or one bank */
   uint32_t ram_paged;
   uint32_t ram_bank;  /* resident bank in paged mode, BANK_NONE for none */
+  struct agb_apu apu;
   /* Rebuilt each call. */
   uint32_t mask;
   uint32_t npages;
@@ -534,6 +586,17 @@ static void atomicgb_sort(void *base, size_t n, size_t size,
   }
 }
 #define qsort atomicgb_sort
+
+/*
+ * Peanut-GB calls audio_read(addr) and audio_write(addr, val) with no
+ * emulator pointer. Both calls sit in functions that have `gb` in scope, so
+ * the macros pass it on.
+ */
+struct gb_s;
+static uint8_t agb_apu_read(struct gb_s *gb, uint16_t addr);
+static void agb_apu_write(struct gb_s *gb, uint16_t addr, uint8_t val);
+#define audio_read(addr) agb_apu_read(gb, (uint16_t)(addr))
+#define audio_write(addr, val) agb_apu_write(gb, (uint16_t)(addr), (uint8_t)(val))
 
 #include "../native/vendor/peanut_gb.h"
 
@@ -760,6 +823,197 @@ static void cb_lcd_line(struct gb_s *gb, const uint8_t *px,
 }
 
 /* ---------- cartridge header ---------- */
+
+/* ---------- sound ---------- */
+
+/* The registers stay in hram_io, where Peanut-GB kept them without sound. */
+#define AIO(gb, a) ((gb)->hram_io[(a) - 0xFF00u])
+
+static uint8_t agb_apu_read(struct gb_s *gb, uint16_t addr) {
+  /* Bits that always read as 1, FF10 to FF3F. */
+  static const uint8_t ortab[] = {
+      0x80, 0x3f, 0x00, 0xff, 0xbf, 0xff, 0x3f, 0x00, 0xff, 0xbf, 0x7f, 0xff,
+      0x9f, 0xff, 0xbf, 0xff, 0xff, 0x00, 0x00, 0xbf, 0x00, 0x00, 0x70, 0xff,
+      0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+  uint8_t v = AIO(gb, addr) | ortab[addr - 0xFF10u];
+  if (addr == 0xFF26u)
+    v = (uint8_t)((v & 0xF0u) | c->apu.ch[0].on | (c->apu.ch[1].on << 1) |
+                  (c->apu.ch[2].on << 2) | (c->apu.ch[3].on << 3));
+  return v;
+}
+
+static void agb_apu_write(struct gb_s *gb, uint16_t addr, uint8_t val) {
+  struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+  struct agb_apu *a = &c->apu;
+  struct agb_ch *ch;
+  uint8_t *r;
+  uint32_t n, k;
+
+  if (addr == 0xFF26u) {
+    /* Power. Off clears every register below it and stops every channel. */
+    AIO(gb, addr) = val & 0x80u;
+    if (!(val & 0x80u)) {
+      for (k = 0xFF10u; k < 0xFF26u; k++) AIO(gb, k) = 0;
+      memset(a, 0, sizeof *a);
+    }
+    return;
+  }
+  if (addr >= 0xFF30u) {
+    AIO(gb, addr) = val;
+    return;
+  }
+  if (!(AIO(gb, 0xFF26u) & 0x80u)) return;
+  AIO(gb, addr) = val;
+  n = (addr - 0xFF10u) / 5u;
+  if (n > 3u) return; /* NR50 and NR51 are read when the samples are made */
+  ch = &a->ch[n];
+  r = &AIO(gb, 0xFF10u + n * 5u); /* NRn0 .. NRn4 */
+  switch ((addr - 0xFF10u) % 5u) {
+  case 0:
+    if (n == 2u && !(val & 0x80u)) ch->on = 0;
+    break;
+  case 1:
+    ch->len = (uint16_t)(n == 2u ? 256u - val : 64u - (val & 63u));
+    break;
+  case 2:
+    if (n != 2u && !(val & 0xF8u)) ch->on = 0;
+    break;
+  case 4:
+    if (!(val & 0x80u)) break;
+    /* Trigger. The channel only starts if its DAC is on. */
+    ch->on = n == 2u ? (r[0] & 0x80u) != 0 : (r[2] & 0xF8u) != 0;
+    if (!ch->len) ch->len = n == 2u ? 256u : 64u;
+    ch->ph = 0;
+    ch->vol = r[2] >> 4;
+    ch->env_t = r[2] & 7u;
+    if (n == 2u) ch->pos = 0;
+    if (n == 3u) a->lfsr = 0x7FFFu;
+    if (n == 0u) {
+      a->sw_freq = (uint16_t)(r[3] | ((r[4] & 7u) << 8));
+      a->sw_t = (r[0] >> 4) & 7u;
+      if (!a->sw_t) a->sw_t = 8;
+      a->sw_on = (r[0] & 0x77u) != 0;
+    }
+    break;
+  default:
+    break;
+  }
+}
+
+/* One step of the 512 Hz sequencer: lengths, the sweep and the envelopes. */
+static void agb_apu_seq(struct gb_s *gb, struct agb_apu *a) {
+  uint32_t n, d, f;
+  uint8_t *r;
+  a->step = (a->step + 1u) & 7u;
+  if (!(a->step & 1u))
+    for (n = 0; n < 4u; n++)
+      if ((AIO(gb, 0xFF14u + n * 5u) & 0x40u) && a->ch[n].len &&
+          --a->ch[n].len == 0)
+        a->ch[n].on = 0;
+  if ((a->step & 3u) == 2u && a->sw_on) {
+    r = &AIO(gb, 0xFF10u);
+    if (a->sw_t) a->sw_t--;
+    if (!a->sw_t) {
+      a->sw_t = (r[0] >> 4) & 7u;
+      if (!a->sw_t) {
+        a->sw_t = 8;
+      } else {
+        d = (uint32_t)a->sw_freq >> (r[0] & 7u);
+        f = (r[0] & 8u) ? a->sw_freq - d : a->sw_freq + d;
+        if (f > 2047u) {
+          a->ch[0].on = 0;
+        } else if (r[0] & 7u) {
+          a->sw_freq = (uint16_t)f;
+          r[3] = (uint8_t)f;
+          r[4] = (uint8_t)((r[4] & 0xF8u) | (f >> 8));
+        }
+      }
+    }
+  }
+  if (a->step == 7u)
+    for (n = 0; n < 4u; n++) {
+      struct agb_ch *ch = &a->ch[n];
+      d = AIO(gb, 0xFF12u + n * 5u);
+      if (n == 2u || !(d & 7u)) continue;
+      if (ch->env_t) ch->env_t--;
+      if (!ch->env_t) {
+        ch->env_t = d & 7u;
+        if (d & 8u) {
+          if (ch->vol < 15u) ch->vol++;
+        } else if (ch->vol) {
+          ch->vol--;
+        }
+      }
+    }
+}
+
+/* One frame of sound: cnt signed 16-bit samples, all four channels. Every
+ * sample is 1/16000 s of the sound chip whatever cnt is, so a bigger cnt
+ * makes the frame's sound last longer and leaves its pitch alone. */
+static void agb_apu_render(struct gb_s *gb, struct agb_apu *a, int16_t *out,
+                           uint32_t cnt) {
+  uint32_t i, n, per, steps, pan, master, f;
+  int32_t mix, v;
+  uint8_t *r;
+
+  if (!(AIO(gb, 0xFF26u) & 0x80u)) {
+    for (i = 0; i < cnt; i++) out[i] = 0;
+    return;
+  }
+  /* Mono: a channel sounds if it's routed to either side, and the master
+   * volume is the two sides added, 2..16. */
+  pan = AIO(gb, 0xFF25u);
+  pan |= pan >> 4;
+  master = (AIO(gb, 0xFF24u) & 7u) + ((AIO(gb, 0xFF24u) >> 4) & 7u) + 2u;
+  for (i = 0; i < cnt; i++) {
+    a->seq_ph += AUD_STEP;
+    if (a->seq_ph >= (8192u << 8)) {
+      a->seq_ph -= 8192u << 8;
+      agb_apu_seq(gb, a);
+    }
+    mix = 0;
+    for (n = 0; n < 4u; n++) {
+      struct agb_ch *ch = &a->ch[n];
+      if (!ch->on) continue;
+      r = &AIO(gb, 0xFF10u + n * 5u);
+      f = r[3] | ((r[4] & 7u) << 8);
+      if (n == 3u) {
+        per = (r[3] & 7u) ? (r[3] & 7u) << 4 : 8u;
+        per <<= r[3] >> 4;
+      } else {
+        per = (2048u - f) << (n == 2u ? 1 : 2);
+      }
+      ch->ph += AUD_STEP;
+      steps = ch->ph / (per << 8);
+      ch->ph -= steps * (per << 8);
+      if (n < 2u) {
+        ch->pos = (ch->pos + steps) & 7u;
+        /* The four duty patterns, one byte each. */
+        v = ((0x7E878101u >> ((r[1] >> 6) * 8u + ch->pos)) & 1u) ? ch->vol
+                                                               : -(int32_t)ch->vol;
+      } else if (n == 2u) {
+        uint32_t b, sh = (r[2] >> 5) & 3u;
+        ch->pos = (ch->pos + steps) & 31u;
+        b = AIO(gb, 0xFF30u + (ch->pos >> 1));
+        b = (ch->pos & 1u) ? b & 15u : b >> 4;
+        v = sh ? (int32_t)((b >> (sh - 1u)) * 2u) - (int32_t)(15u >> (sh - 1u))
+               : 0;
+      } else {
+        if (steps > 64u) steps = 64u;
+        while (steps--) {
+          uint32_t x = (a->lfsr ^ (a->lfsr >> 1)) & 1u;
+          a->lfsr = (uint16_t)((a->lfsr >> 1) | (x << 14));
+          if (r[3] & 8u) a->lfsr = (uint16_t)((a->lfsr & ~0x40u) | (x << 6));
+        }
+        v = (a->lfsr & 1u) ? -(int32_t)ch->vol : ch->vol;
+      }
+      if (pan & (1u << n)) mix += v;
+    }
+    out[i] = (int16_t)(mix * (int32_t)master * 16);
+  }
+}
 
 #define BIT(n) (1u << (n))
 /* Types Peanut-GB runs and this layer accepts. MMM01, rumble, MBC6, MBC7,
@@ -1139,13 +1393,16 @@ static int op_run(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
   uint32_t max_i = W(T_MAX_INSNS), max_c = W(T_MAX_CYCLES);
-  uint32_t hb = W(T_HALT_BUDGET);
+  uint32_t hb = W(T_HALT_BUDGET), ns = W(T_AUD_WANT);
   agb_jb jb;
   int rc;
 
   if (c->magic != CTX_MAGIC || !(c->flags & ST_F_INIT)) return ERR_NOT_INIT;
   if (c->flags & ST_F_POISONED) return ERR_POISONED;
   if (max_i == 0 && max_c == 0) return ERR_BUDGET;
+  /* install() put the line callback back for this call. Without it
+   * Peanut-GB draws nothing, and drawing is two thirds of a frame's work. */
+  if (W(T_FLAGS) & 4u) gb->display.lcd_draw_line = 0;
   c->halt_budget = hb ? hb : ATOMICGB_HALT_DEFAULT;
   c->cycles = 0;
   c->insns = 0;
@@ -1154,6 +1411,20 @@ static int op_run(int32_t *t, struct geom *g) {
 
   rc = agb_loop(gb, c, jb, max_i, max_c);
   c->jb = 0;
+  /* Peanut-GB changed field at the end of the frame. An undrawn frame
+   * changes it back, or drawing one frame in an even number would only
+   * ever show the same half of the lines. */
+  if (rc == ST_FRAME && (W(T_FLAGS) & 6u) == 6u)
+    gb->display.interlace_count = !gb->display.interlace_count;
+
+  /* A frame's sound, if the caller gave somewhere to put it. */
+  t[T_AUD_N] = 0;
+  if (ns < AUD_SAMPLES) ns = AUD_SAMPLES;
+  if (ns > AUD_MAX) ns = AUD_MAX;
+  if (rc == ST_FRAME && W(T_AUD) && span_ok(W(T_AUD), W(T_AUD_CAP), ns * 2u, 2)) {
+    agb_apu_render(gb, &c->apu, (int16_t *)(uintptr_t)W(T_AUD), ns);
+    t[T_AUD_N] = (int32_t)ns;
+  }
 
   if (rc < 0) {
     /* A miss is not a fault: the state is the one before the instruction. */
@@ -1181,6 +1452,7 @@ static int op_reset(int32_t *t, struct geom *g) {
   memset(gb->oam, 0, sizeof gb->oam);
   memset(gb->hram_io, 0, sizeof gb->hram_io);
   gb_reset(gb);
+  memset(&c->apu, 0, sizeof c->apu);
   c->fault = 0;
   c->fault_detail = 0;
   c->fault_addr = 0;
