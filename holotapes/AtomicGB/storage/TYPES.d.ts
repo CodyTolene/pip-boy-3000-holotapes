@@ -2,8 +2,9 @@
  * Types for Atomic GB.
  *
  * The app is a small shell (APP.ts) that loads one scene at a time from the SD
- * card: LIB (menu and ROM browser), GAME (the emulator session), ERR (the error
- * screen) and DIAG (the device diagnostic).
+ * card: LIB (menu and ROM browser), GAME (the emulator session), SET (settings),
+ * ABOUT (credits and controls), ERR (the error screen) and DIAG (the device
+ * diagnostic).
  *
  * The native part mirrors ABI 2 of storage/ATOMICGB.c. The comment block at
  * the top of that file is the source of truth. None of the number lists below
@@ -306,26 +307,49 @@ interface AtomicGBFault {
   d?: string;
 }
 
-/** The optional second argument a scene is started with. */
-type AtomicGBSceneParam = AtomicGBRom | AtomicGBFault | undefined;
+/** What the Settings screen is given when it's opened over a paused game. */
+interface AtomicGBSetParam {
+  /**
+   * Called for BACK. The game scene removes the Settings screen in here and
+   * draws its pause menu again. Without this the screen was opened from the
+   * main menu, so BACK loads the library and DIAGNOSTIC is in the list.
+   */
+  x: () => void;
+}
 
-/** The shell's object, shared with every scene. */
-interface AtomicGBApp {
+/** The three saved settings, as they sit in HOLO/ATOMICGB/SETTINGS.JSON. */
+interface AtomicGBSettings {
+  /** Performance mode: 0 FULL, 1 BALANCED, 2 LOW POWER. */
+  pm: number;
+  /** Frames one wheel click holds a direction for: 4, 6, 8, 12 or 16. */
+  hf: number;
+  /** Frames a button press lasts: 3, 4, 6, 8 or 12. */
+  bh: number;
+}
+
+/** The optional second argument a scene is started with. */
+type AtomicGBSceneParam =
+  AtomicGBRom | AtomicGBFault | AtomicGBSetParam | undefined;
+
+/** The shell's object, shared with every scene. It carries the settings too. */
+interface AtomicGBApp extends AtomicGBSettings {
   /**
    * Removes the active scene, then loads the scene file with this stem
-   * ('LIB', 'GAME', 'ERR' or 'DIAG') from a timeout, so the old scene's code
-   * is gone before the new one is read.
+   * ('LIB', 'GAME', 'SET', 'ABOUT', 'ERR' or 'DIAG') from a timeout, so the
+   * old scene's code is gone before the new one is read.
    */
   go: (n: string, p?: AtomicGBSceneParam) => void;
+  /**
+   * Loads the scene file with this stem and starts it now, on top of the
+   * active scene. The caller keeps the result and removes it. Throws if the
+   * file doesn't load.
+   */
+  sub: (n: string, p?: AtomicGBSceneParam) => AtomicGBScene;
   /**
    * Leaves the holotape. Removes the active scene first, then asks the OS to
    * close the app, which calls the shell's remove().
    */
   quit: () => void;
-  /** Performance mode: 0 FULL, 1 BALANCED, 2 LOW POWER. */
-  pm: number;
-  /** Frames one wheel click holds a direction for. */
-  hf: number;
   /** Row the ROM browser was on, so it comes back to the same game. */
   i: number;
 }

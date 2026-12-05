@@ -1,7 +1,7 @@
 (function (): HolotapeApp {
   // The shell. It stays loaded the whole time, so it's kept small: it loads
-  // one scene at a time from the SD card and owns the way out. The menus, the
-  // emulator and the error screen are all scenes.
+  // one scene at a time from the SD card, holds the settings and owns the way
+  // out. The menus, the emulator and the error screen are all scenes.
 
   // Active scene, if one is loaded.
   let sc: AtomicGBScene | undefined;
@@ -10,6 +10,19 @@
   // Stem and argument of the scene that timeout loads.
   let nx!: string;
   let np: AtomicGBSceneParam;
+  // What SETTINGS.JSON held, while it's being checked.
+  let st!: AtomicGBSettings;
+
+  // Reads one scene file from the SD card and starts it. The game scene uses
+  // this too, for the Settings screen it opens over a paused game.
+  function sub(n: string, p?: AtomicGBSceneParam): AtomicGBScene {
+    return (
+      eval(
+        fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS'),
+      ) as AtomicGBSceneFactory
+    )(app, p);
+  }
+
   // Asking for the current mode page makes the OS close a notDefault app.
   // The scene goes first. The game scene writes its save and gives the mode
   // buttons back to the OS in there, and until it has, the emit would only
@@ -36,11 +49,7 @@
     process.memory(true);
     h.clear();
     try {
-      sc = (
-        eval(
-          fs.readFileSync('HOLO/ATOMICGB/' + nx + '.JS'),
-        ) as AtomicGBSceneFactory
-      )(app, np);
+      sc = sub(nx, np);
       np = undefined;
     } catch (e) {
       if (nx != 'ERR') app.go('ERR', { c: 8, d: nx + '.JS: ' + e });
@@ -83,8 +92,39 @@
     h.clear();
   }
 
-  // The object every scene gets. BALANCED and 8 frames a click to start with.
-  const app: AtomicGBApp = { go: go, quit: quit, pm: 1, hf: 8, i: 0 };
+  // The object every scene gets. The defaults are BALANCED, 8 frames for a
+  // wheel click and 6 for a button.
+  const app: AtomicGBApp = {
+    go: go,
+    quit: quit,
+    sub: sub,
+    pm: 1,
+    hf: 8,
+    bh: 6,
+    i: 0,
+  };
+
+  // Saved settings. All three values have to be ones the Settings screen
+  // offers, or the file is ignored and the defaults stay.
+  try {
+    if (fs.statSync('HOLO/ATOMICGB/SETTINGS.JSON')) {
+      st = JSON.parse(
+        fs.readFileSync('HOLO/ATOMICGB/SETTINGS.JSON'),
+      ) as AtomicGBSettings;
+      if (
+        [0, 1, 2].indexOf(st.pm) >= 0 &&
+        [4, 6, 8, 12, 16].indexOf(st.hf) >= 0 &&
+        [3, 4, 6, 8, 12].indexOf(st.bh) >= 0
+      ) {
+        app.pm = st.pm;
+        app.hf = st.hf;
+        app.bh = st.bh;
+      }
+    }
+  } catch (e) {
+    // A file I can't read or parse is the same as no file.
+  }
+  st = null as never;
 
   go('LIB');
 

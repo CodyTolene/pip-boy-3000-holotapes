@@ -241,13 +241,13 @@
       h.setFontMonofonto36()
         .drawString('ATOMIC GB', 240, 50)
         .setFontMonofonto23();
-      for (i = 0; i < 3; i++)
+      for (i = 0; i < 4; i++)
         h.setColor(i == mi ? 3 : 2).drawString(
           (i == mi ? '> ' : '  ') +
-            ['PLAY GAME', 'DIAGNOSTIC', 'EXIT'][i] +
+            ['PLAY GAME', 'SETTINGS', 'ABOUT', 'EXIT'][i] +
             '  ',
           240,
-          130 + i * 36,
+          120 + i * 36,
         );
     }
     h.setColor(2)
@@ -264,10 +264,10 @@
   function onKnob(dir: KnobDirection): void {
     if (!md) {
       if (dir) {
-        mi = (mi + (dir > 0 ? 1 : 2)) % 3;
+        mi = (mi + (dir > 0 ? 1 : 3)) % 4;
         draw();
-      } else if (mi == 1) app.go('DIAG');
-      else if (mi) app.quit();
+      } else if (mi > 2) app.quit();
+      else if (mi) app.go(mi > 1 ? 'ABOUT' : 'SET');
       else {
         md = 1;
         scan();

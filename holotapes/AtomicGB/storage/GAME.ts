@@ -1,6 +1,6 @@
 (function (app: AtomicGBApp, p?: AtomicGBSceneParam): AtomicGBScene {
   // One game session: the native core, its buffers, the run loop, input, the
-  // pause menu and the save file. The numbers passed to nat() and the T[]
+  // pause menu and the save file. Settings opens on top of the pause menu. The numbers passed to nat() and the T[]
   // indexes are ABI 2 of ATOMICGB.c, named in TYPES.d.ts.
 
   const rom = p as AtomicGBRom;
@@ -24,7 +24,8 @@
   let pz = 0;
   let rdy = 0;
   let sd = 0;
-  // Start timeout, frame interval and save interval.
+  // Start timeout (later the one that collects a closed Settings screen),
+  // frame interval and save interval.
   let tm: number | undefined;
   let iv: number | undefined;
   let si: number | undefined;
@@ -46,6 +47,8 @@
   // Pause menu row and its message line.
   let mi = 0;
   let ms = '';
+  // The Settings screen, while it's open over the pause menu.
+  let ss: AtomicGBScene | undefined;
 
   // Allocates b bytes as one flat block, or nothing. It keeps 500 variable
   // blocks free, plus x more bytes for a buffer that still has to fit.
@@ -70,6 +73,9 @@
     if (iv) clearInterval(iv);
     if (si) clearInterval(si);
     tm = iv = si = undefined;
+    // Settings writes its file in here if a value changed.
+    if (ss) ss.remove();
+    ss = undefined;
     Pip.removeListener('knob1', k1);
     Pip.removeListener('knob2', k2);
     // The mode buttons go back to the OS, once. EXIT comes through here
@@ -274,13 +280,14 @@
       .setFontAlign(0, -1)
       .drawString('PAUSED', 240, 6)
       .setFontMonofonto23();
-    for (i = 0; i < 7; i++)
+    for (i = 0; i < 8; i++)
       h.setColor(i == mi ? 3 : 2).drawString(
         (i == mi ? '> ' : '  ') +
           [
             'RESUME',
             'RESET GAME',
             'SAVE GAME',
+            'SETTINGS',
             'PRESS START',
             'PRESS SELECT',
             'RETURN TO LIBRARY',
@@ -288,7 +295,7 @@
           ][i] +
           '  ',
         240,
-        44 + i * 30,
+        40 + i * 27,
       );
     // The numbers I need back from a real device.
     h.setColor(2)
@@ -331,11 +338,32 @@
   function resume(): void {
     pz = 0;
     h.clear();
+    // The core reads the flags on every call, so a change made in Settings
+    // takes effect from the next frame. The two hold lengths are read from
+    // app when a wheel or button is used.
+    T[22] = app.pm ? app.pm * 2 - 1 : 0;
     lj = -1;
     nf = 1;
     tn = ft = getTime();
     f0 = fc;
     on = 1;
+  }
+
+  // Collects the Settings screen's code once its last call has returned.
+  function gc(): void {
+    tm = undefined;
+    process.memory(true);
+  }
+
+  // BACK in the Settings screen. The game stays paused the whole time.
+  function shut(): void {
+    const s = ss;
+    ss = undefined;
+    if (s) s.remove();
+    Pip.onExclusive('knob1', k1);
+    Pip.onExclusive('knob2', k2);
+    menu();
+    if (!tm) tm = setTimeout(gc, 0);
   }
 
   // A press in the pause menu.
@@ -351,10 +379,21 @@
             ? 'SAVED TO THE SD CARD.'
             : 'NOTHING NEW TO SAVE.';
       menu();
-    } else if (mi > 4) {
+    } else if (mi == 3) {
+      // Settings loads on top of the paused game and takes both wheels until
+      // it calls shut().
+      try {
+        ss = app.sub('SET', { x: shut });
+      } catch (e) {
+        Pip.onExclusive('knob1', k1);
+        Pip.onExclusive('knob2', k2);
+        ms = "SETTINGS DIDN'T LOAD.";
+        menu();
+      }
+    } else if (mi > 5) {
       if (!flush()) return fail(5, rom.s + '.SAV');
       // Both of these come back through remove().
-      if (mi > 5) app.quit();
+      if (mi > 6) app.quit();
       else app.go('LIB');
     } else {
       if (mi == 1) {
@@ -365,7 +404,7 @@
       }
       resume();
       // PRESS START is bit 3, PRESS SELECT is bit 2.
-      if (mi > 2) bt[6 - mi] = 6;
+      if (mi > 3) bt[7 - mi] = app.bh;
     }
   }
 
@@ -373,14 +412,14 @@
   function k1(d: KnobDirection, lg?: boolean): void {
     if (pz) {
       if (d) {
-        mi = (mi + (d > 0 ? 1 : 6)) % 7;
+        mi = (mi + (d > 0 ? 1 : 7)) % 8;
         ms = '';
         menu();
       } else act();
     } else if (on) {
       // A click the other way cancels the hold, the same way extends it.
       if (d) vy = vy * d < 0 ? 0 : E.clip(vy + d * app.hf, -60, 60);
-      else bt[lg ? 2 : 0] = 6;
+      else bt[lg ? 2 : 0] = app.bh;
     }
   }
 
@@ -390,17 +429,19 @@
       if (d) k1(d);
     } else if (on) {
       if (d) vx = vx * d < 0 ? 0 : E.clip(vx + d * app.hf, -60, 60);
-      else bt[1] = 6;
+      else bt[1] = app.bh;
     }
   }
 
   // The mode buttons, while this scene is loaded. STATS is START, ITEMS is B
-  // and DATA opens or closes the pause menu. None of them leave the app.
+  // and DATA opens or closes the pause menu. None of them leave the app, and
+  // none of them do anything while Settings is open.
   function md(m: number): void {
+    if (ss) return;
     if (m == 2) {
       if (pz) resume();
       else if (on) pause();
-    } else if (on) bt[m ? 1 : 3] = 6;
+    } else if (on) bt[m ? 1 : 3] = app.bh;
   }
 
   // Runs the frames that are due, for 30 ms at the most, then hands back to

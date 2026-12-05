@@ -287,10 +287,10 @@
     if (st < 8) tm = setTimeout(run, 20);
   }
 
-  // Either wheel turns the page. A press goes back to the menu.
+  // Either wheel turns the page. A press goes back to Settings.
   function onKnob(dir: KnobDirection): void {
     const p = E.clip(pg + dir, 0, (((L.length || 1) - 1) / 13) | 0);
-    if (!dir) app.go('LIB');
+    if (!dir) app.go('SET');
     else if (p != pg) {
       pg = p;
       draw();

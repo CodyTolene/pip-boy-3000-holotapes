@@ -22,6 +22,14 @@
       "source": "storage/GAME.ts"
     },
     {
+      "pipboy": "HOLO/ATOMICGB/SET.JS",
+      "source": "storage/SET.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGB/ABOUT.JS",
+      "source": "storage/ABOUT.ts"
+    },
+    {
       "pipboy": "HOLO/ATOMICGB/ERR.JS",
       "source": "storage/ERR.ts"
     },
