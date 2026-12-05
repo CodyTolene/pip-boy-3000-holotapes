@@ -66,9 +66,9 @@
     return a;
   }
 
-  // Makes a whole .TMP the save. The old save waits in .BAK until the new
-  // one is in place and goes back if it isn't, so the card always has one
-  // whole save under a name restore() picks up.
+  // Makes a whole .TMP the save. The old save waits in .BAK and is only
+  // deleted once the new .SAV is in place and the right size. If it isn't,
+  // put() tries to move the old one back. False means the swap isn't confirmed.
   function put(): boolean {
     let st = fs.statSync(sv + '.TMP');
     let b = 0;
@@ -85,8 +85,9 @@
         if (fs.statSync(sv + '.BAK')) fs.unlink(sv + '.BAK');
         return true;
       }
-      // It moved but it isn't whole, so it gets out of the old save's way.
-      fs.rename(sv + '.SAV', sv + '.TMP');
+      // It doesn't check out, so it goes back to .TMP. If it won't move it's
+      // deleted, but only when there's a .BAK to put back in its place.
+      if (!fs.rename(sv + '.SAV', sv + '.TMP') && b) fs.unlink(sv + '.SAV');
     }
     if (b) fs.rename(sv + '.BAK', sv + '.SAV');
     return false;
@@ -282,12 +283,17 @@
         st = fs.statSync(sv + '.SAV');
         // No .SAV means a replace was cut off. A whole .TMP is the newest
         // save, then a whole .BAK. A short one is never used.
+        // A short .BAK was a save once, so the game doesn't start over it.
         if (!st) {
           s = '.TMP';
           st = fs.statSync(sv + s);
           if (!st || st.size != S!.z) {
             s = '.BAK';
             st = fs.statSync(sv + s);
+            if (st && st.size != S!.z) {
+              fail(6, rom.s + '.BAK');
+              return false;
+            }
           }
           if (!st || st.size != S!.z) st = undefined;
           else if (!fs.rename(sv + s, sv + '.SAV')) throw new Error(s);
@@ -324,8 +330,13 @@
       n = -1;
       try {
         if (i) i.close();
-        if (o) o.close();
       } catch (x) {
+        i = undefined;
+      }
+      // Its own catch, so the working file is closed either way.
+      try {
+        if (o) o.close();
+      } catch (y) {
         o = undefined;
       }
     }
