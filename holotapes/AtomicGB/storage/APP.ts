@@ -20,14 +20,41 @@
   let eb: number | undefined;
   let lp: number | undefined;
 
-  // Reads one scene file from the SD card and starts it. The game scene uses
-  // this too, for the Settings screen it opens over a paused game.
+  // A scene's source. The game scene is the big one and it's loaded for as
+  // long as a game runs, so it's kept in internal flash as 'atomicgb.js' and
+  // run from there: code that's evaluated out of flash stays in flash and
+  // takes next to no variable blocks, where a copy from the SD card takes
+  // several hundred. It's only written when the flash copy isn't the file
+  // on the card, and only into room that's already free with 16 KiB to
+  // spare (a write that doesn't fit makes the firmware compact its flash).
+  // Anything that goes wrong gives the SD card's copy, as every other scene
+  // gets.
+  function src(n: string): string {
+    let s = fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
+    let st!: StorageModule;
+    if (n == 'GAME')
+      try {
+        st = require('Storage');
+        if (st.read('atomicgb.js') !== s) {
+          if (st.getFree() < s.length + 16384) return s;
+          st.erase('atomicgb.js');
+          st.write('atomicgb.js', s);
+        }
+        if (st.read('atomicgb.js') === s) {
+          // The copy from the card goes before the flash one is evaluated.
+          s = '';
+          s = st.read('atomicgb.js')!;
+        }
+      } catch (e) {
+        s = fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
+      }
+    return s;
+  }
+
+  // Loads one scene and starts it. The game scene uses this too, for the
+  // Settings screen it opens over a paused game.
   function sub(n: string, p?: AtomicGBSceneParam): AtomicGBScene {
-    return (
-      eval(
-        fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS'),
-      ) as AtomicGBSceneFactory
-    )(app, p);
+    return (eval(src(n)) as AtomicGBSceneFactory)(app, p);
   }
 
   // Asking for the current mode page makes the OS close a notDefault app.

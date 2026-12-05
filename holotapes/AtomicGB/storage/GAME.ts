@@ -451,6 +451,10 @@
   function band(g: number): void {
     app.f = g;
     if (g) {
+      // The whole screen once, while it's still blank. After this only the
+      // picture's rows are flushed, and the rows above and below them would
+      // keep whatever was last sent: the pause menu's title and status lines.
+      Pip.blitScreen(h, Pip.blitOptions);
       Pip.blitOptions.y1 = 16;
       Pip.blitOptions.y2 = 303;
     } else {
