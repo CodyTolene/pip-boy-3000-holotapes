@@ -150,6 +150,14 @@
     } catch (e) {}
   }
 
+  // If only spaces lie between position c and the next line break, returns
+  // the position just after that break; otherwise returns c unchanged.
+  function pastBreak(text: string, c: number): number {
+    let j = c;
+    while (text[j] === ' ') j++;
+    return text[j] === '\n' ? j + 1 : c;
+  }
+
   function fetchPage(pIdx: number): void {
     if (pIdx < 0) pIdx = 0;
     let offset = pageOffs[pIdx];
@@ -170,7 +178,8 @@
     }
 
     let dump = f.read(1500);
-    let text = dump ? (E.toString(dump) as string) : '';
+    // Swap CR/tab for spaces (same length, so byte offsets stay correct)
+    let text = dump ? (E.toString(dump) as string).replace(/[\r\t]/g, ' ') : '';
     f.close();
 
     let wrapped = h.setFontMonofonto16().wrapString(text, 416);
@@ -178,9 +187,14 @@
     lines = wrapped.slice(0, 15);
     isEOF = wrapped.length <= 15;
 
+    // Remember where the next page starts. Step over the break between
+    // lines before matching each one, so a blank line (which matches
+    // anywhere) still moves past its newline and isn't shown again at the
+    // top of the next page.
     if (!isEOF && pageOffs.length === pIdx + 1) {
       let consumed = 0;
       for (let i = 0; i < lines.length; i++) {
+        if (i) consumed = pastBreak(text, consumed);
         let idx = text.indexOf(lines[i], consumed);
         if (idx !== -1) {
           consumed = idx + lines[i].length;
@@ -188,7 +202,7 @@
           consumed += lines[i].length;
         }
       }
-      pageOffs.push(offset + consumed);
+      pageOffs.push(offset + pastBreak(text, consumed));
     }
   }
 
