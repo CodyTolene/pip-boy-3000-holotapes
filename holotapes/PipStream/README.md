@@ -11,36 +11,34 @@
 
 ### Description
 
-Streams your computer's screen, or a single window, to the Pip-Boy over USB. A
-companion app on the computer captures the picture, dithers it down to the
-Pip-Boy's four shades and sends it over the USB cable. Only what changed since
-the last frame is sent, so mostly-still content such as menus, documents and
-desktops updates much faster than full-motion video.
+Streams your computer's screen, or a single window, to the Pip-Boy over USB, in
+the Pip-Boy's own four shades of green or in full colour. A companion app on the
+computer captures the picture, converts it and sends it over the USB cable. Only
+what changed since the last frame is sent, so mostly-still content such as
+menus, documents and desktops updates much faster than full-motion video.
 
 The picture fills the whole 480x320 screen and travels as a compressed stream
 that small native code on the Pip-Boy (`PIPDEC.BIN`) draws straight to the
 screen. With **Turbo USB** it also receives the stream straight from the USB
-hardware, several times faster than Espruino's own USB handling.
+hardware, several times faster than Espruino's own USB handling. In full colour
+with **VQ + escape**, games and video run at around 30 frames per second.
 
 ### Requirements
 
-- A Windows PC with [Python 3](https://www.python.org/downloads/).
-- The PipStream companion app from
-  [AidansLab/PipStreamApp](https://github.com/AidansLab/PipStreamApp). Download
-  or clone it, then install the Python packages it uses from inside its folder:
-
-  ```sh
-  pip install -r requirements.txt
-  ```
+- A Windows PC.
+- The PipStream companion app: download `PipStream.exe` from the
+  [PipStreamApp releases](https://github.com/AidansLab/PipStreamApp/releases).
+  Nothing else needs installing. (It can also be run from source with Python;
+  see [AidansLab/PipStreamApp](https://github.com/AidansLab/PipStreamApp).)
 
 ### Setup
 
 1. Install the holotape on the Pip-Boy and plug the Pip-Boy into the computer
-   with a USB cable.
+   with a USB cable, ideally into a port on the back of the PC (see Tips).
 2. Close any Pip-Boy.com, Espruino Web IDE, or TWC upgrade page tabs connected
    to the Pip-Boy. Only one program can use the USB connection at a time.
 3. Open PipStream on the Pip-Boy. It shows `WAITING FOR PC`.
-4. In the PipStreamApp folder, run `python pipstream.py`.
+4. Run `PipStream.exe` on the computer.
 5. Pick the Pip-Boy's port under **Device** and click **Connect**.
 6. Pick a screen or window under **Source** and click **Start streaming**.
 
@@ -62,25 +60,44 @@ sent, and how long capture, processing and sending took.
 - Windows are captured as a region of the screen, so keep them visible. Tick
   **Capture window directly** to capture a window even when it is covered; some
   apps (often GPU-accelerated ones) come out blank this way.
+- **Fast capture** (on by default) grabs the screen through Windows Desktop
+  Duplication in about a millisecond instead of about 25, and only when
+  something changed. It works with Windows HDR on. If the picture ever looks
+  wrong, untick it to use the older, slower capture.
 
 **Output**
 
 The output is always the full 480x320 screen. **Compressed stream** (on by
-default) sends only the bytes that changed, run-length encoded. Turn it off to
-use the 1.0 row-based method ("row mode"). **Turbo USB** (on by default)
-receives the compressed stream with native code; turn it off to send it as
-Espruino packets instead.
+default) sends only what changed. Turn it off to use the 1.0 row-based method
+("row mode"). **Turbo USB** (on by default) receives the compressed stream with
+native code; turn it off to send it as Espruino packets instead. Colour needs
+both.
 
 **Fit** chooses how the source is shaped to the screen: letterbox (black bars),
 crop to fill, or stretch.
 
+**Colours**:
+
+- **Green (4 shades)** (default): the Pip-Boy's own look, in your theme colour.
+- **Full colour (RGB565)**: every pixel exactly. With **Compress RGB565** (on by
+  default) changed pixels are sent as small colour differences, about a third
+  less data. Best for still or slow content.
+- **Full colour, VQ + escape**: the fastest colour mode. The picture is sent in
+  2x2 pixel blocks picked from a 255-block palette that the app rebuilds every
+  frame; blocks the palette can't match closely, such as sharp text, are sent
+  exactly. Slightly grainy in smooth areas, but around 30 frames per second for
+  games and video.
+
 **Image**
 
-- **Dither**: Bayer 2x2 (default), 4x4 or 8x8, Floyd-Steinberg, or none. Bayer
-  keeps still areas identical from frame to frame, so fewer rows need sending.
-  Floyd-Steinberg looks smoother on a still image but shimmers in motion, which
-  makes nearly every row change.
+- **Dither** (green only): Bayer 2x2 (default), 4x4 or 8x8, Floyd-Steinberg, or
+  none. Bayer keeps still areas identical from frame to frame, so less needs
+  sending. Floyd-Steinberg looks smoother on a still image but shimmers in
+  motion.
 - **Brightness**, **contrast**, **gamma** and **invert**, with a reset button.
+- **Colour tolerance** (colour modes, default 0): pixels already this close to
+  their new colour aren't resent. Raising it to around 16 sends noticeably less
+  for video and camera footage, at a small cost in accuracy.
 
 **Debug**
 
@@ -91,29 +108,53 @@ Each setting has a short explanation under it in the app.
   instead of band by band.
 - **Merge row gaps up to** (row mode): join nearby changed rows into one band.
 - **Full refresh every**: resend the whole frame every few seconds.
-- **Lines in flight**, **max capture fps** and **max bytes per line**: tune the
-  USB link and the PC's capture rate.
+- **Lines in flight** and **max bytes per line**: tune the non-turbo USB link.
+- **Max capture fps** (default 0, no limit): the next frame is captured as soon
+  as the last one is taken. Set a limit to save PC CPU, for example while gaming
+  on a laptop.
+
+**Record log**, next to **Start streaming**, records timing for every frame sent
+and saves a summary and a CSV in a `logs` folder next to the app. The summary is
+copied to the clipboard, ready to paste into a bug report.
 
 ### Performance
 
-With Turbo USB the compressed stream can move around 900 KB per second, so
-drawing on the Pip-Boy becomes the limit: expect around 25 to 30 frames per
-second for games and video. Without Turbo USB it moves about 200 KB per second.
-Row mode carries roughly 60 to 75 KB of picture data per second, about 1.5 to 2
-frames per second when most of the picture changes. Mostly-still content is much
+With Turbo USB the stream moves around 850 to 950 KB per second.
+
+- **Green**: about 25 to 30 frames per second for games and video.
+- **Full colour, VQ + escape**: about 30 frames per second for games and video.
+- **Full colour (RGB565)**, compressed: about 5 to 13 frames per second when
+  most of the picture changes; still or slow content is much faster.
+
+Without Turbo USB the stream moves about 200 KB per second. Row mode carries
+roughly 60 to 75 KB of picture data per second. Mostly-still content is much
 faster with any method.
+
+### Tips
+
+- **Use a USB port on the back of the PC.** Front-panel ports, monitor ports,
+  docks and hubs can cut the speed by 10% or more.
+- Fast capture works with Windows HDR on; there's no need to turn HDR off.
+- For video or camera footage in colour, a colour tolerance of about 16 often
+  gives a noticeably faster stream with little visible difference.
 
 ### Notes
 
 - The Pip-Boy screen effect (scan lines) is turned off while PipStream is open
   and restored when you exit.
+- While the companion app is open, the computer will not go to sleep or turn its
+  screen off.
 - If the companion app is closed or the cable is pulled mid-stream, the Pip-Boy
   keeps showing the last frame until you exit the holotape.
 - The companion app is Windows only for now.
-- The compressed stream draws with the colours of your Pip-Boy's theme, worked
-  out the same way the Pip-Boy OS does.
+- Green mode draws with the colours of your Pip-Boy's theme, worked out the same
+  way the Pip-Boy OS does.
 - `PIPDEC.BIN` is compiled from C; its source is `storage/PIPDEC.c` in this
   folder, with the build steps in its header.
+- While streaming, PipStream keeps a copy of `PIPDEC.BIN` in the Pip-Boy's
+  internal flash (the Storage file `pipstream.dec`) and runs it from there,
+  which draws faster than running it from RAM. The file is erased, and flash
+  compacted, when you exit PipStream.
 - While Turbo USB is streaming, the Pip-Boy's USB console is busy; the companion
   app hands it back when you stop streaming.
 
