@@ -40,6 +40,10 @@
     {
       "pipboy": "HOLO/ATOMICGB/ATOMICGB.BIN",
       "source": "storage/ATOMICGB.bin"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGB/NOTICE.TXT",
+      "source": "storage/NOTICE.txt"
     }
   ],
   "storageOptional": []
