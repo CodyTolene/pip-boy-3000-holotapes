@@ -68,7 +68,12 @@
   function go(n: string, p?: AtomicGBSceneParam): void {
     const old = sc;
     sc = undefined;
-    if (old) old.remove();
+    // A scene that can't close cleanly still gets replaced.
+    try {
+      if (old) old.remove();
+    } catch (e) {
+      print('ATOMIC GB GO: ' + e);
+    }
     nx = n;
     np = p;
     if (tm) clearTimeout(tm);

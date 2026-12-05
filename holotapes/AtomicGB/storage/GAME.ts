@@ -106,18 +106,24 @@
     if (iv) clearInterval(iv);
     if (si) clearInterval(si);
     tm = iv = si = undefined;
-    // Settings writes its file in here if a value changed.
-    if (ss) ss.remove();
-    ss = undefined;
     Pip.removeListener('knob1', k1);
     Pip.removeListener('knob2', k2);
     // The mode buttons go back to the OS, once. EXIT comes through here
-    // before it asks the OS to close the app.
+    // before it asks the OS to close the app. This comes before anything
+    // that can throw, or the buttons would be dead until a reboot.
     if (om) {
       Pip.removeListener('mode', md);
       for (k = 0; k < om.length; k++) Pip.on('mode', om[k]);
       om = undefined;
     }
+    // Settings writes its file in here if a value changed. It has its own
+    // catch so the core and the files below are closed either way.
+    try {
+      if (ss) ss.remove();
+    } catch (x) {
+      print('ATOMIC GB STOP: ' + x);
+    }
+    ss = undefined;
     try {
       // SHUTDOWN, so the core lets go of every buffer.
       if (nat && ta) nat(7, ta, 56);

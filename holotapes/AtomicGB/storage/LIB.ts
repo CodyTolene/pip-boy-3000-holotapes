@@ -285,6 +285,10 @@
       if (tm) clearTimeout(tm);
       tm = setTimeout(head, 200);
     } else if (!sel) {
+      // A turn onto BACK leaves a header read waiting. It would draw the
+      // panel over the main menu.
+      if (tm) clearTimeout(tm);
+      tm = undefined;
       app.i = 0;
       md = 0;
       draw();
