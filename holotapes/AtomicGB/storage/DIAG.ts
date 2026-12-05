@@ -330,9 +330,6 @@
     h.clear();
   }
 
-  // A game leaves its buffers with the shell for the next one. The numbers
-  // in here are only worth anything without them.
-  app.b = undefined;
   Pip.onExclusive('knob1', onKnob);
   Pip.onExclusive('knob2', onKnob);
   draw();

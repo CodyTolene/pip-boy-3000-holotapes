@@ -63,6 +63,9 @@
   let mb = 0;
   let lf = 0;
   let fd = 0;
+  // Free blocks when start() began, before any buffer. The pause menu and
+  // error 3 show it.
+  let fb = 0;
   // Pause menu row and its message line.
   let mi = 0;
   let ms = '';
@@ -194,11 +197,6 @@
     // 1 with changes the .SAV doesn't have, 2 when the working file has all
     // of them (the core's dirty flag is clear). Read before T goes.
     let u = rdy && S && S.b && (sd || T[47]) ? (wf && !T[47] ? 2 : 1) : 0;
-    // A session that got all the way up leaves its buffers with the shell,
-    // and the next game takes the same ones. Allocating them again after
-    // the library has been loaded in between can't be counted on to find
-    // the same room in one piece.
-    if (rdy) app.b = S;
     on = pz = rdy = 0;
     band(0);
     if (tm) clearTimeout(tm);
@@ -226,7 +224,9 @@
     // SHUTDOWN and the ROM close each get their own catch. Neither one says
     // anything about the working file, so a throw there doesn't cost the save.
     try {
-      // SHUTDOWN, so the core lets go of every buffer.
+      // SHUTDOWN, so the core lets go of every buffer. With the table's
+      // address as it is now, in case it has moved since start() took it.
+      if (T) ta = E.getAddressOf(T, true);
       if (nat && ta) nat(7, ta, 56);
     } catch (y) {
       print('ATOMIC GB STOP: ' + y);
@@ -505,6 +505,8 @@
           '  ' +
           ['FULL', 'BALANCED', 'LOW POWER'][app.pm] +
           '  FREE ' +
+          fb +
+          '>' +
           process.memory(false).free +
           '  RUN ' +
           pr +
@@ -690,8 +692,11 @@
       if (rc > 0) {
         nf = 1;
         tn += 0.016743;
-        if (rc == 1) fc++;
-        fd = 1;
+        // A skipped frame drew nothing, so it isn't worth a flush.
+        if (rc == 1) {
+          fc++;
+          fd = 1;
+        }
       } else if (rc == -30) {
         k = getTime();
         if (!fill()) fail(4, 'ROM PAGE ' + T[30]);
@@ -721,25 +726,20 @@
       tr = nr = tf = nm = 0;
       f0 = fc;
       ft = t;
+      // Once a second: if the firmware has moved the table or the state,
+      // the core is working on memory that isn't its own. Stop here, not
+      // after it has written over something.
+      if (
+        on &&
+        (E.getAddressOf(T, true) != ta || E.getAddressOf(S!.s, true) != T[1])
+      )
+        fail(10, 'MEMORY MOVED');
     }
   }
 
   // Every 30 seconds, outside the frame loop, and only when cart RAM changed.
   function auto(): void {
     if (on && (T[47] || sd) && !flush()) fail(5, rom.s + '.SAV');
-  }
-
-  // Where start() has got to, under the loading text, flushed on the spot
-  // so it shows even if the next step never comes back. 0 is before the
-  // OS is shut down and 1 after, 2 the native image, 3 the buffers, 4 the
-  // cartridge, 5 the save.
-  function step(n: number): void {
-    h.clearRect(0, 190, 479, 212)
-      .setColor(2)
-      .setFontMonofonto16()
-      .setFontAlign(0, 0)
-      .drawString('STEP ' + n + (app.e ? '  ' + app.e : ''), 240, 200);
-    Pip.blitScreen(h, Pip.blitOptions);
   }
 
   // Session setup. Runs once from a timeout so the scene is in place first.
@@ -753,28 +753,18 @@
     // stays at 2 KiB or under.
     let q = 9;
     let rc = 0;
-    // Free blocks before anything is allocated, for the error screen, and
-    // the native image's address in flash (negative when it isn't there).
-    let fb = 0;
+    // The native image's address in flash (negative when it isn't there).
     let ia = 0;
     let st: { size: number; dir: boolean } | undefined;
     // The smallest cart RAM buffer that works: one bank of a big save.
     const k = rom.r > 8192 ? 8192 : rom.r;
     tm = undefined;
     try {
-      // The OS goes first: its timers, its watches and its JavaScript. The
-      // listeners went with it, so mine go back on.
-      step(0);
-      if (app.take(step)) {
-        om = [];
-        Pip.on('mode', md);
-        Pip.onExclusive('knob1', k1);
-        Pip.onExclusive('knob2', k2);
-      }
-      step(1);
-      // Once, before anything is allocated, and never again in a session.
-      E.defrag();
-      fb = process.memory(false).free;
+      // The shell shut the OS down and packed memory before this scene was
+      // loaded. Whatever loading it left lying around is collected here, so
+      // the cache is sized from what's really free.
+      app.p(1);
+      fb = process.memory(true).free;
       if (typeof E.nativeCall != 'function') return fail(9);
       st = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
       if (!st) return fail(1);
@@ -790,7 +780,7 @@
               fs.readFileSync('HOLO/ATOMICGB/ATOMICGB.BIN'),
             )
       ) as AtomicGBNative;
-      step(2);
+      app.p(2);
       T = new Int32Array(56);
       ta = E.getAddressOf(T, true);
       if (!ta) return fail(3, 'TABLE');
@@ -799,56 +789,37 @@
       if (rc < 0) return fail(rc);
       if (T[24] != 2 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
       while (rom.n >> q > 2048) q++;
-      // The last game's buffers, if they're the sizes this cartridge needs.
-      // They're zeroed, which is how new ones come.
-      S = app.b;
-      app.b = undefined;
-      rc = S && S.k ? S.k.length : 0;
-      if (
-        S &&
-        S.q == q &&
-        S.m.length == Math.max(64, rom.n >> q) &&
-        (rc == rom.r || rc == k)
-      ) {
-        r = S.r;
-        n = S.n;
-        S.s.fill(0);
-        S.c.fill(0);
-        S.g.fill(0);
-        S.m.fill(0);
-        r.fill(0);
-        if (S.k) S.k.fill(0);
-        S.z = S.b = S.p = 0;
-      } else {
-        // Dropped first, so the old ones are free before the new ones go in.
-        S = undefined;
-        S = {
-          s: flat((T[25] + 3) & ~3, 0)!,
-          c: flat((T[26] + 3) & ~3, 0)!,
-          // 8 bytes a slot, for the most slots there can be.
-          g: flat(512, 0)!,
-          m: flat(Math.max(64, rom.n >> q), 0)!,
-          // Filled in once the slot count is known.
-          r: r!,
-          n: 0,
-          q: q,
-          z: 0,
-          b: 0,
-          p: 0,
-        };
-        // ROM cache: as many pages as fit with room left for the cart RAM,
-        // 64 at the most and 4 at the least. If that many won't go in one
-        // piece it tries three quarters as many.
-        m = process.memory(false);
-        // 503, not 500: the cache's own header block and its rounding.
-        n = Math.min(n, ((m.free - 503) * m.blocksize - k) >> q);
-        while (!r && n > 3) {
-          r = flat(n << q, k);
-          if (!r) n = n > 5 ? (n * 3) >> 2 : n - 1;
-        }
-        // Cart RAM: the whole save if it still fits, otherwise one bank.
-        if (k) S.k = (k < rom.r && flat(rom.r, 0)) || flat(k, 0);
+      S = {
+        s: flat((T[25] + 3) & ~3, 0)!,
+        c: flat((T[26] + 3) & ~3, 0)!,
+        // 8 bytes a slot, for the most slots there can be.
+        g: flat(512, 0)!,
+        m: flat(Math.max(64, rom.n >> q), 0)!,
+        // Filled in once the slot count is known.
+        r: r!,
+        n: 0,
+        q: q,
+        z: 0,
+        b: 0,
+        p: 0,
+      };
+      // One bank of cart RAM first. It's a fixed size, and on a real device
+      // a cache that went in ahead of it left 1,149 blocks free with no 8 KiB
+      // run among them (error 3, RAM).
+      if (k) S.k = flat(k, 0);
+      // ROM cache: as many pages as still fit, 64 at the most and 4 at the
+      // least. If that many won't go in one piece it tries one page fewer.
+      // On a real device three quarters as many left 1,370 blocks unused
+      // next to a 17 page cache.
+      m = process.memory(false);
+      // 503, not 500: the cache's own header block and its rounding.
+      n = Math.min(n, ((m.free - 503) * m.blocksize) >> q);
+      while (!r && n > 3) {
+        r = flat(n << q, 0);
+        if (!r) n--;
       }
+      // The whole save in place of the one bank, if there's still room.
+      if (k < rom.r) S.k = flat(rom.r, 0) || S.k;
       if (!S.s || !S.c || !S.g || !S.m || !r || (k && !S.k))
         // The first buffer that didn't fit, the free blocks before and now
         // (with the ones that fit still held), the size of a block, and
@@ -872,7 +843,14 @@
         );
       S.r = r;
       S.n = n;
-      step(3);
+      // The table's address again, now that every buffer is in. A flat
+      // allocation that doesn't fit first time can make the firmware
+      // rearrange memory, and the address from before QUERY was stale by
+      // here on a real device: the core read a table that wasn't there any
+      // more and answered -3. Every other address is taken below.
+      ta = E.getAddressOf(T, true);
+      if (!ta) return fail(3, 'TABLE');
+      app.p(3);
       try {
         rf = E.openFile('ROMS/' + rom.f, 'r');
       } catch (e) {
@@ -919,9 +897,9 @@
       while ((rc = nat(10, ta, 56)) == -30) if (!fill()) return fail(4, rom.f);
       if (rc >= 0) rc = nat(1, ta, 56);
       if (rc < 0) return fail(rc, 'AT 0x' + T[29].toString(16));
-      step(4);
+      app.p(4);
       if (!restore()) return;
-      step(5);
+      app.p(5);
       h.clear();
       tn = ft = getTime();
       band(1);

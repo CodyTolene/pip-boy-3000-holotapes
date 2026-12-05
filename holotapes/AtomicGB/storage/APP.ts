@@ -62,6 +62,19 @@
     else if (was) Pip.emit('knob1', 0);
   }
 
+  // Where loading a game has got to, under the loading text, flushed on the
+  // spot so it shows even if the next step never comes back. 0 to 0.9 are
+  // the OS being shut down, and the game scene counts 1 to 5 after that: it
+  // has started, the native image, the buffers, the cartridge, the save.
+  function step(n: number): void {
+    h.clearRect(0, 190, 479, 212)
+      .setColor(2)
+      .setFontMonofonto16()
+      .setFontAlign(0, 0)
+      .drawString('STEP ' + n + (app.e ? '  ' + app.e : ''), 240, 200);
+    Pip.blitScreen(h, Pip.blitOptions);
+  }
+
   // Shuts the OS down so a game gets its memory and its processor time. It
   // stops every OS timer and button watch, deletes the OS's own JavaScript
   // (everything it put on Pip and in the global scope), and takes over the
@@ -71,23 +84,22 @@
   // What's gone until then: the idle sleep timer, the battery and charging
   // checks, the radio, the alarm, the torch, the tap glitch and the OS's
   // error box. POWER leaves the app.
-  function take(p: (n: number) => void): number {
+  function take(): number {
     const P = Pip as never as AtomicGBBag;
     let k!: string[];
     // What an earlier stage left in app.e, kept while the names go past.
     let w = '';
     let i = 0;
     if (fl) return 0;
-    // Each stage reports its number to p() before the next one starts. The
-    // game scene draws it and flushes it on the spot, so if the device stops
-    // dead in here the last number on screen says which stage did it.
-    p(0.1);
+    // Each stage puts its number on screen before the next one starts, so if
+    // the device stops dead in here the last number says which stage did it.
+    step(0.1);
     // My own screen flush first, while the OS's is still running, so there's
     // never a moment with nothing flushing the screen.
     fl = setInterval((): void => {
       if (!app.f) Pip.blitScreen(h, Pip.blitOptions);
     }, 50);
-    p(0.2);
+    step(0.2);
     // The OS's timers, one at a time by the ids it keeps. Not a bare
     // clearInterval(), which would take the game scene's own timers with
     // it. An entry can be undefined (the idle timer is, on USB power), and
@@ -100,22 +112,22 @@
     } catch (e) {
       app.e = 'T ' + e;
     }
-    p(0.3);
+    step(0.3);
     try {
       clearWatch();
-      p(0.4);
+      step(0.4);
       hold();
     } catch (e) {
       app.e = 'W ' + e;
     }
-    p(0.5);
+    step(0.5);
     // What's left is only there to free memory, and none of it is allowed
     // to stop the game starting. What went wrong ends up in app.e, which the
     // loading screen and the pause menu show.
     try {
       E.removeAllListeners('errorFlag');
       process.removeAllListeners('uncaughtException');
-      p(0.6);
+      step(0.6);
       // Every listener goes with the '#on...' keys. Scenes put theirs back.
       // Only names the OS's JavaScript could have made are touched: a
       // listener key, or one that starts like an identifier.
@@ -128,7 +140,7 @@
           (k[i][0] == '#' || /^[A-Za-z_$]/.test(k[i]))
         )
           delete P[k[i]];
-      p(0.7);
+      step(0.7);
       w = app.e;
       // Only what the firmware's own script is known to declare at the top
       // level (sapling 1.1.6). The first version deleted every global with
@@ -153,17 +165,17 @@
       ];
       for (i = 0; i < k.length; i++) {
         app.e = k[i];
-        p(0.75);
+        step(0.75);
         delete global[k[i]];
       }
       app.e = w;
-      p(0.8);
+      step(0.8);
     } catch (e) {
       app.e = 'D ' + e;
     }
     k = [];
     process.memory(true);
-    p(0.9);
+    step(0.9);
     // Last, so a flush that can't cope with it shows up as its own stage.
     // The moving scan line costs time on every flush.
     Pip.blitOptions.noScanEffect = 1;
@@ -235,6 +247,15 @@
     process.memory(true);
     h.clear();
     try {
+      // A game gets the device to itself, and it's loaded into memory that
+      // has just been packed down. The scene's code can't be moved once it's
+      // in, so doing this after it loaded left the free memory in pieces,
+      // and the ROM cache has to be one piece.
+      if (nx == 'GAME') {
+        step(0);
+        take();
+        E.defrag();
+      }
       sc = sub(nx, np);
       np = undefined;
     } catch (e) {
@@ -295,10 +316,9 @@
     go: go,
     quit: quit,
     sub: sub,
-    take: take,
+    p: step,
     f: 0,
     e: '',
-    b: undefined,
     pm: 1,
     hf: 8,
     bh: 6,

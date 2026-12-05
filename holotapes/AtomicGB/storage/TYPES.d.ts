@@ -351,13 +351,10 @@ interface AtomicGBApp extends AtomicGBSettings {
    */
   quit: () => void;
   /**
-   * Shuts the OS down for good: its timers, its button watches and its own
-   * JavaScript all go, and the shell takes over the buttons, the wheels and
-   * the screen flush. Only load() brings the OS back, and quit() calls it.
-   * Returns 1 the first time and 0 after that. It calls `p` with 0.1 to 0.9
-   * as it finishes each stage, so the caller can show how far it got.
+   * Shows 'STEP n' under the loading text and flushes it straight away. The
+   * shell counts 0 to 0.9 while it shuts the OS down, the game scene 1 to 5.
    */
-  take: (p: (n: number) => void) => number;
+  p: (n: number) => void;
   /**
    * 1 while a running game flushes its own frames to the screen, so the
    * shell's flush interval leaves the screen alone.
@@ -368,11 +365,6 @@ interface AtomicGBApp extends AtomicGBSettings {
    * timers, 'W' the button watches, 'D' deleting the OS's JavaScript. The game still starts.
    */
   e: string;
-  /**
-   * The last game's buffers, kept so the next game gets the same ones and
-   * not whatever is left in one piece by then. The diagnostic drops them.
-   */
-  b: AtomicGBSession | undefined;
   /** Row the ROM browser was on, so it comes back to the same game. */
   i: number;
 }
