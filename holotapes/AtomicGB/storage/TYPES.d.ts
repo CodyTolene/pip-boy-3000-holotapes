@@ -370,13 +370,17 @@ interface AtomicGBApp extends AtomicGBSettings {
    * shell's flush interval leaves the screen alone.
    */
   f: number;
-  /** 1 when the game scene's code didn't fit in internal flash. */
-  nr: number;
   /**
    * What went wrong while the OS was being shut down, or ''. 'T' is the
    * timers, 'W' the button watches, 'D' deleting the OS's JavaScript. The game still starts.
    */
   e: string;
+  /**
+   * Where the game scene's code was last loaded from, for the pause menu:
+   * 'F' is internal flash, 'M1' is memory because flash had no room, 'M2'
+   * the flash copy didn't read back the same, 'M3' reading or writing threw.
+   */
+  w: string;
   /** Row the ROM browser was on, so it comes back to the same game. */
   i: number;
 }

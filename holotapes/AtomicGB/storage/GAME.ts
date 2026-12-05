@@ -153,11 +153,11 @@
         if (o >= 0) break;
         // Written and read back, and it's still not the same.
         if (w) return -3;
-        // Only into room that's already free, with 16 KiB left over. A
+        // Only into room that's already free, with 4 KiB left over. A
         // write that doesn't fit makes the firmware compact its flash,
         // which rewrites the OS's own files, and the OS wants 4 KiB free
         // for its logs. The 512 KiB Pip-Boy may have less room than this.
-        if (st.getFree() < z + 16384) return -5;
+        if (st.getFree() < z + 4096) return -5;
         st.erase('atomicgb.bin');
         f = E.openFile('HOLO/ATOMICGB/ATOMICGB.BIN', 'r');
         for (o = 0; o < z; o += 2048) {
@@ -533,14 +533,14 @@
   // figure.
   function son(): void {
     ab = ar = undefined;
-    // Sound that's switched on from the pause menu of a game that was
-    // loaded without it has no memory set aside, and waits for the next
-    // game.
-    if (app.sn && S!.a && S!.e && process.memory(false).free > 1200) {
+    // The two longer buffers are only made for a game that's loaded with
+    // sound on. Switched on from the pause menu of one that wasn't, sound
+    // waits for the next game: without them it broke up on a real device.
+    if (app.sn && S!.a && S!.e && S!.y && S!.x) {
       Pip.audioStop();
       aq = Pip.audioGetFree();
       ab = S!.a;
-      ar = S!.y && S!.x ? [ab, S!.y, S!.x] : [ab];
+      ar = [ab, S!.y, S!.x];
     }
     T[52] = ab ? E.getAddressOf(ab, true) : 0;
     T[53] = T[52] ? 536 : 0;
@@ -576,7 +576,7 @@
       sq++;
     }
     sk = k;
-    if (ar!.length > 1) {
+    {
       ab = ar![E.clip(2 - (((aq - k) / 800) | 0), 0, 2)];
       T[52] = E.getAddressOf(ab, true);
       T[53] = ab.length;
@@ -633,14 +633,20 @@
       .setFontMonofonto16()
       .drawString(
         fps.toFixed(1) +
-          ' FPS  CACHE ' +
+          ' FPS CACHE ' +
           S!.n +
           'x' +
           (1 << S!.q) +
-          '  ROM MISS ' +
+          ' ROM MISS ' +
           T[43] +
-          '  RAM MISS ' +
-          T[50],
+          ' RAM MISS ' +
+          T[50] +
+          // Which build of this scene is running (a real device has run an
+          // older one than the files I thought were on its card), and where
+          // its code is: F is internal flash, M1 is memory because flash had
+          // no room, M2 the flash copy didn't read back, M3 it threw.
+          ' R15' +
+          app.w,
         240,
         260,
       )
@@ -853,11 +859,21 @@
             ? 4
             : 0);
       }
-      // RUN. One call is one frame or 70224 cycles, whichever is first.
+      // RUN. One call is one frame. The cycle limit is four frames' worth
+      // and is only there for a game that has the screen off, when no
+      // frame ever ends.
       k = getTime();
       rc = go(2);
       tr += getTime() - k;
       nr++;
+      // The game's clock moves on a frame for a finished frame, and two
+      // for a call that ran out of cycles or stalled in HALT. It used to
+      // move on a frame for both, with a limit of one frame's cycles, and
+      // the core's cycle count runs ahead of the real one (81,764 a frame
+      // over a stretch of Pokemon Red under the ARM emulator). So frames
+      // came back as two calls and counted twice: a real device showed 41
+      // calls a second for 21 frames, and the game was held to half speed.
+      if (rc > 0) tn += rc > 1 ? 0.0335 : 0.016743;
       if (rc > 0) {
         nf = 1;
         if (T[54]) {
@@ -865,7 +881,6 @@
           snd();
           ts += getTime() - k;
         }
-        tn += 0.016743;
         if (rc == 1) {
           fc++;
           // A frame the core didn't draw isn't worth a flush.
@@ -941,36 +956,6 @@
       st = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
       if (!st) return fail(1);
       ia = img(st.size);
-      // No room in internal flash for the core, or for this scene's code.
-      // Flash doesn't give back the room of a file that's been replaced,
-      // so every update of the holotape leaves it with less. The firmware
-      // has its own way to start the flash afresh: at boot, if the file
-      // VERSION isn't in it, it erases all of it and installs the OS again
-      // from FW.JS on the SD card. So VERSION is deleted and the Pip-Boy
-      // restarted. Once only: a file on the card says it's been done, and
-      // it stays there until the core is in flash, so a Pip-Boy whose flash
-      // is too small even when it's clean isn't restarted every time.
-      if (ia == -5 || app.nr) {
-        if (fs.statSync('FW.JS') && !fs.statSync('HOLO/ATOMICGB/RECLAIM')) {
-          h.clear()
-            .setColor(3)
-            .setFontMonofonto18()
-            .setFontAlign(0, 0)
-            .drawString(
-              'MAKING ROOM IN INTERNAL FLASH.\n\nTHE PIP-BOY WILL RESTART AND SAY "UPGRADING".\nOPEN ATOMIC GB AGAIN WHEN IT HAS FINISHED.',
-              240,
-              160,
-            );
-          Pip.blitScreen(h, Pip.blitOptions);
-          tm = setTimeout(function (): void {
-            fs.writeFileSync('HOLO/ATOMICGB/RECLAIM', '1');
-            require('Storage').erase('VERSION');
-            E.reboot();
-          }, 3000);
-          return;
-        }
-      } else if (fs.statSync('HOLO/ATOMICGB/RECLAIM'))
-        fs.unlink('HOLO/ATOMICGB/RECLAIM');
       // In memory the core takes about 1,800 blocks that would have been
       // ROM cache, and a real device ran at a crawl like that.
       if (ia < 0) cw = 'CORE IN RAM (' + ia + '). INTERNAL FLASH IS FULL.';
@@ -1034,9 +1019,11 @@
       // this firmware doesn't come back from: once reading the save in
       // (two 2 KiB strings at a time) and once queueing sound. The runs
       // that worked had 880 to 970 free.
-      // With sound on another 400 stay free: the firmware ran out inside
-      // audioStartVar, so what's queued takes blocks until it's played.
-      n = Math.min(n, ((m.free - (app.sn ? 1403 : 1003)) * m.blocksize) >> q);
+      // Sound takes no more than that. Queueing only ran out of memory
+      // while it was handing the firmware things that weren't whole flat
+      // buffers, and with 1,400 kept back a real device had 1,265 blocks
+      // idle next to a 24 page cache that was missing 14 times a second.
+      n = Math.min(n, ((m.free - 1003) * m.blocksize) >> q);
       while (!r && n > 3) {
         r = flat(n << q, 0);
         if (!r) n--;
@@ -1102,7 +1089,7 @@
         16,
         255,
         0,
-        70224,
+        280896,
         // The flags. tick() sets them for every frame.
         0,
       ]);

@@ -25,10 +25,12 @@
   // run from there: code that's evaluated out of flash stays in flash and
   // takes next to no variable blocks, where a copy from the SD card takes
   // several hundred. It's only written when the flash copy isn't the file
-  // on the card, and only into room that's already free with 16 KiB to
-  // spare (a write that doesn't fit makes the firmware compact its flash).
-  // Anything that goes wrong gives the SD card's copy, as every other scene
-  // gets.
+  // on the card, and only into room that's already free with 4 KiB to
+  // spare, which is what the OS wants for its logs when it comes back. It
+  // used to want 16 KiB spare, and on a real device that was room the two
+  // copies needed: the scene ran from memory and took 700 blocks of ROM
+  // cache with it. Anything that goes wrong gives the SD card's copy, as
+  // every other scene gets, and app.w says which it was.
   function src(n: string): string {
     let s = fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
     let st!: StorageModule;
@@ -38,6 +40,7 @@
     if (n == 'GAME')
       try {
         st = require('Storage');
+        app.w = 'F';
         if (st.read('atomicgb.js') !== s) {
           // The native core goes into flash after this, and it matters
           // more: in memory it costs three times the blocks this scene
@@ -49,10 +52,9 @@
           c = st.read('atomicgb.bin');
           if (
             st.getFree() <
-            s.length + 16384 + (b && (!c || c.length != b.size) ? b.size : 0)
+            s.length + 4096 + (b && (!c || c.length != b.size) ? b.size : 0)
           ) {
-            // The game scene makes the room, once (see its start()).
-            app.nr = 1;
+            app.w = 'M1';
             return s;
           }
           c = undefined;
@@ -63,8 +65,9 @@
           // The copy from the card goes before the flash one is evaluated.
           s = '';
           s = st.read('atomicgb.js')!;
-        }
+        } else app.w = 'M2';
       } catch (e) {
+        app.w = 'M3';
         s = fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
       }
     return s;
@@ -140,8 +143,20 @@
     // Each stage puts its number on screen before the next one starts, so if
     // the device stops dead in here the last number says which stage did it.
     step(0.1);
-    // My own screen flush first, while the OS's is still running, so there's
-    // never a moment with nothing flushing the screen.
+    // Every timer there is, the way Piptris does it: the OS has ones it
+    // keeps no id for, and each holds on to the code it would have run.
+    // Nothing of mine is waiting at this point. The scene before this one
+    // has been removed, this runs from the shell's own timeout, which has
+    // already fired, and the wheel's long press timeout is dropped with
+    // the rest.
+    try {
+      clearInterval();
+      clearTimeout();
+    } catch (e) {
+      app.e = 'I ' + e;
+    }
+    lp = undefined;
+    // My own screen flush, in place of the OS's.
     fl = setInterval((): void => {
       if (!app.f) Pip.blitScreen(h, Pip.blitOptions);
     }, 50);
@@ -287,6 +302,83 @@
   }
 
   // Named so it can't hide the firmware's own load(), which quit() needs.
+  // Makes room in internal flash for the two flash copies, if they're about
+  // to be written and won't fit. Flash doesn't give back the room of a file
+  // that's been replaced until it's compacted, and compacting moves every
+  // file in it, the OS's own code included. That's safe here and nowhere
+  // else: take() has just removed everything of the OS's that runs from
+  // flash, this shell runs from memory, and the game scene isn't loaded
+  // yet. Leaving the app loads the OS again from wherever it ended up.
+  //
+  // A file on the card is there for as long as the compaction runs. If
+  // it's still there next time, the compaction didn't come back, and it
+  // isn't tried again. Nothing else is done about a full flash: the copies
+  // that don't fit are run from memory. The Pip-Boy is never restarted for
+  // it.
+  function room(): void {
+    const st = require('Storage');
+    const b = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
+    let f: EspruinoFile | undefined;
+    let c: string | Uint8Array | undefined;
+    // Bytes about to be written, and where the compare has got to.
+    let n = 0;
+    let o = 0;
+    try {
+      c = fs.readFileSync('HOLO/ATOMICGB/GAME.JS');
+      // A copy that's out of date is erased here, before the room is
+      // measured. It's only its erased bytes that compacting gives back:
+      // a real device with 42 KiB free and nothing erased compacted, got
+      // nothing, and ran the scene from memory with a 17 page cache.
+      if (st.read('atomicgb.js') !== c) {
+        n = c.length;
+        st.erase('atomicgb.js');
+      }
+      c = st.read('atomicgb.bin');
+      if (b) {
+        o = c && c.length == b.size ? 0 : -1;
+        c = undefined;
+        if (!o) {
+          f = E.openFile('HOLO/ATOMICGB/ATOMICGB.BIN', 'r');
+          for (; o >= 0 && o < b.size; o += 2048) {
+            c = f.read(2048);
+            if (
+              typeof c != 'string' ||
+              c != st.read('atomicgb.bin', o, c.length)
+            )
+              o = -1e9;
+          }
+          f.close();
+        }
+        c = undefined;
+        if (o < 0) {
+          n += b.size;
+          st.erase('atomicgb.bin');
+        }
+      }
+      c = undefined;
+      if (
+        n &&
+        st.getFree() < n + 4096 &&
+        !fs.statSync('HOLO/ATOMICGB/COMPACT')
+      ) {
+        fs.writeFileSync('HOLO/ATOMICGB/COMPACT', '1');
+        step(0.95);
+        o = st.getFree();
+        try {
+          st.compact();
+          // Free bytes before and after, for the loading screen and the
+          // pause menu.
+          app.e = 'C ' + o + '>' + st.getFree();
+        } catch (x) {
+          app.e = 'C ' + x;
+        }
+        fs.unlink('HOLO/ATOMICGB/COMPACT');
+      }
+    } catch (e) {
+      app.e = 'C ' + e;
+    }
+  }
+
   function scene(): void {
     tm = undefined;
     // The old scene's code is unreferenced by now. Collect it first.
@@ -300,6 +392,7 @@
       if (nx == 'GAME') {
         step(0);
         take();
+        room();
         E.defrag();
       }
       sc = sub(nx, np);
@@ -364,8 +457,8 @@
     sub: sub,
     p: step,
     f: 0,
-    nr: 0,
     e: '',
+    w: '',
     pm: 1,
     hf: 8,
     bh: 6,

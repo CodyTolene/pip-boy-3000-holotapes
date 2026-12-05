@@ -949,12 +949,32 @@ static void agb_apu_seq(struct gb_s *gb, struct agb_apu *a) {
     }
 }
 
+/* The length of one step of each channel's waveform in 1/256 cycles, from
+ * the registers as they are now. The sweep is the only thing that changes
+ * one while a frame's sound is being made. */
+static void agb_apu_periods(struct gb_s *gb, uint32_t *per) {
+  uint32_t n, p;
+  uint8_t *r;
+  for (n = 0; n < 3u; n++) {
+    r = &AIO(gb, 0xFF10u + n * 5u);
+    per[n] = ((2048u - (r[3] | ((r[4] & 7u) << 8))) << (n == 2u ? 1 : 2)) << 8;
+  }
+  r = &AIO(gb, 0xFF1Fu);
+  p = (r[3] & 7u) ? (r[3] & 7u) << 4 : 8u;
+  per[3] = (p << (r[3] >> 4)) << 8;
+}
+
 /* One frame of sound: cnt signed 16-bit samples, all four channels. Every
  * sample is 1/16000 s of the sound chip whatever cnt is, so a bigger cnt
- * makes the frame's sound last longer and leaves its pitch alone. */
+ * makes the frame's sound last longer and leaves its pitch alone.
+ *
+ * This runs for every sample of every frame, so nothing is worked out in
+ * the loop that can be worked out before it, and a channel that isn't
+ * routed to the speaker isn't run at all. On a real device the first
+ * version took 19 ms a frame, more than the rest of the emulator. */
 static void agb_apu_render(struct gb_s *gb, struct agb_apu *a, int16_t *out,
                            uint32_t cnt) {
-  uint32_t i, n, per, steps, pan, master, f;
+  uint32_t i, n, steps, pan, master, per[4];
   int32_t mix, v;
   uint8_t *r;
 
@@ -966,28 +986,35 @@ static void agb_apu_render(struct gb_s *gb, struct agb_apu *a, int16_t *out,
    * volume is the two sides added, 2..16. */
   pan = AIO(gb, 0xFF25u);
   pan |= pan >> 4;
-  master = (AIO(gb, 0xFF24u) & 7u) + ((AIO(gb, 0xFF24u) >> 4) & 7u) + 2u;
+  master = ((AIO(gb, 0xFF24u) & 7u) + ((AIO(gb, 0xFF24u) >> 4) & 7u) + 2u) * 16u;
+  agb_apu_periods(gb, per);
   for (i = 0; i < cnt; i++) {
     a->seq_ph += AUD_STEP;
     if (a->seq_ph >= (8192u << 8)) {
       a->seq_ph -= 8192u << 8;
       agb_apu_seq(gb, a);
+      agb_apu_periods(gb, per);
     }
     mix = 0;
     for (n = 0; n < 4u; n++) {
       struct agb_ch *ch = &a->ch[n];
-      if (!ch->on) continue;
+      if (!ch->on || !(pan & (1u << n))) continue;
       r = &AIO(gb, 0xFF10u + n * 5u);
-      f = r[3] | ((r[4] & 7u) << 8);
-      if (n == 3u) {
-        per = (r[3] & 7u) ? (r[3] & 7u) << 4 : 8u;
-        per <<= r[3] >> 4;
-      } else {
-        per = (2048u - f) << (n == 2u ? 1 : 2);
-      }
+      /* A channel whose envelope has run down to nothing is still on. So
+       * is a wave channel set to mute. Neither makes a sound. */
+      if (n == 2u ? !(r[2] & 0x60u) : !ch->vol) continue;
       ch->ph += AUD_STEP;
-      steps = ch->ph / (per << 8);
-      ch->ph -= steps * (per << 8);
+      steps = 0;
+      if (ch->ph >= per[n]) {
+        /* Most samples of a low note are one step or none. */
+        if (ch->ph < per[n] * 2u) {
+          steps = 1;
+          ch->ph -= per[n];
+        } else {
+          steps = ch->ph / per[n];
+          ch->ph -= steps * per[n];
+        }
+      }
       if (n < 2u) {
         ch->pos = (ch->pos + steps) & 7u;
         /* The four duty patterns, one byte each. */
@@ -1001,17 +1028,27 @@ static void agb_apu_render(struct gb_s *gb, struct agb_apu *a, int16_t *out,
         v = sh ? (int32_t)((b >> (sh - 1u)) * 2u) - (int32_t)(15u >> (sh - 1u))
                : 0;
       } else {
-        if (steps > 64u) steps = 64u;
-        while (steps--) {
-          uint32_t x = (a->lfsr ^ (a->lfsr >> 1)) & 1u;
-          a->lfsr = (uint16_t)((a->lfsr >> 1) | (x << 14));
-          if (r[3] & 8u) a->lfsr = (uint16_t)((a->lfsr & ~0x40u) | (x << 6));
+        uint32_t l = a->lfsr, x;
+        /* The short register repeats every 127 steps, so only what's left
+         * over matters. The long one is noise at any speed, and past a
+         * few steps a sample it sounds the same: 16 kHz can't carry the
+         * difference. */
+        if (r[3] & 8u) {
+          steps %= 127u;
+          while (steps--) {
+            x = (l ^ (l >> 1)) & 1u;
+            l = ((l >> 1) & ~0x40u) | (x << 14) | (x << 6);
+          }
+        } else {
+          if (steps > 4u) steps = 4u;
+          while (steps--) l = (l >> 1) | (((l ^ (l >> 1)) & 1u) << 14);
         }
-        v = (a->lfsr & 1u) ? -(int32_t)ch->vol : ch->vol;
+        a->lfsr = (uint16_t)l;
+        v = (l & 1u) ? -(int32_t)ch->vol : ch->vol;
       }
-      if (pan & (1u << n)) mix += v;
+      mix += v;
     }
-    out[i] = (int16_t)(mix * (int32_t)master * 16);
+    out[i] = (int16_t)(mix * (int32_t)master);
   }
 }
 

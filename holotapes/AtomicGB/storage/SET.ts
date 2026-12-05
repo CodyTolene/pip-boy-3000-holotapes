@@ -48,7 +48,7 @@
           'FULL DRAWS THE MOST FRAMES. LOW POWER RUNS FASTEST.',
           'HOW LONG ONE WHEEL CLICK HOLDS A DIRECTION.',
           'HOW LONG A, B, START AND SELECT STAY DOWN.',
-          'GAME SOUND. ON DRAWS FEWER FRAMES TO KEEP UP.',
+          'GAME SOUND. ON ALSO SETS PERFORMANCE TO LOW POWER.',
           'MEMORY AND SD CARD REPORT FOR THIS PIP-BOY.',
           '',
         ][sel < n - 1 ? sel : 5],
@@ -86,6 +86,10 @@
     else if (sel == 2) app.bh = BH[(BH.indexOf(app.bh) + 5 + d) % 5];
     else {
       app.sn = app.sn ? 0 : 1;
+      // Sound needs the game at full speed more than it needs the picture,
+      // so PERFORMANCE follows it: LOW POWER with sound, BALANCED without.
+      // It can still be changed on its own row afterwards.
+      app.pm = app.sn ? 2 : 1;
       if (app.sn) beep();
     }
     draw();

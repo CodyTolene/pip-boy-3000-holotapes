@@ -191,6 +191,31 @@
         } catch (e) {
           add('AUDIO FAILED: ' + e);
         }
+        // What playing sound costs everything else. The same empty loop is
+        // timed with the speaker idle, then with 16 kHz sound playing, then
+        // with 8 kHz. A game's core took 5 ms a frame with sound off and
+        // 24 ms with it on, on a screen where making the sound is a tenth
+        // of that under the ARM emulator, so I think the firmware's own
+        // playback is taking the time.
+        try {
+          b = flat(536);
+          p = 'CPU';
+          for (n = 0; b && n < 3; n++) {
+            for (i = 0; n && i < 40; i++)
+              Pip.audioStartVar(b, {
+                encoding: 16,
+                sampleRate: 24000 - n * 8000,
+              });
+            t = getTime();
+            for (i = 0; i < 6000; i++);
+            p += ' ' + ((getTime() - t) * 1000).toFixed(0);
+            Pip.audioStop();
+          }
+          add(p + ' MS IDLE/16K/8K');
+        } catch (e) {
+          add('CPU FAILED: ' + e);
+        }
+        n = 49152;
         b = undefined;
         p = '';
         st = 2;
