@@ -4,8 +4,9 @@
   // indexes are ABI 2 of ATOMICGB.c, named in TYPES.d.ts.
 
   const rom = p as AtomicGBRom;
-  // Save path without an extension. .SAV is the save, .TMP is a save being
-  // written, .WRK is the working copy cart RAM banks page through.
+  // Save path without an extension. .SAV is the save, .TMP is a whole new
+  // save on its way in, .BAK is the old save while the new one moves into
+  // place, .WRK is the working copy cart RAM banks page through.
   const sv = 'HOLO/ATOMICGB/SAVES/' + rom.s;
   // Frames left on the A, B, SELECT and START pulses, in joypad bit order.
   const bt = new Uint8Array(4);
@@ -65,9 +66,41 @@
     return a;
   }
 
-  // Ends the session: no more native calls after this. It doesn't save.
-  function stop(): void {
+  // Makes a whole .TMP the save. The old save waits in .BAK until the new
+  // one is in place and goes back if it isn't, so the card always has one
+  // whole save under a name restore() picks up.
+  function put(): boolean {
+    let st = fs.statSync(sv + '.TMP');
+    let b = 0;
+    if (!st || st.size != S!.z) return false;
+    if (fs.statSync(sv + '.SAV')) {
+      // A .BAK next to a .SAV is left over from an older replace.
+      if (fs.statSync(sv + '.BAK') && !fs.unlink(sv + '.BAK')) return false;
+      if (!fs.rename(sv + '.SAV', sv + '.BAK')) return false;
+      b = 1;
+    }
+    if (fs.rename(sv + '.TMP', sv + '.SAV')) {
+      st = fs.statSync(sv + '.SAV');
+      if (st && st.size == S!.z) {
+        if (fs.statSync(sv + '.BAK')) fs.unlink(sv + '.BAK');
+        return true;
+      }
+      // It moved but it isn't whole, so it gets out of the old save's way.
+      fs.rename(sv + '.SAV', sv + '.TMP');
+    }
+    if (b) fs.rename(sv + '.BAK', sv + '.SAV');
+    return false;
+  }
+
+  // Ends the session: no more native calls after this. It writes no cart
+  // RAM, but a whole working file that's newer than the .SAV becomes the
+  // save. Returns 0 when the .SAV was already up to date, 1 when changes
+  // were lost and 2 when the working file became the save.
+  function stop(): number {
     let k = 0;
+    // 1 with changes the .SAV doesn't have, 2 when the working file has all
+    // of them (the core's dirty flag is clear). Read before T goes.
+    let u = rdy && S && S.b && (sd || T[47]) ? (wf && !T[47] ? 2 : 1) : 0;
     on = pz = rdy = 0;
     if (tm) clearTimeout(tm);
     if (iv) clearInterval(iv);
@@ -91,9 +124,15 @@
       if (rf) rf.close();
       if (wf) {
         wf.close();
-        fs.unlink(sv + '.WRK');
+        if (u > 1) {
+          // Two renames and no write. If put() can't finish, the whole
+          // file stays behind as .TMP.
+          if (fs.statSync(sv + '.TMP')) fs.unlink(sv + '.TMP');
+          if (!fs.rename(sv + '.WRK', sv + '.TMP') || !put()) u = 1;
+        } else fs.unlink(sv + '.WRK');
       }
     } catch (e) {
+      if (u) u = 1;
       print('ATOMIC GB STOP: ' + e);
     }
     rf = wf = undefined;
@@ -101,11 +140,13 @@
     S = undefined;
     T = null as never;
     ta = 0;
+    return u;
   }
 
   // Writes cart RAM to the card if it changed. 0 is a failure, 1 is nothing
-  // to write, 2 is written. The new save goes to .TMP first and only then
-  // replaces .SAV, so a failed write leaves the old save alone.
+  // to write, 2 is written. The new save goes to .TMP first and put() swaps
+  // it in, so a failed write leaves the old save alone. The core only gets
+  // its ACK_SAVE once the new bytes are in the .SAV.
   function flush(): number {
     let o: EspruinoFile | undefined;
     let s: string | Uint8Array | undefined;
@@ -132,10 +173,7 @@
       else if (o.write(S.k!) != S.z) k = 1e9;
       o.close();
       o = undefined;
-      if (k > 1e8) return 0;
-      if (fs.statSync(sv + '.SAV')) fs.unlink(sv + '.SAV');
-      fs.rename(sv + '.TMP', sv + '.SAV');
-      if (!fs.statSync(sv + '.SAV')) return 0;
+      if (k > 1e8 || !put()) return 0;
       // ACK_SAVE for the whole buffer.
       if (!S.p) nat(8, ta, 56);
       sd = 0;
@@ -151,10 +189,15 @@
   }
 
   // Every failure ends up on the error screen. A dirty save is written first,
-  // unless writing the save is what failed.
+  // unless writing the save is what failed. The detail line says so when the
+  // save didn't make it, or when the working file made it after all.
   function fail(c: number, d?: string): void {
+    let k = 0;
     if (c != 5) flush();
-    stop();
+    k = stop();
+    if (c == 5) {
+      if (k > 1) d = 'SAVED FROM THE WORKING COPY';
+    } else if (k == 1) d = 'SAVE NOT WRITTEN' + (d ? '  ' + d : '');
     app.go('ERR', { c: c, d: d });
   }
 
@@ -221,11 +264,17 @@
     try {
       if (S!.b) {
         st = fs.statSync(sv + '.SAV');
-        // A full .TMP with no .SAV is a save that was cut off mid replace.
+        // No .SAV means a replace was cut off. A whole .TMP is the newest
+        // save, then a whole .BAK. A short one is never used.
         if (!st) {
-          st = fs.statSync(sv + '.TMP');
-          if (st && st.size == S!.z) fs.rename(sv + '.TMP', sv + '.SAV');
-          st = fs.statSync(sv + '.SAV');
+          s = '.TMP';
+          st = fs.statSync(sv + s);
+          if (!st || st.size != S!.z) {
+            s = '.BAK';
+            st = fs.statSync(sv + s);
+          }
+          if (!st || st.size != S!.z) st = undefined;
+          else if (!fs.rename(sv + s, sv + '.SAV')) throw new Error(s);
         }
         if (st && st.size != S!.z) {
           fail(6, rom.s + '.SAV');
@@ -608,9 +657,11 @@
     }
   }
 
+  // The OS has the screen by now, so the console is the only place to say
+  // the save didn't make it.
   function remove(): void {
     flush();
-    stop();
+    if (stop() == 1) print('ATOMIC GB: SAVE NOT WRITTEN');
   }
 
   h.clear()
