@@ -5,15 +5,15 @@
 // they can pass over one another.
 //
 // Variants (right wheel): 0 = a light drop, 1 = a steady drop,
-// 2 = a heavy barrage (more bombs, falling faster).
+// 2 = a heavy barrage (more bombs, falling faster), which it starts on.
 // Right wheel press: start the drop again.
 //
 // Module contract: see WEB.ts. init(v) / draw(h) / remove(), with this
 // module's own knob1 (brightness) and knob2 (variants) listeners.
 
 (function (): MesmetronModule {
-  const MAX = 30;
-  const COUNT = new Uint8Array([15, 22, 30]);
+  const MAX = 35;
+  const COUNT = new Uint8Array([20, 27, 35]);
   const SPEED = new Float32Array([0.8, 1, 1.3]);
   // Direction of fall: 50 degrees from straight down, toward the left.
   const DX = -0.766,
@@ -133,7 +133,8 @@
     id: 'BOMBS',
     init: function (v: number) {
       makeSprite();
-      setup(v);
+      // Always start on the heavy barrage
+      setup((v + 2) % 3);
       Pip.on('knob1', onKnob1);
       Pip.on('knob2', onKnob2);
     },
