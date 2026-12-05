@@ -213,8 +213,9 @@
  *   call(CACHE_RESET)
  *   while ((rc = call(ROM_REQUEST, T_WANT_PAGE = 0)) == ERR_ROM_MISS)
  *       fillRom()                      // see below
- *   [paged only: loadBank(0); call(RAM_LOADED)]
  *   call(INIT)
+ *   [paged only: loadBank(0); call(RAM_LOADED)]   // needs INIT first. INIT clears
+ *       // the resident bank, so skipping this just makes the first access miss
  *   each frame:
  *       rc = call(RUN)
  *       if rc == ERR_ROM_MISS:  fillRom();  continue
