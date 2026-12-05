@@ -18,6 +18,10 @@
       "source": "storage/LIB.ts"
     },
     {
+      "pipboy": "HOLO/ATOMICGB/GAME.JS",
+      "source": "storage/GAME.ts"
+    },
+    {
       "pipboy": "HOLO/ATOMICGB/ERR.JS",
       "source": "storage/ERR.ts"
     },

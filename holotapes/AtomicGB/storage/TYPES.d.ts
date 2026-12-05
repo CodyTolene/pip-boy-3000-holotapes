@@ -298,7 +298,8 @@ interface AtomicGBFault {
    * codes are the app's own: 1 ATOMICGB.BIN missing, 2 ABI mismatch, 3 not
    * enough flat memory, 4 SD read failed, 5 save write failed, 6 save file is
    * the wrong size, 7 couldn't open the ROM, 8 a scene file didn't load,
-   * 9 firmware can't run native code or share the screen buffer.
+   * 9 firmware can't run native code or share the screen buffer, 10 session
+   * setup threw (the detail line has the message).
    */
   c: number;
   /** Extra detail for the bottom line, such as a file name or an address. */
