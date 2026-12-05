@@ -1,3 +1,7 @@
+1.1.1 (2026-12-05)
+- Add the BOMBS screensaver: cylinder-shaped bombs falling at a slant on a black screen, each at its own speed. Variants: light drop, steady drop, heavy barrage.
+- Sort the screensaver list alphabetically.
+
 1.0.0
 https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/107
 - Initial release
