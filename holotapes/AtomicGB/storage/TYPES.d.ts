@@ -1,10 +1,376 @@
 /**
  * Types for Atomic GB.
  *
- * This build is the Phase 1 device diagnostic, so the only records are the
- * ones the diagnostic keeps while it measures memory and SD card reads. The
- * native emulator types get added here with the native core.
+ * The app is a small shell (APP.ts) that loads one scene at a time from the SD
+ * card: LIB (menu and ROM browser), GAME (the emulator session), ERR (the error
+ * screen) and DIAG (the device diagnostic).
+ *
+ * The native part mirrors ABI 2 of storage/ATOMICGB.c. The comment block at
+ * the top of that file is the source of truth. None of the number lists below
+ * exist at runtime: the scenes use the literal numbers with a comment naming
+ * the constant, so they cost no memory on the device.
  */
+
+/* ------------------------------------------------------------------ */
+/* Native ABI 2                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Op numbers, the first argument of the native call. */
+interface AtomicGBOps {
+  /** Writes the ABI version, the state and context sizes, 56 and the minimum slot count. */
+  QUERY: 0;
+  /** Validates the buffers and the ROM header and starts Peanut-GB. Needs CACHE_RESET first. */
+  INIT: 1;
+  /** Runs until a frame completes, a budget runs out or an error. Resumable after a miss. */
+  RUN: 2;
+  /** Restarts the Game Boy. Keeps cart RAM and the cache and clears an earlier fault. */
+  RESET: 3;
+  /** Sets the joypad from the low 8 bits of T.JOY, active low. */
+  JOYPAD: 4;
+  /** Writes the state flags, frame count, PC, cache counters and the last error. */
+  STATUS: 5;
+  /** Writes the cart RAM size and the save flags. */
+  SAVEINFO: 6;
+  /** Detaches every pointer so the buffers can be freed. */
+  SHUTDOWN: 7;
+  /** Clears the dirty flag once cart RAM has been written to the card. */
+  ACK_SAVE: 8;
+  /** Empties the ROM cache and records its shape. Before INIT and for every new ROM. */
+  CACHE_RESET: 9;
+  /** Asks for the page in T.WANT_PAGE ahead of time. Used to load page 0 before INIT. */
+  ROM_REQUEST: 10;
+  /** Confirms that the page in T.WANT_PAGE is now in the data buffer at slot T.SLOT. */
+  ROM_LOADED: 11;
+  /** Paged cart RAM only. Confirms the bank in T.RAM_WANT is in the RAM buffer. */
+  RAM_LOADED: 12;
+}
+
+/** Any valid op number. */
+type AtomicGBOp = AtomicGBOps[keyof AtomicGBOps];
+
+/** Return values of zero or more. */
+interface AtomicGBStatus {
+  /** Done. */
+  OK: 0;
+  /** RUN: a frame completed. */
+  FRAME: 1;
+  /** RUN: the instruction or cycle budget ran out first. */
+  BUDGET: 2;
+  /** RUN: halted with nothing able to wake the CPU, so the halt was released. */
+  HALT_STALL: 3;
+}
+
+/** Negative return values. */
+interface AtomicGBErrors {
+  /** Unknown op. */
+  OP: -1;
+  /** Table null, not 4-byte aligned or too short. */
+  TABLE: -2;
+  /** T.ABI_IN isn't 2. */
+  ABI: -3;
+  /** State buffer null, misaligned or too small. */
+  STATE: -4;
+  /** Context buffer null, misaligned or too small. */
+  CTX: -5;
+  /** ROM cache buffers null, misaligned or too small, or a page size, slot count or ROM length out of range. */
+  ROM_BUF: -6;
+  /** Cart RAM buffer null or wraps the address space. */
+  RAM_BUF: -7;
+  /** Screen buffer or window invalid. */
+  LCD: -8;
+  /** The op needs INIT first. */
+  NOT_INIT: -9;
+  /** An earlier run hit a real fault. RESET or INIT to continue. */
+  POISONED: -10;
+  /** RUN with both budgets zero. */
+  BUDGET: -11;
+  /** Two buffers overlap. */
+  OVERLAP: -12;
+  /** ROM length, page size, slot count or RAM capacity differs from INIT. */
+  CHANGED: -13;
+  /** A cross-check against Peanut-GB failed. */
+  INTERNAL: -14;
+  /** ROM_LOADED or RAM_LOADED with nothing matching to confirm. */
+  NO_FILL: -15;
+  /** Fewer than 4 cache slots. */
+  SLOTS: -16;
+  /** RAM_LOADED while the resident bank is dirty. Write it out and ACK_SAVE first. */
+  RAM_DIRTY: -17;
+  /** The op needs CACHE_RESET first. */
+  NO_CACHE: -18;
+  /** Fewer than 0x150 bytes, so there's no complete header. */
+  ROM_SHORT: -20;
+  /** Header checksum (0x14D) is wrong. */
+  ROM_CHECKSUM: -21;
+  /** Cartridge type not supported. */
+  ROM_TYPE: -22;
+  /** ROM size code (0x148) not 0 to 8. */
+  ROM_SIZE: -23;
+  /** ROM length differs from the size the header declares. */
+  ROM_LENGTH: -24;
+  /** RAM size code (0x149) invalid or unsupported for the type. */
+  RAM_CODE: -25;
+  /** Cart RAM capacity can't hold the whole save, or one 8 KiB bank of a bigger one. */
+  RAM_SMALL: -26;
+  /** The ROM page the CPU needed isn't cached. Page in T.WANT_PAGE, slot to fill in T.SLOT. */
+  ROM_MISS: -30;
+  /** ROM read past the end of the ROM. */
+  ROM_RANGE: -31;
+  /** Cart RAM access past the RAM the cartridge has. */
+  RAM_RANGE: -32;
+  /** Peanut-GB reported an error, code in T.ERR_CODE. */
+  EMU: -33;
+  /** Paged cart RAM: the bank in T.RAM_WANT isn't the resident one. */
+  RAM_MISS: -34;
+}
+
+/**
+ * Indexes into the shared Int32Array table (56 words, 52 to 55 reserved).
+ * "In" words are set by the app, "out" words by the native code.
+ */
+interface AtomicGBTable {
+  /** In: the ABI the caller was written for (2). Every op but QUERY. */
+  ABI_IN: 0;
+  /** In: address of the struct gb_s buffer, 4-byte aligned. */
+  STATE: 1;
+  /** In: its capacity in bytes. */
+  STATE_CAP: 2;
+  /** In: address of the platform context buffer, 4-byte aligned. */
+  CTX: 3;
+  /** In: its capacity in bytes. */
+  CTX_CAP: 4;
+  /** In: address of the ROM page cache data buffer. */
+  ROM: 5;
+  /** In: its capacity, at least slots times the page size. */
+  ROM_CAP: 6;
+  /** In: address of the slot table (tags, then use stamps). Native code owns the contents. */
+  TAGS: 7;
+  /** In: its capacity, at least 8 times the slot count. */
+  TAGS_CAP: 8;
+  /** In: ROM length in bytes, at most 8 MiB. */
+  ROM_LEN: 9;
+  /** In: log2 of the page size, 9 to 14. */
+  PAGE_SHIFT: 10;
+  /** In: slot count, 4 to 254. */
+  SLOTS: 11;
+  /** In: address of the cart RAM buffer, 0 if the cartridge has none. */
+  RAM: 12;
+  /** In: its capacity in bytes. */
+  RAM_CAP: 13;
+  /** In: address of the screen buffer (2bpp, MSB first, 38400 bytes). */
+  LCD: 14;
+  /** In: its capacity in bytes. */
+  LCD_CAP: 15;
+  /** In: bytes per screen row (120). */
+  LCD_RB: 16;
+  /** In: window origin x in pixels, a multiple of 4 (80). */
+  LCD_X: 17;
+  /** In: window origin y in pixels (16). */
+  LCD_Y: 18;
+  /** In: joypad, active low. See AtomicGBJoypad. 0xFF is nothing pressed. */
+  JOY: 19;
+  /** In: RUN instruction budget, 0 for none. */
+  MAX_INSNS: 20;
+  /** In: RUN cycle budget in 4.19 MHz clocks, 0 for none. */
+  MAX_CYCLES: 21;
+  /** In: bit 0 frame skip, bit 1 interlace. */
+  FLAGS: 22;
+  /** In: halt loop iterations per instruction, 0 for 4096. */
+  HALT_BUDGET: 23;
+  /** Out, QUERY: ABI version. */
+  ABI_OUT: 24;
+  /** Out, QUERY: sizeof(struct gb_s) in this build. */
+  STATE_SIZE: 25;
+  /** Out, QUERY: size of the platform context in this build. */
+  CTX_SIZE: 26;
+  /** Out, QUERY: table length in words (56). */
+  TABLE_WORDS: 27;
+  /** Out: detail of the last error (Peanut-GB's code for EMU, else 0). */
+  ERR_CODE: 28;
+  /** Out: address of the last error. */
+  ERR_ADDR: 29;
+  /** Out: the page the CPU needed (ROM_MISS). In for ROM_REQUEST and ROM_LOADED. */
+  WANT_PAGE: 30;
+  /** Out: frames completed since INIT or RESET. */
+  FRAMES: 31;
+  /** Out: instructions completed by the last RUN. */
+  INSNS: 32;
+  /** Out: cycles used by the last RUN. */
+  CYCLES: 33;
+  /** Out: cart RAM bytes the cartridge needs and saves. */
+  SAVE_SIZE: 34;
+  /** Out: bit 0 battery, 1 dirty, 2 RTC chip, 3 has cart RAM, 4 paged. */
+  SAVE_FLAGS: 35;
+  /** Out: cartridge type byte (0x147). */
+  CART_TYPE: 36;
+  /** Out: cart RAM bytes that must be resident (the save size, or 8192 when paged). */
+  RAM_NEEDED: 37;
+  /** Out: bit 0 initialised, 1 poisoned, 2 halted, 3 LCD on, 4 IME, 5 dirty. */
+  STATE_FLAGS: 38;
+  /** Out: runs that ended in HALT_STALL. */
+  HALT_STALLS: 39;
+  /** Out: program counter. */
+  PC: 40;
+  /** Out: slot to fill (ROM_MISS) or where the page is (ROM_REQUEST). In for ROM_LOADED. */
+  SLOT: 41;
+  /** Out: ROM reads served from the cache. */
+  HITS: 42;
+  /** Out: ROM misses reported. */
+  MISSES: 43;
+  /** Out: pages thrown out to make room. */
+  EVICTIONS: 44;
+  /** Out: bank needed (RAM_MISS). In for RAM_LOADED. */
+  RAM_WANT: 45;
+  /** Out: resident bank when paged, -1 for none or not paged. */
+  RAM_RES: 46;
+  /** Out: 1 if cart RAM has changes not acknowledged yet. */
+  RAM_DIRTY: 47;
+  /** In: address of the page to slot byte map, one byte per ROM page. Native code owns the contents. */
+  MAP: 48;
+  /** In: its capacity in bytes. */
+  MAP_CAP: 49;
+  /** Out: RAM bank misses reported. */
+  RAM_MISSES: 50;
+  /** Out, QUERY: the smallest slot count INIT accepts (4). */
+  MIN_SLOTS: 51;
+}
+
+/** Joypad bits in T.JOY. A clear bit is a pressed button. */
+interface AtomicGBJoypad {
+  /** A button. */
+  A: 0x01;
+  /** B button. */
+  B: 0x02;
+  /** Select. */
+  SELECT: 0x04;
+  /** Start. */
+  START: 0x08;
+  /** D-pad right. */
+  RIGHT: 0x10;
+  /** D-pad left. */
+  LEFT: 0x20;
+  /** D-pad up. */
+  UP: 0x40;
+  /** D-pad down. */
+  DOWN: 0x80;
+}
+
+/**
+ * The native code from ATOMICGB.BIN, loaded with
+ * `E.nativeCall(1, 'int(int,int,int)', ...)`.
+ *
+ * @param op What to do, see AtomicGBOps.
+ * @param table Address of the Int32Array table.
+ * @param words Length of that table in words (56).
+ * @returns Zero or more for a status (AtomicGBStatus), negative for an error
+ * (AtomicGBErrors).
+ */
+type AtomicGBNative = (op: AtomicGBOp, table: number, words: number) => number;
+
+/* ------------------------------------------------------------------ */
+/* App and scenes                                                     */
+/* ------------------------------------------------------------------ */
+
+/** One ROM picked in the browser, already validated against its header. */
+interface AtomicGBRom {
+  /** File name inside HOLO/ATOMICGB/ROMS. */
+  f: string;
+  /** File length in bytes. */
+  n: number;
+  /** Title from the header, printable characters only. */
+  t: string;
+  /** Cartridge type byte (0x147). */
+  c: number;
+  /** Cart RAM bytes the header asks for, 0 for none. */
+  r: number;
+  /**
+   * Save file name without an extension: the title with anything but letters
+   * and digits removed, an underscore, then the header's global checksum in
+   * hex. Two different ROMs with the same file name get different saves.
+   */
+  s: string;
+}
+
+/** What the error screen is given. */
+interface AtomicGBFault {
+  /**
+   * Error code. Negative codes are the native ones (AtomicGBErrors). Positive
+   * codes are the app's own: 1 ATOMICGB.BIN missing, 2 ABI mismatch, 3 not
+   * enough flat memory, 4 SD read failed, 5 save write failed, 6 save file is
+   * the wrong size, 7 couldn't open the ROM, 8 a scene file didn't load,
+   * 9 firmware can't run native code or share the screen buffer.
+   */
+  c: number;
+  /** Extra detail for the bottom line, such as a file name or an address. */
+  d?: string;
+}
+
+/** The optional second argument a scene is started with. */
+type AtomicGBSceneParam = AtomicGBRom | AtomicGBFault | undefined;
+
+/** The shell's object, shared with every scene. */
+interface AtomicGBApp {
+  /**
+   * Removes the active scene, then loads the scene file with this stem
+   * ('LIB', 'GAME', 'ERR' or 'DIAG') from a timeout, so the old scene's code
+   * is gone before the new one is read.
+   */
+  go: (n: string, p?: AtomicGBSceneParam) => void;
+  /** Leaves the holotape. The OS calls the shell's remove(). */
+  quit: () => void;
+  /** Performance mode: 0 FULL, 1 BALANCED, 2 LOW POWER. */
+  pm: number;
+  /** Frames one wheel click holds a direction for. */
+  hf: number;
+  /** Row the ROM browser was on, so it comes back to the same game. */
+  i: number;
+}
+
+/** What a scene gives back to the shell. */
+interface AtomicGBScene {
+  /**
+   * Tears down everything the scene made: listeners, timers, watches, open
+   * files and buffers. The game scene writes a dirty save first.
+   */
+  remove: () => void;
+}
+
+/** A scene file: an uninvoked function expression, cast from eval. */
+type AtomicGBSceneFactory = (
+  app: AtomicGBApp,
+  p?: AtomicGBSceneParam,
+) => AtomicGBScene;
+
+/**
+ * Everything one game session holds. The native code reads and writes these
+ * buffers by address, so they stay referenced until the session ends.
+ */
+interface AtomicGBSession {
+  /** Peanut-GB's struct gb_s. Size comes from QUERY. */
+  s: Uint8Array;
+  /** Platform context. Size comes from QUERY. */
+  c: Uint8Array;
+  /** ROM page cache data: `n` pages of 2048 bytes. */
+  r: Uint8Array;
+  /** Slot table for the cache (tags and use stamps). */
+  g: Uint8Array;
+  /** Page to slot map, one byte per ROM page. */
+  m: Uint8Array;
+  /** Cart RAM: the whole save, or one 8192 byte bank when paged. */
+  k?: Uint8Array;
+  /** ROM cache slot count: 16, 8 or 4. */
+  n: number;
+  /** Cart RAM bytes the cartridge saves, from the native core. 0 for none. */
+  z: number;
+  /** Non-zero when the cartridge has a battery, so cart RAM goes to a file. */
+  b: number;
+  /** Non-zero when cart RAM is paged through the working file. */
+  p: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* Diagnostic                                                         */
+/* ------------------------------------------------------------------ */
 
 /** One buffer from the planned emulator memory set. */
 interface AtomicGBPlanItem {
