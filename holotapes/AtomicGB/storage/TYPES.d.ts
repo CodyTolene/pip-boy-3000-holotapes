@@ -317,7 +317,10 @@ interface AtomicGBApp {
    * is gone before the new one is read.
    */
   go: (n: string, p?: AtomicGBSceneParam) => void;
-  /** Leaves the holotape. The OS calls the shell's remove(). */
+  /**
+   * Leaves the holotape. Removes the active scene first, then asks the OS to
+   * close the app, which calls the shell's remove().
+   */
   quit: () => void;
   /** Performance mode: 0 FULL, 1 BALANCED, 2 LOW POWER. */
   pm: number;
@@ -327,11 +330,19 @@ interface AtomicGBApp {
   i: number;
 }
 
+/**
+ * One of the OS's 'mode' listeners, as held in Pip['#onmode']. The game scene
+ * keeps them while its own listener has the mode buttons and puts them back
+ * when it's removed.
+ */
+type AtomicGBModeListener = (...args: PipValue[]) => void;
+
 /** What a scene gives back to the shell. */
 interface AtomicGBScene {
   /**
-   * Tears down everything the scene made: listeners, timers, watches, open
-   * files and buffers. The game scene writes a dirty save first.
+   * Tears down everything the scene made: listeners, timers, open files and
+   * buffers. The game scene writes a dirty save first and gives the mode
+   * buttons back to the OS.
    */
   remove: () => void;
 }

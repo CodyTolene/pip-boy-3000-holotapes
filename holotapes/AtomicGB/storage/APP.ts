@@ -11,7 +11,17 @@
   let nx!: string;
   let np: AtomicGBSceneParam;
   // Asking for the current mode page makes the OS close a notDefault app.
+  // The scene goes first. The game scene writes its save and gives the mode
+  // buttons back to the OS in there, and until it has, the emit would only
+  // reach the game's own listener.
   function quit(): void {
+    const old = sc;
+    sc = undefined;
+    try {
+      if (old) old.remove();
+    } catch (e) {
+      print('ATOMIC GB QUIT: ' + e);
+    }
     Pip.emit('mode', Pip.MODE);
   }
 

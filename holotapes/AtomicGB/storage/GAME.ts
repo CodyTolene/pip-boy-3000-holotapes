@@ -24,12 +24,12 @@
   let pz = 0;
   let rdy = 0;
   let sd = 0;
-  // Start timeout, frame interval, save interval, STATS and DATA watches.
+  // Start timeout, frame interval and save interval.
   let tm: number | undefined;
   let iv: number | undefined;
   let si: number | undefined;
-  let w1: number | undefined;
-  let w2: number | undefined;
+  // The OS's own 'mode' listeners, kept while mine is in their place.
+  let om: AtomicGBModeListener[] | undefined;
   // Frames left on a held direction. Negative is left or up.
   let vx = 0;
   let vy = 0;
@@ -46,9 +46,6 @@
   // Pause menu row and its message line.
   let mi = 0;
   let ms = '';
-  // When STATS or DATA went down, and whether it was DATA.
-  let ht = 0;
-  let hb = false;
 
   // Allocates b bytes as one flat block, or nothing. It keeps 500 variable
   // blocks free, plus x more bytes for a buffer that still has to fit.
@@ -67,15 +64,21 @@
 
   // Ends the session: no more native calls after this. It doesn't save.
   function stop(): void {
+    let k = 0;
     on = pz = rdy = 0;
     if (tm) clearTimeout(tm);
     if (iv) clearInterval(iv);
     if (si) clearInterval(si);
-    if (w1) clearWatch(w1);
-    if (w2) clearWatch(w2);
-    tm = iv = si = w1 = w2 = undefined;
+    tm = iv = si = undefined;
     Pip.removeListener('knob1', k1);
     Pip.removeListener('knob2', k2);
+    // The mode buttons go back to the OS, once. EXIT comes through here
+    // before it asks the OS to close the app.
+    if (om) {
+      Pip.removeListener('mode', md);
+      for (k = 0; k < om.length; k++) Pip.on('mode', om[k]);
+      om = undefined;
+    }
     try {
       // SHUTDOWN, so the core lets go of every buffer.
       if (nat && ta) nat(7, ta, 56);
@@ -314,8 +317,8 @@
       .drawString(ms, 240, 299);
   }
 
-  // DATA held. All input is dropped and the core isn't called again until
-  // the game resumes.
+  // DATA. All input is dropped and the core isn't called again until the
+  // game resumes.
   function pause(): void {
     on = 0;
     pz = 1;
@@ -366,7 +369,7 @@
     }
   }
 
-  // Left wheel: up and down, a press is A, a long press is B.
+  // Left wheel: up and down, a press is A, a long press is SELECT.
   function k1(d: KnobDirection, lg?: boolean): void {
     if (pz) {
       if (d) {
@@ -377,7 +380,7 @@
     } else if (on) {
       // A click the other way cancels the hold, the same way extends it.
       if (d) vy = vy * d < 0 ? 0 : E.clip(vy + d * app.hf, -60, 60);
-      else bt[lg ? 1 : 0] = 6;
+      else bt[lg ? 2 : 0] = 6;
     }
   }
 
@@ -391,22 +394,13 @@
     }
   }
 
-  // STATS and DATA. A short press belongs to the OS and leaves the holotape.
-  // Held for 0.8 seconds the OS ignores it, so on release STATS is START and
-  // DATA opens or closes the pause menu.
-  function hold(e: WatchEvent): void {
-    if (e.state) {
-      ht = e.time;
-      hb = BTN_DATA.read();
-    } else {
-      if (ht && e.time - ht >= 0.8) {
-        if (!hb) {
-          if (on) bt[3] = 6;
-        } else if (pz) resume();
-        else if (on) pause();
-      }
-      ht = 0;
-    }
+  // The mode buttons, while this scene is loaded. STATS is START, ITEMS is B
+  // and DATA opens or closes the pause menu. None of them leave the app.
+  function md(m: number): void {
+    if (m == 2) {
+      if (pz) resume();
+      else if (on) pause();
+    } else if (on) bt[m ? 1 : 3] = 6;
   }
 
   // Runs the frames that are due, for 30 ms at the most, then hands back to
@@ -568,16 +562,6 @@
       on = 1;
       iv = setInterval(tick, 16);
       si = setInterval(auto, 30000);
-      w1 = setWatch(hold, BTN_STATS, {
-        repeat: true,
-        edge: 'both',
-        debounce: 20,
-      });
-      w2 = setWatch(hold, BTN_DATA, {
-        repeat: true,
-        edge: 'both',
-        debounce: 20,
-      });
     } catch (e) {
       fail(10, '' + e);
     }
@@ -595,6 +579,11 @@
     .drawString('LOADING ' + rom.t, 240, 160);
   Pip.onExclusive('knob1', k1);
   Pip.onExclusive('knob2', k2);
+  // Take the mode buttons from the OS. One listener is kept as a bare
+  // function and several as an array, and concat copes with both.
+  om = ([] as AtomicGBModeListener[]).concat(Pip['#onmode'] || []);
+  Pip.removeAllListeners('mode');
+  Pip.on('mode', md);
   tm = setTimeout(start, 60);
 
   return { remove: remove };
