@@ -124,10 +124,20 @@
       print('ATOMIC GB STOP: ' + x);
     }
     ss = undefined;
+    // SHUTDOWN and the ROM close each get their own catch. Neither one says
+    // anything about the working file, so a throw there doesn't cost the save.
     try {
       // SHUTDOWN, so the core lets go of every buffer.
       if (nat && ta) nat(7, ta, 56);
+    } catch (y) {
+      print('ATOMIC GB STOP: ' + y);
+    }
+    try {
       if (rf) rf.close();
+    } catch (z) {
+      print('ATOMIC GB STOP: ' + z);
+    }
+    try {
       if (wf) {
         wf.close();
         if (u > 1) {
@@ -414,7 +424,12 @@
   function shut(): void {
     const s = ss;
     ss = undefined;
-    if (s) s.remove();
+    // The wheels and the pause menu come back even if Settings won't close.
+    try {
+      if (s) s.remove();
+    } catch (e) {
+      print('ATOMIC GB SET: ' + e);
+    }
     Pip.onExclusive('knob1', k1);
     Pip.onExclusive('knob2', k2);
     menu();
