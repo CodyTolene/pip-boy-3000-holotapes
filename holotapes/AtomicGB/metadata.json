@@ -46,5 +46,12 @@
       "source": "storage/NOTICE.txt"
     }
   ],
-  "storageOptional": []
+  "storageOptional": [
+    {
+      "label": "Tobu Tobu Girl (free test game)",
+      "sizeKB": 256,
+      "pipboy": "ROMS/TOBU.GB",
+      "source": "optional/TOBU.gb"
+    }
+  ]
 }

@@ -99,3 +99,14 @@ holotapes/AtomicGB/ there.
 
 Game Boy and Pokemon are trademarks of their owners. Atomic GB includes no
 Nintendo code, boot ROM, game or artwork.
+
+Tobu Tobu Girl (optional test game, ROMS/TOBU.GB)
+-------------------------------------------------
+
+Project: https://github.com/SimonLarsen/tobutobugirl
+Copyright (c) 2017 Tangram Games
+
+The game's source code is licensed under the MIT License. Its images, text,
+sound and music are licensed under the Creative Commons Attribution 4.0
+International License (https://creativecommons.org/licenses/by/4.0/). The
+file is installed unmodified and only if you choose the optional install.
