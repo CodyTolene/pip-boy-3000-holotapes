@@ -645,7 +645,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R15' +
+          ' R17' +
           app.w,
         240,
         260,

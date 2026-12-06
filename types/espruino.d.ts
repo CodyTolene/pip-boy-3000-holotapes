@@ -369,6 +369,8 @@ interface StorageModule {
   list(regex?: RegExp, filter?: { sf?: boolean }): string[];
   /** Erases a single file from flash storage. */
   erase(name: string): void;
+  /** Erases every file in flash storage, the OS's own code included. */
+  eraseAll(): void;
   /** Returns the free space in bytes. */
   getFree(): number;
   /**

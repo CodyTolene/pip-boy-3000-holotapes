@@ -536,8 +536,25 @@ struct atomicgb_ctx {
   uint32_t halt_budget;
   uint32_t halt_stalled;
   /* What one instruction may change before it can miss. See README. */
-  uint16_t sn_bc, sn_de, sn_hl, sn_sp, sn_pc;
-  uint8_t sn_a, sn_f, sn_halt, sn_ime, sn_if, sn_ie;
+  uint32_t sn_reg[3];
+  uint8_t sn_bits, sn_if, sn_ie;
+  /* 0 when only the registers were taken: see agb_rollback. */
+  uint8_t sn_full;
+  /* Cycles the timers and the screen haven't been told about yet. slack0
+   * is how many could pass, when it was last worked out, before the next
+   * thing one of them does (0 is not worked out), and slack is how many of
+   * those are left. See PEANUT_GB_TICK. */
+  int32_t slack0, slack;
+  /* The two limits of a call, for the loop inside the step: all ones for
+   * no limit. A fault sets lim_c to 0, which ends that loop. */
+  uint32_t lim_i, lim_c;
+  /* The program counters whose opcodes are in the page rom_fetch used
+   * last: the first of them, how many, and where the first one's byte is.
+   * f_len 0 is none. slowf counts the opcodes of this call that were
+   * fetched the long way. See agb_fetch. */
+  uint32_t f_lo, f_len, f_slot;
+  const uint8_t *f_ptr;
+  uint32_t slowf;
 };
 
 /* Hooks the vendored header calls. See native/README.md. */
@@ -548,12 +565,82 @@ static __inline int atomicgb_halt_continue(struct atomicgb_ctx *c) {
   }
   return 1;
 }
+/*
+ * This sits at the top of the loop that ends every instruction, the one that
+ * moves the divider, the timer, the serial port, the clock and the screen on
+ * by the instruction's cycles. That loop was 60 ARM instructions for every
+ * Game Boy one, and nearly all of the time it finds nothing to do: the
+ * screen changes mode three times a line and a line is about fifty
+ * instructions long.
+ *
+ * So the cycles are held back instead. agb_slack() works out how many can
+ * pass before any of those five does something a game could see, and until
+ * that many have gone the `break` below leaves the loop at once. When they
+ * have, or when the game reads or writes an I/O register, writes a clock
+ * register or halts (PEANUT_GB_IO), agb_sync() hands over the cycles held
+ * back, which by then is plain adding up, and the loop runs as upstream
+ * wrote it. A halted CPU always takes the loop.
+ *
+ * It is not wrapped in do/while(0): the `break` has to be the loop's own.
+ */
+/* The image is built with -fno-builtin, which turns a plain memcpy of 12
+ * bytes into a loop of single bytes. The host build has no such thing. */
+#if defined(__clang__) || defined(__GNUC__)
+#define AGB_COPY __builtin_memcpy
+#else
+#define AGB_COPY memcpy
+#endif
+struct gb_s;
+static void agb_slack(struct gb_s *gb, struct atomicgb_ctx *c);
+static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c);
 #define PEANUT_GB_TICK(gb, cyc)                                                \
-  do {                                                                         \
+  {                                                                            \
     struct atomicgb_ctx *atomicgb_c = (struct atomicgb_ctx *)(gb)->direct.priv;\
-    if ((gb)->gb_halt && (cyc) > ATOMICGB_HALT_STEP)                           \
-      (cyc) = ATOMICGB_HALT_STEP;                                              \
+    int32_t atomicgb_s = atomicgb_c->slack - (int32_t)(cyc);                   \
+    /* Slack left over is never with the CPU halted: HALT hands it over    */  \
+    /* first (PEANUT_GB_IO), and it stays at 0 for as long as the halt     */  \
+    /* lasts.                                                              */  \
+    if (atomicgb_s <= 0) {                                                     \
+      if ((gb)->gb_halt) {                                                     \
+        if ((cyc) > ATOMICGB_HALT_STEP) (cyc) = ATOMICGB_HALT_STEP;            \
+        atomicgb_s = 0;                                                        \
+      } else if (!atomicgb_c->slack0) {                                        \
+        agb_slack((gb), atomicgb_c);                                           \
+        atomicgb_s = atomicgb_c->slack - (int32_t)(cyc);                       \
+      }                                                                        \
+    }                                                                          \
     atomicgb_c->cycles += (cyc);                                               \
+    if (atomicgb_s > 0) {                                                      \
+      atomicgb_c->slack = atomicgb_s;                                          \
+      /* The next instruction, without leaving the step: see agb_loop. */      \
+      if (atomicgb_c->insns + 1u < atomicgb_c->lim_i &&                        \
+          atomicgb_c->cycles < atomicgb_c->lim_c &&                            \
+          !((gb)->gb_ime && ((gb)->hram_io[IO_IF] & (gb)->hram_io[IO_IE] &     \
+                             ANY_INTR))) {                                     \
+        atomicgb_c->insns++;                                                   \
+        AGB_COPY(atomicgb_c->sn_reg, &(gb)->cpu_reg, sizeof (gb)->cpu_reg);    \
+        atomicgb_c->sn_full = 0;                                               \
+        goto agb_again;                                                        \
+      }                                                                        \
+      break;                                                                   \
+    }                                                                          \
+    agb_sync((gb), atomicgb_c);                                                \
+  }
+/* The opcode itself, which is one read in two. Out of the cartridge it
+ * skips the address decoding and the two calls every other read makes. */
+static __inline uint8_t agb_fetch(struct gb_s *gb);
+#define PEANUT_GB_FETCH(gb, op) agb_again: (op) = agb_fetch(gb)
+/* A write below 0x8000 is to the cartridge's bank registers, and the
+ * program counters agb_fetch knows about may be another bank's now. */
+#define PEANUT_GB_WRITE(gb, addr)                                              \
+  do {                                                                         \
+    if ((addr) < 0x8000u)                                                      \
+      ((struct atomicgb_ctx *)(gb)->direct.priv)->f_len = 0;                   \
+  } while (0)
+#define PEANUT_GB_IO(gb, addr)                                                 \
+  do {                                                                         \
+    if ((addr) < 0xFF80u)                                                      \
+      agb_sync((gb), (struct atomicgb_ctx *)(gb)->direct.priv);                \
   } while (0)
 #define PEANUT_GB_HALT_CONTINUE(gb)                                            \
   atomicgb_halt_continue((struct atomicgb_ctx *)(gb)->direct.priv)
@@ -592,7 +679,6 @@ static void atomicgb_sort(void *base, size_t n, size_t size,
  * emulator pointer. Both calls sit in functions that have `gb` in scope, so
  * the macros pass it on.
  */
-struct gb_s;
 static uint8_t agb_apu_read(struct gb_s *gb, uint16_t addr);
 static void agb_apu_write(struct gb_s *gb, uint16_t addr, uint8_t val);
 #define audio_read(addr) agb_apu_read(gb, (uint16_t)(addr))
@@ -661,6 +747,7 @@ static void fault(struct atomicgb_ctx *c, int32_t code, uint32_t addr) {
   if (c->fault == 0) {
     c->fault = code;
     c->fault_addr = addr;
+    c->lim_c = 0;
   }
 }
 
@@ -675,7 +762,7 @@ static __inline uint32_t slot_of(struct atomicgb_ctx *c, uint32_t page) {
 /*
  * Pick the slot a missing page goes into and mark it empty. Order: an empty
  * slot, then the one unused for longest. Never page 0, never the slot the CPU
- * is reading from now (mru_slot). Slots the retried instruction touched
+ * is reading from now (mru_slot) or running from (f_slot). Slots the retried instruction touched
  * earlier are the most recently left ones, so the oldest stamp is never one of
  * them as long as there are the minimum number of slots.
  */
@@ -685,7 +772,7 @@ static void rom_claim(struct atomicgb_ctx *c, uint32_t page) {
     if (c->tags[i] < 0 || (uint32_t)c->tags[i] >= c->npages) best = i;
   if (best == SLOT_NONE) {
     for (i = 0; i < c->slots; i++) {
-      if (c->tags[i] == 0 || i == c->mru_slot) continue;
+      if (c->tags[i] == 0 || i == c->mru_slot || i == c->f_slot) continue;
       age = c->clock - c->stamps[i];
       if (best == SLOT_NONE || age > best_age) {
         best = i;
@@ -964,92 +1051,139 @@ static void agb_apu_periods(struct gb_s *gb, uint32_t *per) {
   per[3] = (p << (r[3] >> 4)) << 8;
 }
 
-/* One frame of sound: cnt signed 16-bit samples, all four channels. Every
- * sample is 1/16000 s of the sound chip whatever cnt is, so a bigger cnt
- * makes the frame's sound last longer and leaves its pitch alone.
+/* One frame of sound: cnt signed 16-bit samples, all four channels, each
+ * one made dup times over. A sample is dup/16000 s of the sound chip, so the
+ * buffer holds cnt/16000 s of it whatever dup is, and a bigger cnt makes the
+ * frame's sound last longer and leaves its pitch alone.
  *
- * This runs for every sample of every frame, so nothing is worked out in
- * the loop that can be worked out before it, and a channel that isn't
- * routed to the speaker isn't run at all. On a real device the first
- * version took 19 ms a frame, more than the rest of the emulator. */
+ * On a real device this was most of a frame: 23 ms a call on Pokemon Red's
+ * title screen with all four channels going, against 5 ms with sound off.
+ * It went a sample at a time through all four channels, with every counter
+ * in memory. Now the samples between two steps of the 512 Hz sequencer are
+ * one run (nothing but the waveform positions changes inside it), and each
+ * channel that's sounding goes over the run in a loop of its own with its
+ * counters in registers. A stretched frame used to cost two or three times
+ * a plain one, which slowed the game further, which stretched the sound
+ * further. It now makes the same number of samples as a plain one and
+ * repeats them. */
 static void agb_apu_render(struct gb_s *gb, struct agb_apu *a, int16_t *out,
-                           uint32_t cnt) {
-  uint32_t i, n, steps, pan, master, per[4];
-  int32_t mix, v;
+                           uint32_t cnt, uint32_t dup) {
+  const uint32_t st = AUD_STEP * dup, th = 8192u << 8;
+  uint32_t i, j, m, n, pan, master, per[4];
+  int32_t sp;
   uint8_t *r;
 
-  if (!(AIO(gb, 0xFF26u) & 0x80u)) {
-    for (i = 0; i < cnt; i++) out[i] = 0;
-    return;
-  }
+  for (i = 0; i < cnt * dup; i++) out[i] = 0;
+  if (!(AIO(gb, 0xFF26u) & 0x80u)) return;
   /* Mono: a channel sounds if it's routed to either side, and the master
    * volume is the two sides added, 2..16. */
   pan = AIO(gb, 0xFF25u);
   pan |= pan >> 4;
   master = ((AIO(gb, 0xFF24u) & 7u) + ((AIO(gb, 0xFF24u) >> 4) & 7u) + 2u) * 16u;
   agb_apu_periods(gb, per);
-  for (i = 0; i < cnt; i++) {
-    a->seq_ph += AUD_STEP;
-    if (a->seq_ph >= (8192u << 8)) {
-      a->seq_ph -= 8192u << 8;
+  sp = (int32_t)a->seq_ph;
+  for (i = 0; i < cnt; i += m) {
+    /* The sequencer steps before the sample that takes it past a step. */
+    if (sp + (int32_t)st >= (int32_t)th) {
+      sp -= (int32_t)th;
       agb_apu_seq(gb, a);
       agb_apu_periods(gb, per);
     }
-    mix = 0;
+    /* The samples from here to the one before its next step. */
+    m = ((uint32_t)((int32_t)th - sp) + st - 1u) / st - 1u;
+    if (m > cnt - i) m = cnt - i;
+    sp += (int32_t)(m * st);
     for (n = 0; n < 4u; n++) {
       struct agb_ch *ch = &a->ch[n];
+      int16_t *o = out + i;
+      uint32_t ph, pos, p = per[n], q;
       if (!ch->on || !(pan & (1u << n))) continue;
       r = &AIO(gb, 0xFF10u + n * 5u);
       /* A channel whose envelope has run down to nothing is still on. So
        * is a wave channel set to mute. Neither makes a sound. */
       if (n == 2u ? !(r[2] & 0x60u) : !ch->vol) continue;
-      ch->ph += AUD_STEP;
-      steps = 0;
-      if (ch->ph >= per[n]) {
-        /* Most samples of a low note are one step or none. */
-        if (ch->ph < per[n] * 2u) {
-          steps = 1;
-          ch->ph -= per[n];
-        } else {
-          steps = ch->ph / per[n];
-          ch->ph -= steps * per[n];
-        }
-      }
+      ph = ch->ph;
+      pos = ch->pos;
       if (n < 2u) {
-        ch->pos = (ch->pos + steps) & 7u;
         /* The four duty patterns, one byte each. */
-        v = ((0x7E878101u >> ((r[1] >> 6) * 8u + ch->pos)) & 1u) ? ch->vol
-                                                               : -(int32_t)ch->vol;
-      } else if (n == 2u) {
-        uint32_t b, sh = (r[2] >> 5) & 3u;
-        ch->pos = (ch->pos + steps) & 31u;
-        b = AIO(gb, 0xFF30u + (ch->pos >> 1));
-        b = (ch->pos & 1u) ? b & 15u : b >> 4;
-        v = sh ? (int32_t)((b >> (sh - 1u)) * 2u) - (int32_t)(15u >> (sh - 1u))
-               : 0;
-      } else {
-        uint32_t l = a->lfsr, x;
-        /* The short register repeats every 127 steps, so only what's left
-         * over matters. The long one is noise at any speed, and past a
-         * few steps a sample it sounds the same: 16 kHz can't carry the
-         * difference. */
-        if (r[3] & 8u) {
-          steps %= 127u;
-          while (steps--) {
-            x = (l ^ (l >> 1)) & 1u;
-            l = ((l >> 1) & ~0x40u) | (x << 14) | (x << 6);
+        const uint32_t duty = 0x7E878101u >> ((r[1] >> 6) * 8u);
+        const int32_t amp = (int32_t)(ch->vol * master);
+        for (j = 0; j < m; j++) {
+          ph += st;
+          if (ph >= p) {
+            /* Most samples of a low note are one step or none. */
+            if (ph < p * 2u) {
+              ph -= p;
+              pos++;
+            } else {
+              q = ph / p;
+              ph -= q * p;
+              pos += q;
+            }
           }
-        } else {
-          if (steps > 4u) steps = 4u;
-          while (steps--) l = (l >> 1) | (((l ^ (l >> 1)) & 1u) << 14);
+          o[j] = (int16_t)(o[j] + (((duty >> (pos & 7u)) & 1u) ? amp : -amp));
+        }
+        ch->pos = (uint8_t)(pos & 7u);
+      } else if (n == 2u) {
+        const uint8_t *w = &AIO(gb, 0xFF30u);
+        const uint32_t sh = ((r[2] >> 5) & 3u) - 1u;
+        const int32_t mid = (int32_t)(15u >> sh);
+        uint32_t b;
+        for (j = 0; j < m; j++) {
+          ph += st;
+          if (ph >= p) {
+            if (ph < p * 2u) {
+              ph -= p;
+              pos++;
+            } else {
+              q = ph / p;
+              ph -= q * p;
+              pos += q;
+            }
+          }
+          b = w[(pos >> 1) & 15u];
+          b = (pos & 1u) ? b & 15u : b >> 4;
+          o[j] = (int16_t)(o[j] +
+                           ((int32_t)((b >> sh) * 2u) - mid) * (int32_t)master);
+        }
+        ch->pos = (uint8_t)(pos & 31u);
+      } else {
+        const int32_t amp = (int32_t)(ch->vol * master);
+        const uint32_t narrow = r[3] & 8u;
+        uint32_t l = a->lfsr, x;
+        for (j = 0; j < m; j++) {
+          ph += st;
+          if (ph >= p) {
+            q = ph / p;
+            ph -= q * p;
+            /* The short register repeats every 127 steps, so only what's
+             * left over matters. The long one is noise at any speed, and
+             * past a few steps a sample it sounds the same: 16 kHz can't
+             * carry the difference. */
+            if (narrow) {
+              q %= 127u;
+              while (q--) {
+                x = (l ^ (l >> 1)) & 1u;
+                l = ((l >> 1) & ~0x40u) | (x << 14) | (x << 6);
+              }
+            } else {
+              if (q > 4u) q = 4u;
+              while (q--) l = (l >> 1) | (((l ^ (l >> 1)) & 1u) << 14);
+            }
+          }
+          o[j] = (int16_t)(o[j] + ((l & 1u) ? -amp : amp));
         }
         a->lfsr = (uint16_t)l;
-        v = (l & 1u) ? -(int32_t)ch->vol : ch->vol;
       }
-      mix += v;
+      ch->ph = ph;
     }
-    out[i] = (int16_t)(mix * (int32_t)master);
   }
+  a->seq_ph = (uint32_t)sp;
+  /* Each sample dup times, from the end so nothing is read after it's
+   * been written over. */
+  if (dup > 1u)
+    for (i = cnt; i--;)
+      for (j = 0; j < dup; j++) out[i * dup + j] = out[i];
 }
 
 #define BIT(n) (1u << (n))
@@ -1177,6 +1311,8 @@ static void install(struct geom *g, const int32_t *t, unsigned needs) {
     c->npages = g->npages;
     c->mru_page = 0xFFFFFFFFu;
     c->mru_slot = SLOT_NONE;
+    c->f_slot = SLOT_NONE;
+    c->f_len = 0;
     c->mru_base = 0;
     c->jb = 0;
   }
@@ -1358,35 +1494,164 @@ static int op_init(int32_t *t, struct geom *g) {
 /* ---------- running ---------- */
 
 /*
+ * The long way to an opcode, and the only one that looks anything up. When
+ * it comes out of the cartridge it also notes which program counters share
+ * that page (f_lo, f_len) and where the page is (f_ptr), and agb_fetch reads
+ * the opcodes after it from there, until the cartridge's bank registers are
+ * written (PEANUT_GB_WRITE) or the call ends (install).
+ *
+ * The page the opcodes come from (f_slot) is kept apart from the one data
+ * was last read from (mru_slot). They used to be the same one, and a loop
+ * that reads a table in another page looked both pages up again on every
+ * pass. Like mru_slot it's stamped when it's left, and rom_claim never
+ * gives it away.
+ */
+static uint8_t agb_fetch_slow(struct gb_s *gb, struct atomicgb_ctx *c,
+                              uint32_t pc) {
+  uint32_t off, lo, hi, b;
+  uint8_t v;
+  c->slowf++;
+  /* The cartridge is 0x0000 to 0x7FFF, less the first 0x100 while the boot
+   * ROM is mapped over them (it's never mapped again once it's gone). The
+   * rest is RAM. What isn't the cartridge goes through __gb_read. The
+   * offset is the one __gb_read works out. */
+  b = gb->hram_io[IO_BOOT] ? 0u : 0x0100u;
+  if (pc >= 0x8000u || pc < b) return __gb_read(gb, (uint16_t)pc);
+  off = pc;
+  if (pc >= 0x4000u)
+    off += ((gb->mbc == 1 && gb->cart_mode_select
+                 ? (uint32_t)(gb->selected_rom_bank & 0x1F)
+                 : (uint32_t)gb->selected_rom_bank) -
+            1u) *
+           ROM_BANK_SIZE;
+  hi = off >> c->shift;
+  lo = hi < c->npages ? slot_of(c, hi) : SLOT_NONE;
+  /* Not in the cache, or past the end of the ROM: rom_fetch deals with
+   * both, and doesn't come back from the first. */
+  if (lo == SLOT_NONE) return rom_fetch(c, off);
+  /* Leaving a page stamps it, as it does in rom_slow. */
+  if (c->f_slot < c->slots && c->f_slot != lo) c->stamps[c->f_slot] = ++c->clock;
+  c->f_slot = lo;
+  c->hits++;
+  c->f_ptr = c->rom_data + (lo << c->shift);
+  v = c->f_ptr[off & c->mask];
+  lo = pc - (off & c->mask);
+  hi = lo + c->mask + 1u;
+  if (pc >= 0x4000u) b = 0x4000u;
+  if ((int32_t)lo < (int32_t)b) lo = b;
+  b = pc >= 0x4000u ? 0x8000u : 0x4000u;
+  if (hi > b) hi = b;
+  c->f_lo = lo;
+  c->f_len = hi - lo;
+  c->f_ptr += (off & c->mask) - (pc - lo);
+  return v;
+}
+
+static __inline uint8_t agb_fetch(struct gb_s *gb) {
+  struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+  uint32_t pc = gb->cpu_reg.pc.reg++, d = pc - c->f_lo;
+  if (d < c->f_len) return c->f_ptr[d];
+  return agb_fetch_slow(gb, c, pc);
+}
+
+/* How many cycles can pass before the divider aside (agb_sync keeps that
+ * right by itself) anything is due: the screen's next change of mode or
+ * line, a serial byte finishing, the timer overflowing, the clock's next
+ * second. Nothing is 0, which also means "work it out again next time". */
+static void agb_slack(struct gb_s *gb, struct atomicgb_ctx *c) {
+  static const uint16_t tac[4] = {1024, 16, 64, 256};
+  int32_t s, k;
+  if (!(gb->hram_io[IO_LCDC] & LCDC_ENABLE)) {
+    s = (int32_t)LCD_FRAME_CYCLES - (int32_t)gb->counter.lcd_off_count;
+  } else {
+    k = gb->hram_io[IO_STAT] & STAT_MODE;
+    s = (k == IO_STAT_MODE_OAM_SCAN   ? (int32_t)LCD_MODE2_OAM_SCAN_END
+         : k == IO_STAT_MODE_LCD_DRAW ? (int32_t)LCD_MODE3_LCD_DRAW_END
+                                      : (int32_t)LCD_LINE_CYCLES) -
+        (int32_t)gb->counter.lcd_count;
+  }
+  if (gb->hram_io[IO_SC] & SERIAL_SC_TX_START) {
+    /* A transfer that hasn't started is announced by the loop itself. */
+    k = gb->counter.serial_count
+            ? (int32_t)SERIAL_CYCLES - (int32_t)gb->counter.serial_count
+            : 0;
+    if (k < s) s = k;
+  }
+  if (gb->hram_io[IO_TAC] & IO_TAC_ENABLE_MASK) {
+    k = (int32_t)(256u - gb->hram_io[IO_TIMA]) *
+            (int32_t)tac[gb->hram_io[IO_TAC] & IO_TAC_RATE_MASK] -
+        (int32_t)gb->counter.tima_count;
+    if (k < s) s = k;
+  }
+  if (gb->mbc == 3 && (gb->rtc_real.reg.high & 0x40) == 0) {
+    k = (int32_t)RTC_CYCLES - (int32_t)gb->counter.rtc_count;
+    if (k < s) s = k;
+  }
+  if (s < 0) s = 0;
+  c->slack0 = c->slack = s;
+}
+
+/* Hands the cycles held back to the counters. None of them reaches the
+ * point where it does something (that's what the slack was), so this is
+ * the same adding up the loop would have done an instruction at a time. */
+static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c) {
+  static const uint16_t tac[4] = {1024, 16, 64, 256};
+  uint32_t d = (uint32_t)(c->slack0 - c->slack), p;
+  c->slack0 = c->slack = 0;
+  if (!d) return;
+  gb->counter.div_count += d;
+  while (gb->counter.div_count >= DIV_CYCLES) {
+    gb->hram_io[IO_DIV]++;
+    gb->counter.div_count -= DIV_CYCLES;
+  }
+  if (gb->mbc == 3 && (gb->rtc_real.reg.high & 0x40) == 0)
+    gb->counter.rtc_count += d;
+  if (gb->hram_io[IO_SC] & SERIAL_SC_TX_START) gb->counter.serial_count += d;
+  if (gb->hram_io[IO_TAC] & IO_TAC_ENABLE_MASK) {
+    p = tac[gb->hram_io[IO_TAC] & IO_TAC_RATE_MASK];
+    gb->counter.tima_count += d;
+    while (gb->counter.tima_count >= p) {
+      gb->counter.tima_count -= p;
+      if (++gb->hram_io[IO_TIMA] == 0) {
+        gb->hram_io[IO_IF] |= TIMER_INTR;
+        gb->hram_io[IO_TIMA] = gb->hram_io[IO_TMA];
+      }
+    }
+  }
+  if (gb->hram_io[IO_LCDC] & LCDC_ENABLE)
+    gb->counter.lcd_count += d;
+  else
+    gb->counter.lcd_off_count += d;
+}
+
+/*
  * What one __gb_step_cpu can change before its last possible ROM or cart RAM
  * access, and that its second run would then read. native/README.md has the
  * audit. It comes down to the CPU registers, halt, IME, and IF and IE (an
  * interrupt dispatch clears a bit of IF, and a push can land on IF or IE).
  */
+typedef char agb_reg_fits[sizeof(((struct gb_s *)0)->cpu_reg) <= 12 ? 1 : -1];
 static __inline void agb_snapshot(struct gb_s *gb, struct atomicgb_ctx *c) {
-  c->sn_a = gb->cpu_reg.a;
-  c->sn_f = gb->cpu_reg.f.reg;
-  c->sn_bc = gb->cpu_reg.bc.reg;
-  c->sn_de = gb->cpu_reg.de.reg;
-  c->sn_hl = gb->cpu_reg.hl.reg;
-  c->sn_sp = gb->cpu_reg.sp.reg;
-  c->sn_pc = gb->cpu_reg.pc.reg;
-  c->sn_halt = gb->gb_halt;
-  c->sn_ime = gb->gb_ime;
+  /* All the registers at once: this runs before every instruction. */
+  AGB_COPY(c->sn_reg, &gb->cpu_reg, sizeof gb->cpu_reg);
+  c->sn_bits = (uint8_t)(gb->gb_halt | (gb->gb_ime << 1));
   c->sn_if = gb->hram_io[IO_IF];
   c->sn_ie = gb->hram_io[IO_IE];
+  c->sn_full = 1;
 }
 
 static void agb_rollback(struct gb_s *gb, struct atomicgb_ctx *c) {
-  gb->cpu_reg.a = c->sn_a;
-  gb->cpu_reg.f.reg = c->sn_f;
-  gb->cpu_reg.bc.reg = c->sn_bc;
-  gb->cpu_reg.de.reg = c->sn_de;
-  gb->cpu_reg.hl.reg = c->sn_hl;
-  gb->cpu_reg.sp.reg = c->sn_sp;
-  gb->cpu_reg.pc.reg = c->sn_pc;
-  gb->gb_halt = c->sn_halt;
-  gb->gb_ime = c->sn_ime;
+  AGB_COPY(&gb->cpu_reg, c->sn_reg, sizeof gb->cpu_reg);
+  /* An instruction that began inside the step (PEANUT_GB_TICK) only had
+   * its registers taken. It began with the CPU running and no interrupt
+   * to enter, and no instruction changes halt, IME, IF or IE and then
+   * reads the cartridge or touches cart RAM: the ones that change them
+   * (HALT, DI, EI, RETI, a write to IF or IE, a read or write of an I/O
+   * register that brings the timer up to date) do it after their last
+   * access that can miss. So those four are still what they were. */
+  if (!c->sn_full) return;
+  gb->gb_halt = c->sn_bits & 1u;
+  gb->gb_ime = (c->sn_bits >> 1) & 1u;
   gb->hram_io[IO_IF] = c->sn_if;
   gb->hram_io[IO_IE] = c->sn_ie;
 }
@@ -1400,6 +1665,8 @@ static void agb_rollback(struct gb_s *gb, struct atomicgb_ctx *c) {
 static int agb_loop(struct gb_s *gb, struct atomicgb_ctx *c, agb_jb jb,
                     uint32_t max_i, uint32_t max_c) {
   if (AGB_SETJMP(jb)) {
+    /* The instruction that was cut short had fetched its opcode. */
+    c->hits++;
     agb_rollback(gb, c);
     return c->fault;
   }
@@ -1444,10 +1711,17 @@ static int op_run(int32_t *t, struct geom *g) {
   c->cycles = 0;
   c->insns = 0;
   c->fault = 0;
+  c->lim_i = max_i ? max_i : ~0u;
+  c->lim_c = max_c ? max_c : ~0u;
+  c->f_len = 0;
+  c->slowf = 0;
   gb->gb_frame = false;
 
   rc = agb_loop(gb, c, jb, max_i, max_c);
   c->jb = 0;
+  /* The opcodes agb_fetch read without rom_fetch: every instruction has
+   * one, and slowf of them went the long way. */
+  c->hits += c->insns - c->slowf;
   /* Peanut-GB changed field at the end of the frame. An undrawn frame
    * changes it back, or drawing one frame in an even number would only
    * ever show the same half of the lines. */
@@ -1459,8 +1733,12 @@ static int op_run(int32_t *t, struct geom *g) {
   if (ns < AUD_SAMPLES) ns = AUD_SAMPLES;
   if (ns > AUD_MAX) ns = AUD_MAX;
   if (rc == ST_FRAME && W(T_AUD) && span_ok(W(T_AUD), W(T_AUD_CAP), ns * 2u, 2)) {
-    agb_apu_render(gb, &c->apu, (int16_t *)(uintptr_t)W(T_AUD), ns);
-    t[T_AUD_N] = (int32_t)ns;
+    /* More than a frame's worth is that many samples of the chip running
+     * at a half or a third of the rate, each one written two or three
+     * times: the same length of sound for the work of a plain frame. */
+    uint32_t dup = ns / AUD_SAMPLES;
+    agb_apu_render(gb, &c->apu, (int16_t *)(uintptr_t)W(T_AUD), ns / dup, dup);
+    t[T_AUD_N] = (int32_t)(ns / dup * dup);
   }
 
   if (rc < 0) {
@@ -1489,6 +1767,7 @@ static int op_reset(int32_t *t, struct geom *g) {
   memset(gb->oam, 0, sizeof gb->oam);
   memset(gb->hram_io, 0, sizeof gb->hram_io);
   gb_reset(gb);
+  c->slack0 = c->slack = 0;
   memset(&c->apu, 0, sizeof c->apu);
   c->fault = 0;
   c->fault_detail = 0;

@@ -47,10 +47,10 @@ is Copyright (c) 2015-2019 Lior Halphon.
 Changes made for Atomic GB
 --------------------------
 
-ATOMICGB.BIN is built from Peanut-GB's peanut_gb.h with four lines changed
+ATOMICGB.BIN is built from Peanut-GB's peanut_gb.h with ten lines changed
 from upstream. Each one is marked ATOMICGB in the source.
 
-1. A block of three #if !defined(...) defaults for the hooks below.
+1. A block of six #if !defined(...) defaults for the hooks below.
 2. halt_cycles starts at PEANUT_GB_HALT_MAX_CYCLES instead of
    INT_FAST16_MAX. With nothing to wake the CPU, a halt used to add about
    two billion cycles in one go. Atomic GB caps it at 4096.
@@ -58,6 +58,15 @@ from upstream. Each one is marked ATOMICGB in the source.
    how Atomic GB counts cycles for its cycle budget.
 4. && PEANUT_GB_HALT_CONTINUE(gb) on the halt loop's condition, so a halt
    that can never end gives up after a budget and the CPU step returns.
+5. PEANUT_GB_FETCH(gb, opcode) where the CPU step reads its opcode, so
+   Atomic GB can read it straight from the ROM page, and can come back
+   here for the next instruction without leaving the step.
+6. PEANUT_GB_IO(gb, addr) in four places: before an I/O register is read
+   or written, before an RTC register is written, and before the CPU
+   halts. Atomic GB puts off the timer, serial and LCD counters between
+   events and catches them up here.
+7. PEANUT_GB_WRITE(gb, addr) at the top of __gb_write, so Atomic GB knows
+   when the cartridge's bank registers are written.
 
 A build that doesn't define the hooks behaves like upstream.
 

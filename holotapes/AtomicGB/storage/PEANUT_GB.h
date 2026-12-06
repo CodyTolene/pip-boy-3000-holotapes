@@ -281,7 +281,7 @@
 # endif
 #endif /* !defined(PGB_UNREACHABLE) */
 
-/* ATOMICGB: three optional hooks. They default to nothing, so a build that
+/* ATOMICGB: six optional hooks. They default to nothing, so a build that
  * does not define them behaves exactly like upstream. See native/README.md. */
 #if !defined(PEANUT_GB_TICK)
 # define PEANUT_GB_TICK(gb, cycles) ((void)0)
@@ -291,6 +291,15 @@
 #endif
 #if !defined(PEANUT_GB_HALT_MAX_CYCLES)
 # define PEANUT_GB_HALT_MAX_CYCLES INT_FAST16_MAX
+#endif
+#if !defined(PEANUT_GB_IO)
+# define PEANUT_GB_IO(gb, addr) ((void)0)
+#endif
+#if !defined(PEANUT_GB_WRITE)
+# define PEANUT_GB_WRITE(gb, addr) ((void)0)
+#endif
+#if !defined(PEANUT_GB_FETCH)
+# define PEANUT_GB_FETCH(gb, op) (op) = __gb_read(gb, gb->cpu_reg.pc.reg++)
 #endif
 
 #if !defined(PGB_UNLIKELY)
@@ -866,6 +875,7 @@ uint8_t __gb_read(struct gb_s *gb, uint16_t addr)
 		if(addr < IO_ADDR)
 			return 0xFF;
 
+		PEANUT_GB_IO(gb, addr); /* ATOMICGB read */
 		/* APU registers. */
 		if((addr >= 0xFF10) && (addr <= 0xFF3F))
 		{
@@ -902,6 +912,7 @@ uint8_t __gb_read(struct gb_s *gb, uint16_t addr)
  */
 void __gb_write(struct gb_s *gb, uint_fast16_t addr, uint8_t val)
 {
+	PEANUT_GB_WRITE(gb, addr); /* ATOMICGB */
 	switch(PEANUT_GB_GET_MSN16(addr))
 	{
 	case 0x0:
@@ -1001,6 +1012,7 @@ void __gb_write(struct gb_s *gb, uint_fast16_t addr, uint8_t val)
 				0x3F, 0x3F, 0x1F, 0xFF, 0xC1
 			};
 			uint8_t reg = gb->cart_ram_bank - 0x08;
+			PEANUT_GB_IO(gb, 0xFF00); /* ATOMICGB rtc */
 			//if(reg == 0) gb->counter.rtc_count = 0;
 
 			gb->rtc_real.bytes[reg] = val & rtc_reg_mask[reg];
@@ -1062,6 +1074,7 @@ void __gb_write(struct gb_s *gb, uint_fast16_t addr, uint8_t val)
 		if(addr < IO_ADDR)
 			return;
 
+		PEANUT_GB_IO(gb, addr); /* ATOMICGB write */
 		if(HRAM_ADDR <= addr && addr < INTR_EN_ADDR)
 		{
 			gb->hram_io[addr - IO_ADDR] = val;
@@ -1858,7 +1871,7 @@ void __gb_step_cpu(struct gb_s *gb)
 	}
 
 	/* Obtain opcode */
-	opcode = __gb_read(gb, gb->cpu_reg.pc.reg++);
+	PEANUT_GB_FETCH(gb, opcode); /* ATOMICGB */
 	inst_cycles = op_cycles[opcode];
 
 	/* Execute opcode */
@@ -2465,6 +2478,7 @@ void __gb_step_cpu(struct gb_s *gb)
 		int_fast16_t halt_cycles = PEANUT_GB_HALT_MAX_CYCLES; /* ATOMICGB */
 
 		/* TODO: Emulate HALT bug? */
+		PEANUT_GB_IO(gb, 0xFF00); /* ATOMICGB halt */
 		gb->gb_halt = true;
 
 		if(gb->hram_io[IO_SC] & SERIAL_SC_TX_START)

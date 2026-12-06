@@ -8,7 +8,6 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "audit:legacy": "node .scripts/audit-legacy-parity.ts",
     "build": "node .scripts/build.ts",
     "format": "prettier --write .",
     "prepare": "husky",

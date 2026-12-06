@@ -229,6 +229,8 @@
         step(0.75);
         delete global[k[i]];
       }
+      // The OS's flush, which is code in flash that's about to be moved.
+      delete (h as never as AtomicGBBag).flip;
       app.e = w;
       step(0.8);
     } catch (e) {
@@ -301,78 +303,131 @@
     if (!dir) quit();
   }
 
-  // Named so it can't hide the firmware's own load(), which quit() needs.
-  // Makes room in internal flash for the two flash copies, if they're about
-  // to be written and won't fit. Flash doesn't give back the room of a file
-  // that's been replaced until it's compacted, and compacting moves every
-  // file in it, the OS's own code included. That's safe here and nowhere
-  // else: take() has just removed everything of the OS's that runs from
-  // flash, this shell runs from memory, and the game scene isn't loaded
-  // yet. Leaving the app loads the OS again from wherever it ended up.
+  // True when a file in internal flash is byte for byte a file on the card.
+  function same(st: StorageModule, n: string, p: string): boolean {
+    const z = fs.statSync(p);
+    const c = st.read(n);
+    let f!: EspruinoFile;
+    let s: string | Uint8Array | undefined;
+    let o = 0;
+    if (!z || !c || c.length != z.size) return false;
+    f = E.openFile(p, 'r');
+    for (; o >= 0 && o < z.size; o += 2048) {
+      s = f.read(2048);
+      if (
+        typeof s != 'string' ||
+        s.length != Math.min(2048, z.size - o) ||
+        s != st.read(n, o, s.length)
+      )
+        o = -1e9;
+    }
+    f.close();
+    return o >= 0;
+  }
+
+  // Empties internal flash of everything that's been erased, in place.
+  // Flash keeps the room of a file that's been replaced until the whole
+  // area is erased, and the firmware's own compaction can't do it on this
+  // device: it ran on a real one and gave nothing back (the area is one
+  // 128 KiB block, and it would have to hold all of it in memory). So the
+  // files that are still wanted (the OS's code and its VERSION) are copied
+  // to the card and checked there, flash is erased, and they're written
+  // back and checked again. My own two copies aren't kept: they're about
+  // to be written anyway. Nor are the OS's log pieces, which it starts
+  // again.
   //
-  // A file on the card is there for as long as the compaction runs. If
-  // it's still there next time, the compaction didn't come back, and it
-  // isn't tried again. Nothing else is done about a full flash: the copies
-  // that don't fit are run from memory. The Pip-Boy is never restarted for
-  // it.
+  // VERSION goes back last. Until it's there the firmware treats flash as
+  // not installed and puts the OS back from FW.JS on the card at the next
+  // power on, so a power cut in the middle of this costs a reinstall and
+  // nothing else. It isn't started without FW.JS on the card.
+  function pack(st: StorageModule): void {
+    const k = st
+      .list()
+      .filter(
+        (n: string): boolean =>
+          n != 'VERSION' &&
+          n.indexOf('atomicgb') != 0 &&
+          n.charCodeAt(n.length - 1) > 31,
+      );
+    let f!: EspruinoFile;
+    let s: string | Uint8Array | undefined;
+    let i = 0;
+    let o = 0;
+    let z = 0;
+    if (
+      k.indexOf('.bootcde') < 0 ||
+      !st.read('VERSION') ||
+      !fs.statSync('FW.JS')
+    )
+      return;
+    k.push('VERSION');
+    for (i = 0; z >= 0 && i < k.length; i++) {
+      z = st.read(k[i])!.length;
+      f = E.openFile('HOLO/ATOMICGB/F' + i, 'w');
+      for (o = 0; o < z; o += 2048)
+        f.write(st.read(k[i], o, Math.min(2048, z - o))!);
+      f.close();
+      // A copy that isn't right on the card ends it before anything is
+      // erased.
+      if (!same(st, k[i], 'HOLO/ATOMICGB/F' + i)) z = -1;
+    }
+    if (z >= 0) st.eraseAll();
+    for (i = 0; z >= 0 && i < k.length; i++) {
+      z = fs.statSync('HOLO/ATOMICGB/F' + i)!.size;
+      f = E.openFile('HOLO/ATOMICGB/F' + i, 'r');
+      for (o = 0; o < z; o += 2048) {
+        // The last piece goes before the next one is read.
+        s = undefined;
+        s = f.read(2048);
+        st.write(k[i], s as string, o, z);
+      }
+      f.close();
+      // One that didn't go back right stops it here, with VERSION still
+      // to come, and the copies stay on the card.
+      if (!same(st, k[i], 'HOLO/ATOMICGB/F' + i))
+        throw new Error('FLASH ' + k[i]);
+    }
+    for (i = 0; i < k.length; i++) fs.unlink('HOLO/ATOMICGB/F' + i);
+  }
+
+  // Makes room in internal flash for the two flash copies, if they're about
+  // to be written and won't fit. This is safe here and nowhere else: take()
+  // has just removed everything of the OS's that runs from flash, this
+  // shell runs from memory, and the game scene isn't loaded yet. Leaving
+  // the app loads the OS again from wherever it ended up. The Pip-Boy is
+  // never restarted for it. If the room can't be made, the copies that
+  // don't fit are run from memory.
   function room(): void {
     const st = require('Storage');
     const b = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
-    let f: EspruinoFile | undefined;
-    let c: string | Uint8Array | undefined;
-    // Bytes about to be written, and where the compare has got to.
+    // Bytes about to be written, and the free bytes before.
     let n = 0;
     let o = 0;
     try {
-      c = fs.readFileSync('HOLO/ATOMICGB/GAME.JS');
       // A copy that's out of date is erased here, before the room is
-      // measured. It's only its erased bytes that compacting gives back:
-      // a real device with 42 KiB free and nothing erased compacted, got
-      // nothing, and ran the scene from memory with a 17 page cache.
-      if (st.read('atomicgb.js') !== c) {
-        n = c.length;
+      // measured.
+      if (!same(st, 'atomicgb.js', 'HOLO/ATOMICGB/GAME.JS')) {
+        n = fs.statSync('HOLO/ATOMICGB/GAME.JS')!.size;
         st.erase('atomicgb.js');
       }
-      c = st.read('atomicgb.bin');
-      if (b) {
-        o = c && c.length == b.size ? 0 : -1;
-        c = undefined;
-        if (!o) {
-          f = E.openFile('HOLO/ATOMICGB/ATOMICGB.BIN', 'r');
-          for (; o >= 0 && o < b.size; o += 2048) {
-            c = f.read(2048);
-            if (
-              typeof c != 'string' ||
-              c != st.read('atomicgb.bin', o, c.length)
-            )
-              o = -1e9;
-          }
-          f.close();
-        }
-        c = undefined;
-        if (o < 0) {
-          n += b.size;
-          st.erase('atomicgb.bin');
-        }
+      if (b && !same(st, 'atomicgb.bin', 'HOLO/ATOMICGB/ATOMICGB.BIN')) {
+        n += b.size;
+        st.erase('atomicgb.bin');
       }
-      c = undefined;
-      if (
-        n &&
-        st.getFree() < n + 4096 &&
-        !fs.statSync('HOLO/ATOMICGB/COMPACT')
-      ) {
-        fs.writeFileSync('HOLO/ATOMICGB/COMPACT', '1');
-        step(0.95);
+      if (n && st.getFree() < n + 4096) {
         o = st.getFree();
+        app.e = 'CLEANING FLASH. KEEP THE POWER ON.';
+        step(0.95);
+        // The firmware's own way first. It's harmless when it can't.
         try {
           st.compact();
-          // Free bytes before and after, for the loading screen and the
-          // pause menu.
-          app.e = 'C ' + o + '>' + st.getFree();
         } catch (x) {
-          app.e = 'C ' + x;
+          // It can't, and that's all there is to say: the room is measured
+          // again below.
         }
-        fs.unlink('HOLO/ATOMICGB/COMPACT');
+        if (st.getFree() < n + 4096) pack(st);
+        // Free bytes before and after, for the loading screen.
+        app.e = 'C ' + o + '>' + st.getFree();
       }
     } catch (e) {
       app.e = 'C ' + e;
