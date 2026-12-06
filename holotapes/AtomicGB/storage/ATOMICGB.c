@@ -335,11 +335,25 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+#ifdef HOST
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#ifdef HOST
 #include <setjmp.h>
+#else
+/*
+ * The image builds with -nostdlibinc: only the compiler's own freestanding
+ * headers are there. This is all of libc that Peanut-GB names. memset and
+ * memcpy are defined after the header; qsort is atomicgb_sort below; tm is
+ * only the shape gb_set_rtc reads, and nothing calls gb_set_rtc.
+ */
+#define PEANUT_GB_NO_LIBC 1
+void *memset(void *d, int v, size_t n);
+void *memcpy(void *d, const void *s, size_t n);
+struct tm {
+  int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday,
+      tm_isdst;
+};
 #endif
 
 #if defined(HOST) || defined(_MSC_VER)

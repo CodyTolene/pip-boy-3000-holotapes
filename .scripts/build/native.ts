@@ -17,7 +17,7 @@
  * Every source is built the same way:
  *
  *   clang --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb
- *     -mfloat-abi=soft -Os -ffreestanding -fno-builtin -nostdlib
+ *     -mfloat-abi=soft -Os -ffreestanding -fno-builtin -nostdlib -nostdlibinc
  *     -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables
  *     [the source's own flags] -c FILE.c -o file.o
  *   ld.lld -T native.ld --defsym=__image_base=<base> -e 0 -nostdlib file.o
@@ -36,7 +36,9 @@
  *   pipboy-build: -O2 -fropi -ffunction-sections     extra clang flags
  *   pipboy-build-max-bytes: 28672                    largest image allowed
  *
- * Headers a source includes sit next to it (`#include "NAME.h"`).
+ * Headers a source includes sit next to it (`#include "NAME.h"`). There is no
+ * C library: of the `<...>` headers only clang's freestanding ones (stddef.h,
+ * stdint.h, stdbool.h, ...) are found.
  *
  * The toolchain folder (the one holding `clang`, `ld.lld`, `llvm-objcopy` and
  * `llvm-nm`) is taken from `PIPBOY_TOOLCHAIN`, then `tmp/toolchain/<any>/bin`,
@@ -78,6 +80,10 @@ const baseFlags = [
   '-ffreestanding',
   '-fno-builtin',
   '-nostdlib',
+  // Only clang's own headers (stddef.h, stdint.h, ...). CI unpacks the
+  // toolchain without its C library, so a libc header found here would build
+  // locally and fail there.
+  '-nostdlibinc',
   '-fno-exceptions',
   '-fno-unwind-tables',
   '-fno-asynchronous-unwind-tables',

@@ -41,11 +41,15 @@
 # define __has_include(x) 0
 #endif
 
+/* ATOMICGB: a build with no libc headers defines PEANUT_GB_NO_LIBC and
+ * declares memset, memcpy, qsort and struct tm itself first. */
+#if !defined(PEANUT_GB_NO_LIBC)
 #include <stdlib.h>	/* Required for qsort and abort */
-#include <stdbool.h>	/* Required for bool types */
-#include <stdint.h>	/* Required for int types */
 #include <string.h>	/* Required for memset */
 #include <time.h>	/* Required for tm struct */
+#endif
+#include <stdbool.h>	/* Required for bool types */
+#include <stdint.h>	/* Required for int types */
 
 /**
 * If PEANUT_GB_IS_LITTLE_ENDIAN is positive, then Peanut-GB will be configured
