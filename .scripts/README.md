@@ -18,23 +18,42 @@ for the Pip-Boy's Cortex-M4 by `npm run build` and shipped as a `.bin` of the
 same name. The compiled file is written to `dist/` only; it is not committed
 (the holotape's own `.gitignore` keeps a local copy out of git).
 
-The build needs `clang` and `llvm-objcopy` from an LLVM that targets
-`thumbv7em-none-eabi`. The
+The build needs `clang`, `ld.lld`, `llvm-objcopy` and `llvm-nm` from an LLVM
+that targets `thumbv7em-none-eabi`. The
 [Arm LLVM Embedded Toolchain 19.1.5](https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/tag/release-19.1.5)
 is what CI uses. Unpack it under `tmp/toolchain/`, or set `PIPBOY_TOOLCHAIN` to
 its `bin` folder. Without a toolchain the build warns and skips the native
 files, so you can still work on other holotapes; CI always builds them.
 
-A holotape with a `build/build-native.mjs` is built by that script. Any other
-`.c` source is built with:
+Every `.c` source is built the same way (`build/native.ts`, `build/native.ld`):
 
 ```sh
 clang --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=soft \
   -Os -ffreestanding -fno-builtin -nostdlib \
   -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables \
-  -c FILE.c -o file.o
-llvm-objcopy -O binary --only-section=.text file.o FILE.bin
+  [the source's own flags] -c FILE.c -o file.o
+ld.lld -T native.ld --defsym=__image_base=<base> -e 0 --gc-sections -nostdlib \
+  -o file.elf file.o
+llvm-objcopy -O binary --only-section=.text file.elf FILE.bin
 ```
+
+Rules for a native source:
+
+- One `.c` file per image, with any headers next to it in the same folder
+  (`#include "NAME.h"`). No libc, no globals: `.data` and `.bss` must be empty.
+- The image starts with the first function in the file, or with the function
+  placed in a section named `.text.entry` (or `.text.<name>_entry`).
+- The image is linked at two addresses and both results must be the same bytes,
+  so it has to be position independent. Undefined symbols fail the build.
+- A source can ask for more in a comment within its first 100 lines:
+
+  ```c
+  /* pipboy-build: -O2 -fropi -ffunction-sections   extra clang flags
+   * pipboy-build-max-bytes: 28672                  largest image allowed */
+  ```
+
+- List the `.c` file as the metadata `source`, and add the compiled `.bin` to a
+  `.gitignore` in the holotape's folder.
 
 ## Upload to a device
 
@@ -88,7 +107,7 @@ them carefully before you use or change them.
 | 09/19/2026 | Used AI to help me write the build and verification scripts in `.scripts/`.                                            | Reviewed and tested.                                                                                                                                              |
 | 09/19/2026 | Had AI help me update the `README.md` and `agents.md` files with all of my own personal notes and new project updates. | Reviewed and tested.                                                                                                                                              |
 | 12/06/2026 | Added `upload.ts`, `device.ts` and `upload/` (`npm run upload`, `npm run device`).                                     | Not created by AI: the install and serial code was copied over from Pip-Boy.com and reused here, with AI helping adapt it to this repo. Tested on a Pip-Boy 3000. |
-| 12/06/2026 | Added `build/native.ts`, which compiles a holotape's `.c` source to a `.bin` during the build.                         | Written with AI assistance. Tested locally; CI step not yet run.                                                                                                  |
+| 12/06/2026 | Added `build/native.ts` and `build/native.ld`, which compile a holotape's `.c` source to a `.bin` during the build.    | Written with AI assistance. Tested locally; CI step not yet run.                                                                                                  |
 
 Personally reviewed and tested all AI-assisted changes, which were mostly
 converting JS to TS files, and building scripts that test the code thoroughly.

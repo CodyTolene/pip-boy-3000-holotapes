@@ -171,8 +171,9 @@ dist file checks. Run it before claiming a change is done, and report the result
 honestly. `npm run build` alone emits `.js`, `.min.js`, and the registry under
 `dist/pip-boy-3000-holotapes/` (registry is part of build, not a separate npm
 script). A metadata `source` ending in `.c` is compiled to a `.bin` of the same
-name by the build as well (`.scripts/README.md` has the toolchain). Generated
-output, compiled `.bin` files included, must never be committed.
+name by the build as well (`.scripts/README.md` has the toolchain and the rules
+for a native source). Generated output, compiled `.bin` files included, must
+never be committed.
 
 If the registry step reports a metadata problem, do not attempt to repair the
 `metadata.json` on the developer's behalf unless they asked for it. Report which

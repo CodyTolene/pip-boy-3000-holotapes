@@ -14,20 +14,35 @@
  * name, the way a `.ts` source is shipped as a `.MIN.JS`. The compiled file is
  * written to the production artifact only and is never committed.
  *
- * A holotape with its own `build/build-native.mjs` is built by that script
- * (it gets the toolchain folder and `--out=<file>`). Any other `.c` source is
- * built with the plain recipe:
+ * Every source is built the same way:
  *
  *   clang --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb
  *     -mfloat-abi=soft -Os -ffreestanding -fno-builtin -nostdlib
  *     -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables
- *     -c FILE.c -o file.o
- *   llvm-objcopy -O binary --only-section=.text file.o FILE.bin
+ *     [the source's own flags] -c FILE.c -o file.o
+ *   ld.lld -T native.ld --defsym=__image_base=<base> -e 0 -nostdlib file.o
+ *   llvm-objcopy -O binary --only-section=.text file.elf FILE.bin
  *
- * The toolchain folder (the one holding `clang` and `llvm-objcopy`) is taken
- * from `PIPBOY_TOOLCHAIN`, then `tmp/toolchain/<any>/bin`, then `PATH`. CI
- * must have one. Without one on a contributor's machine the native sources
- * are skipped with a warning, so work on other holotapes is not blocked.
+ * `native.ld` (next to this file) makes one `.text` holding the code and the
+ * read-only data, with a function placed in a section named `.text.entry` or
+ * `.text.<name>_entry` first, and refuses `.data` and `.bss`.
+ *
+ * The image is linked at two addresses and both results have to be the same
+ * bytes, which is what makes it safe to load wherever the firmware puts it.
+ * The object may not have undefined symbols.
+ *
+ * A source can ask for more in a comment, anywhere in its first 100 lines:
+ *
+ *   pipboy-build: -O2 -fropi -ffunction-sections     extra clang flags
+ *   pipboy-build-max-bytes: 28672                    largest image allowed
+ *
+ * Headers a source includes sit next to it (`#include "NAME.h"`).
+ *
+ * The toolchain folder (the one holding `clang`, `ld.lld`, `llvm-objcopy` and
+ * `llvm-nm`) is taken from `PIPBOY_TOOLCHAIN`, then `tmp/toolchain/<any>/bin`,
+ * then `PATH`. CI must have one. Without one on a contributor's machine the
+ * native sources are skipped with a warning, so work on other holotapes is
+ * not blocked.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -50,6 +65,23 @@ export interface NativeResult {
 }
 
 const exe = process.platform === 'win32' ? '.exe' : '';
+const tools = ['clang', 'ld.lld', 'llvm-objcopy', 'llvm-nm'];
+const linkerScript = path.join(import.meta.dirname, 'native.ld');
+/** The two addresses an image is linked at to prove it can be moved. */
+const linkBases = ['0x0', '0x20004000'];
+const baseFlags = [
+  '--target=thumbv7em-none-eabi',
+  '-mcpu=cortex-m4',
+  '-mthumb',
+  '-mfloat-abi=soft',
+  '-Os',
+  '-ffreestanding',
+  '-fno-builtin',
+  '-nostdlib',
+  '-fno-exceptions',
+  '-fno-unwind-tables',
+  '-fno-asynchronous-unwind-tables',
+];
 
 /** Maps a `.c` source path to the `.bin` that ships. Other paths are kept. */
 export function toNativeOutput(source: string): string {
@@ -57,10 +89,7 @@ export function toNativeOutput(source: string): string {
 }
 
 function hasTools(dir: string): boolean {
-  return (
-    existsSync(path.join(dir, `clang${exe}`)) &&
-    existsSync(path.join(dir, `llvm-objcopy${exe}`))
-  );
+  return tools.every((name) => existsSync(path.join(dir, `${name}${exe}`)));
 }
 
 /** Finds the toolchain's `bin` folder, or `undefined` when there is none. */
@@ -71,7 +100,8 @@ export async function findToolchain(
   if (fromEnv) {
     if (!hasTools(fromEnv)) {
       throw new Error(
-        `PIPBOY_TOOLCHAIN is ${fromEnv}, which has no clang and llvm-objcopy.`,
+        `PIPBOY_TOOLCHAIN is ${fromEnv}, which does not have ` +
+          `${tools.join(', ')}.`,
       );
     }
     return path.resolve(fromEnv);
@@ -93,7 +123,7 @@ export async function findToolchain(
   return undefined;
 }
 
-function run(command: string, args: string[], cwd: string): void {
+function run(command: string, args: string[], cwd: string): string {
   const result = spawnSync(command, args, {
     cwd,
     encoding: 'utf8',
@@ -108,80 +138,134 @@ function run(command: string, args: string[], cwd: string): void {
         `${result.stdout}${result.stderr}`,
     );
   }
+  return `${result.stdout}${result.stderr}`;
 }
 
-/** Hash of everything a holotape's native build reads. */
-async function inputHash(
-  holotapeDir: string,
-  cPath: string,
-  toolBin: string,
-): Promise<string> {
-  const hash = createHash('sha256');
-  const nativeDir = path.join(holotapeDir, 'build');
-  const inputs = [cPath];
+/** What a source asks for in its `pipboy-build` comments. */
+interface SourceOptions {
+  /** Extra clang flags, after the common ones. */
+  flags: string[];
+  /** Largest image allowed, in bytes, when the source sets one. */
+  maxBytes: number | undefined;
+}
 
-  if (existsSync(nativeDir)) {
-    inputs.push(
-      ...(await collectFiles(nativeDir, () => true)).filter(
-        (file) => !normalizePath(file).includes('/tests/'),
-      ),
-    );
+function readOptions(source: string): SourceOptions {
+  const head = source.split('\n').slice(0, 100).join('\n');
+  const flags = [...head.matchAll(/pipboy-build:[ \t]*([^\r\n]*)/g)].flatMap(
+    (match) =>
+      match[1]
+        .replace(/\*\/\s*$/, '')
+        .trim()
+        .split(/\s+/)
+        .filter((flag) => flag.length > 0),
+  );
+  const max = /pipboy-build-max-bytes:[ \t]*(\d+)/.exec(head);
+
+  for (const flag of flags) {
+    // Flags only: nothing here may name another input, output or program.
+    if (
+      !/^-[A-Za-z][A-Za-z0-9=_+.,-]*$/.test(flag) ||
+      /^-(o|c|x|include|I.*)$/.test(flag)
+    ) {
+      throw new Error(`pipboy-build: ${flag} is not a flag this build takes.`);
+    }
   }
+
+  return { flags, maxBytes: max ? Number(max[1]) : undefined };
+}
+
+/** Hash of everything one native build reads. */
+async function inputHash(cPath: string, toolBin: string): Promise<string> {
+  const hash = createHash('sha256');
+  const dir = path.dirname(cPath);
+  const inputs = [
+    cPath,
+    linkerScript,
+    import.meta.filename,
+    ...(await collectFiles(dir, (name) => name.endsWith('.h'))),
+  ];
 
   hash.update(toolBin);
   for (const file of inputs.sort()) {
-    hash.update(normalizePath(path.relative(holotapeDir, file)));
+    hash.update(path.basename(file));
     hash.update(await fs.readFile(file));
   }
 
   return hash.digest('hex');
 }
 
-function compile(
-  rootDir: string,
-  holotapeDir: string,
+async function compile(
+  workDir: string,
   cPath: string,
   outPath: string,
   toolBin: string,
-): void {
-  const builder = path.join(holotapeDir, 'build', 'build-native.mjs');
+): Promise<void> {
+  const tool = (name: string): string => path.join(toolBin, `${name}${exe}`);
+  const shown = path.basename(cPath);
+  const options = readOptions(await fs.readFile(cPath, 'utf8'));
+  const object = path.join(workDir, 'image.o');
 
-  if (existsSync(builder)) {
-    run(process.execPath, [builder, toolBin, `--out=${outPath}`], rootDir);
-    return;
+  await fs.rm(workDir, { recursive: true, force: true });
+  await fs.mkdir(workDir, { recursive: true });
+  run(
+    tool('clang'),
+    [...baseFlags, ...options.flags, '-c', cPath, '-o', object],
+    workDir,
+  );
+
+  const undefinedSymbols = run(tool('llvm-nm'), ['-u', object], workDir).trim();
+  if (undefinedSymbols) {
+    throw new Error(
+      `${shown} needs symbols nothing provides:\n${undefinedSymbols}`,
+    );
   }
 
-  const workDir = path.join(rootDir, 'tmp', 'native', 'plain');
-  const object = path.join(
-    workDir,
-    `${path.basename(holotapeDir)}-${path.basename(cPath, '.c')}.o`,
-  );
-  run(
-    path.join(toolBin, `clang${exe}`),
-    [
-      '--target=thumbv7em-none-eabi',
-      '-mcpu=cortex-m4',
-      '-mthumb',
-      '-mfloat-abi=soft',
-      '-Os',
-      '-ffreestanding',
-      '-fno-builtin',
-      '-nostdlib',
-      '-fno-exceptions',
-      '-fno-unwind-tables',
-      '-fno-asynchronous-unwind-tables',
-      '-c',
-      cPath,
-      '-o',
-      object,
-    ],
-    workDir,
-  );
-  run(
-    path.join(toolBin, `llvm-objcopy${exe}`),
-    ['-O', 'binary', '--only-section=.text', object, outPath],
-    workDir,
-  );
+  const images: Buffer[] = [];
+  for (const base of linkBases) {
+    const elf = path.join(workDir, `image-${base}.elf`);
+    const bin = path.join(workDir, `image-${base}.bin`);
+    run(
+      tool('ld.lld'),
+      [
+        '-T',
+        linkerScript,
+        `--defsym=__image_base=${base}`,
+        '-e',
+        '0',
+        '--gc-sections',
+        '-nostdlib',
+        '-o',
+        elf,
+        object,
+      ],
+      workDir,
+    );
+    run(
+      tool('llvm-objcopy'),
+      ['-O', 'binary', '--only-section=.text', elf, bin],
+      workDir,
+    );
+    images.push(await fs.readFile(bin));
+  }
+
+  const image = images[0];
+  if (image.length === 0) {
+    throw new Error(`${shown} compiled to an empty image.`);
+  }
+  if (images.some((other) => !other.equals(image))) {
+    throw new Error(
+      `${shown} is not position independent: linked at ` +
+        `${linkBases.join(' and ')} it gives different bytes.`,
+    );
+  }
+  if (options.maxBytes !== undefined && image.length > options.maxBytes) {
+    throw new Error(
+      `${shown} compiled to ${image.length} bytes, over its ` +
+        `pipboy-build-max-bytes of ${options.maxBytes}.`,
+    );
+  }
+
+  await fs.writeFile(outPath, image);
 }
 
 /**
@@ -239,28 +323,31 @@ export async function buildNative(
         if (process.env.CI) {
           throw new Error(
             `No ARM toolchain to compile ${shown}. Set PIPBOY_TOOLCHAIN to ` +
-              'the folder holding clang and llvm-objcopy.',
+              `the folder holding ${tools.join(', ')}.`,
           );
         }
         result.skipped.push(shown);
         continue;
       }
 
-      const cacheDir = path.join(rootDir, 'tmp', 'native', 'cache');
+      const nativeDir = path.join(rootDir, 'tmp', 'native');
       const cached = path.join(
-        cacheDir,
-        `${await inputHash(holotapeDir, cPath, toolBin)}.bin`,
+        nativeDir,
+        'cache',
+        `${await inputHash(cPath, toolBin)}.bin`,
       );
       await fs.mkdir(path.dirname(outPath), { recursive: true });
-      await fs.mkdir(cacheDir, { recursive: true });
-      await fs.mkdir(path.join(rootDir, 'tmp', 'native', 'plain'), {
-        recursive: true,
-      });
+      await fs.mkdir(path.dirname(cached), { recursive: true });
 
       if (existsSync(cached)) {
         await fs.copyFile(cached, outPath);
       } else {
-        compile(rootDir, holotapeDir, cPath, outPath, toolBin);
+        await compile(
+          path.join(nativeDir, 'build', shown.replaceAll('/', '-')),
+          cPath,
+          outPath,
+          toolBin,
+        );
         await fs.copyFile(outPath, cached);
       }
       result.built++;

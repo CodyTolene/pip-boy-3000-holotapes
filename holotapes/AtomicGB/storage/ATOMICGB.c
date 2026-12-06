@@ -8,12 +8,18 @@
  *   E.nativeCall(1, 'int(int,int,int)', fs.readFileSync(...))
  * Single entry point first in the image, no globals, no libc, no heap.
  *
- * Build: node build/build-native.mjs  (reads the toolchain from argument 1,
- * the ATOMICGB_TOOLCHAIN environment variable or tmp/toolchain). It compiles
- * with -fropi so every table and function address is formed PC-relative, links
- * with build/atomicgb.ld, and fails if anything unresolved, relocated or
- * writable is left. Building with -DHOST swaps the device bits for plain
- * buffers so tests can run the same code on a PC.
+ * Build: `npm run build` compiles this file (.scripts/build/native.ts), with
+ * the common flags and the ones asked for here:
+ *
+ *   pipboy-build: -std=c99 -O2 -fropi -ffunction-sections -fdata-sections
+ *   pipboy-build: -Wno-return-type -Wall -Wextra -Wno-unused-parameter
+ *   pipboy-build-max-bytes: 28672
+ *
+ * -fropi forms every table and function address PC-relative, and the build
+ * fails if anything unresolved or writable is left or the image depends on
+ * where it's loaded. The size limit is what fits in the Pip-Boy's internal
+ * flash. Building with -DHOST swaps the device bits for plain buffers so tests
+ * can run the same code on a PC.
  *
  * Everything that changes lives in buffers the caller owns. The image keeps no
  * state between calls. Because JavaScript can move or free any of those
@@ -724,13 +730,13 @@ void gb_reset(struct gb_s *gb) AGB_SMALL;
 #define AGB_SMALL_NI
 #endif
 
-#include "../build/vendor/peanut_gb.h"
+#include "PEANUT_GB.h"
 
 #ifndef HOST
 /*
  * The image links with no libc. Peanut-GB and the compiler need these. The
  * build uses -fno-builtin so the loops are not turned back into calls to
- * themselves, and build-native.mjs fails if llvm-nm -u lists anything else.
+ * themselves, and the build fails if llvm-nm -u lists anything else.
  */
 void *memset(void *d, int v, size_t n) {
   uint8_t *p = (uint8_t *)d;

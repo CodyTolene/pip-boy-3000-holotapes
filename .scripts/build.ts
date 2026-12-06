@@ -174,7 +174,8 @@ async function buildHolotapes(): Promise<{
         !name.endsWith('.js') &&
         !name.endsWith('.JS') &&
         name !== 'registry.json' &&
-        name !== '.gitignore'
+        name !== '.gitignore' &&
+        name !== '.gitattributes'
       );
     },
   });
