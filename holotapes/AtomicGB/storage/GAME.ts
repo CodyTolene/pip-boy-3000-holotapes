@@ -830,7 +830,7 @@
     }
   }
 
-  // The mode buttons, while this scene is loaded. STATS is START, ITEMS is B
+  // The mode buttons, while this scene is loaded. STATS is B, ITEMS is START
   // and DATA opens or closes the pause menu. None of them leave the app, and
   // none of them do anything while Settings is open.
   function md(m: number): void {
@@ -838,7 +838,7 @@
     if (m == 2) {
       if (pz) resume();
       else if (on) pause();
-    } else if (on) bt[m ? 1 : 3] = app.bh;
+    } else if (on) bt[m ? 3 : 1] = app.bh;
   }
 
   // Runs the frames that are due, for 30 ms at the most, then hands back to

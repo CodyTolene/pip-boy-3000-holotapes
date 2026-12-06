@@ -73,8 +73,8 @@
   add('RIGHT WHEEL TURN       LEFT / RIGHT');
   add('LEFT WHEEL PRESS       A');
   add('LEFT WHEEL LONG PRESS  SELECT');
-  add('ITEMS                  B');
-  add('STATS                  START');
+  add('STATS                  B');
+  add('ITEMS                  START');
   add('DATA                   PAUSE MENU');
   add('');
   add(
