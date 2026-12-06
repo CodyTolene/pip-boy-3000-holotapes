@@ -6,14 +6,14 @@
  * ABOUT (credits and controls), ERR (the error screen) and DIAG (the device
  * diagnostic).
  *
- * The native part mirrors ABI 5 of storage/ATOMICGB.c. The comment block at
+ * The native part mirrors ABI 6 of storage/ATOMICGB.c. The comment block at
  * the top of that file is the source of truth. None of the number lists below
  * exist at runtime: the scenes use the literal numbers with a comment naming
  * the constant, so they cost no memory on the device.
  */
 
 /* ------------------------------------------------------------------ */
-/* Native ABI 5                                                       */
+/* Native ABI 6                                                       */
 /* ------------------------------------------------------------------ */
 
 /** Op numbers, the first argument of the native call. */
@@ -241,8 +241,12 @@ interface AtomicGBTable {
   AUD_CAP: 53;
   /** Out, RUN: samples written by this call, or 0. */
   AUD_N: 54;
-  /** In, RUN: samples to write for the frame, 268 to 804. */
+  /** In, RUN: samples to write for the call, 268 to 804. */
   AUD_WANT: 55;
+  /** In: 0, or the address of eight RGB565 colours (four shades for even
+   * screen rows, then for odd ones). Set, drawn lines go straight to the
+   * display and the screen buffer is left alone. */
+  PAL: 56;
 }
 
 /** Joypad bits in T.JOY. A clear bit is a pressed button. */

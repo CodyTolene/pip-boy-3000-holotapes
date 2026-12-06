@@ -1,7 +1,7 @@
 (function (app: AtomicGBApp, p?: AtomicGBSceneParam): AtomicGBScene {
   // One game session: the native core, its buffers, the run loop, input, the
   // pause menu and the save file. Settings opens on top of the pause menu. The numbers passed to nat() and the T[]
-  // indexes are ABI 5 of ATOMICGB.c, named in TYPES.d.ts.
+  // indexes are ABI 6 of ATOMICGB.c, named in TYPES.d.ts.
 
   const rom = p as AtomicGBRom;
   // Save path without an extension. .SAV is the save, .TMP is a whole new
@@ -63,6 +63,11 @@
   let mb = 0;
   let lf = 0;
   let fd = 0;
+  // The colours the core writes to the display itself: the four shades for
+  // even screen rows, then for odd ones, as RGB565. The firmware's flush
+  // isn't used for the picture at all then, and it took 28 ms a time on a
+  // real device.
+  const pl = new Uint16Array(16);
   // Free blocks when start() began, before any buffer. The pause menu and
   // error 3 show it.
   let fb = 0;
@@ -89,6 +94,8 @@
   let lg = 0;
   // Frames the next RUN call is for: 2 when the game is behind, else 1.
   let bn = 1;
+  // 1 when sound is on in Settings and its buffers didn't fit.
+  let nx = 0;
   // For the pause menu, when the native core didn't fit in flash.
   let cw = '';
   // Pause menu row and its message line.
@@ -200,6 +207,7 @@
       T[12] = S.k ? E.getAddressOf(S.k, true) : 0;
       T[48] = E.getAddressOf(S.m, true);
       T[52] = ab ? E.getAddressOf(ab, true) : 0;
+      T[56] = E.getAddressOf(pl, true);
     }
   }
 
@@ -214,7 +222,7 @@
       E.getAddressOf(S!.c, true) != T[3]
     )
       ref();
-    return nat!(o, ta, 56);
+    return nat!(o, ta, 57);
   }
 
   // Makes a whole .TMP the save. The old save waits in .BAK and is only
@@ -535,15 +543,24 @@
   // figure.
   function son(): void {
     ab = ar = undefined;
-    // The two longer buffers are only made for a game that's loaded with
-    // sound on. Switched on from the pause menu of one that wasn't, sound
-    // waits for the next game: without them it broke up on a real device.
+    // The two longer buffers are made at the start for a game that's loaded
+    // with sound on. Switched on from the pause menu of one that wasn't,
+    // they're made here, out of the blocks that are kept free, as long as
+    // about 880 stay free afterwards (4,940 bytes over flat()'s own 500
+    // blocks): fewer than that has run a real device out of memory. If
+    // they don't fit, sound waits for the next game: without them it broke
+    // up on a real device.
+    if (app.sn && S!.a && S!.e) {
+      if (!S!.y) S!.y = flat(1072, 6548);
+      if (S!.y && !S!.x) S!.x = flat(1608, 4940);
+    }
     if (app.sn && S!.a && S!.e && S!.y && S!.x) {
       Pip.audioStop();
       aq = Pip.audioGetFree();
       ab = S!.a;
       ar = [ab, S!.y, S!.x];
     }
+    nx = app.sn && !ab ? 1 : 0;
     T[52] = ab ? E.getAddressOf(ab, true) : 0;
     T[53] = T[52] ? 536 : 0;
     T[55] = 268;
@@ -579,13 +596,18 @@
       sq++;
     }
     sk = k;
-    // A game that's behind runs two frames in the next call, and their
-    // sound shares one buffer: two frames' worth with 1,200 samples
-    // waiting, three frames' worth (half as long again) with 400. With
-    // fewer it's back to a frame a call, stretched to three times.
+    // The next call runs two frames, and their sound shares one buffer:
+    // two frames' worth with 1,200 samples waiting, three frames' worth
+    // (half as long again) with 400. With fewer it's back to a frame a
+    // call, stretched to three times. A call costs about 9 ms of JavaScript
+    // on a real device whatever it does (a loop step alone takes 87 us),
+    // so a game that's on time runs in pairs as well: tick() waits until
+    // both frames are due. Three frames a call was tried and was slower:
+    // the buffer it needs took four pages from the ROM cache, and Pokemon
+    // Red's menu went from no misses to 17 a second.
     k = aq - k;
-    bn = k >= 400 && tn + 0.0167 <= getTime() ? 2 : 1;
-    ab = ar![bn > 1 ? (k < 1200 ? 2 : 1) : E.clip(2 - ((k / 800) | 0), 0, 2)];
+    bn = k < 400 ? 1 : 2;
+    ab = ar![bn < 2 ? 2 : k < 1200 ? 2 : 1];
     T[52] = E.getAddressOf(ab, true);
     T[53] = ab.length;
     T[55] = ab.length >> 1;
@@ -652,7 +674,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R18' +
+          ' R20' +
           app.w,
         240,
         260,
@@ -673,7 +695,7 @@
           mr.toFixed(0) +
           ' FILL ' +
           mf.toFixed(0) +
-          ' BLIT ' +
+          (T[56] ? ' DRAW ' : ' BLIT ') +
           mb.toFixed(0),
         240,
         279,
@@ -684,7 +706,7 @@
           cw ||
           (ab
             ? sst()
-            : app.sn
+            : nx
               ? 'SOUND STARTS WITH THE NEXT GAME YOU LOAD.'
               : app.e.slice(0, 50)),
         240,
@@ -829,7 +851,7 @@
     if (!on) return;
     // Too far behind to catch up. Carry on from now.
     if (tn < t - 0.1) tn = t;
-    while (on && tn <= t && getTime() - t < 0.03) {
+    while (on && tn + (bn - 1) * 0.0167 <= t && getTime() - t < 0.03) {
       if (nf) {
         // One frame of input. A clear bit is a pressed button.
         nf = 0;
@@ -858,15 +880,24 @@
         // the screen is about to be flushed: 20 times a second with the
         // game on time, else 14, 10 or 8 by the performance setting, and
         // less often still with sound on. A drawn frame takes about 30 ms,
-        // so it starts that long before the flush is due. LOW POWER
-        // interlaces as well (bit 1). Bit 4 is a second frame in the same
-        // call, run first and never drawn: a call costs about 4 ms of
-        // JavaScript whatever it does, which is a quarter of a frame.
+        // so it starts that long before the flush is due. With the core
+        // writing to the display there's no flush to wait for: every other
+        // frame is drawn with the game on time, else 14, 9 or 7 a second.
+        // LOW POWER interlaces as well (bit 1). Bits 4 and 5 are more frames in the same
+        // call, run first and never drawn: a call costs about 9 ms of
+        // JavaScript whatever it does, which is half a frame.
         T[22] =
-          (bn > 1 ? 16 : 0) |
+          ((bn - 1) << 4) |
           (app.pm > 1 ? 2 : 0) |
           (fd ||
-          getTime() - lf < (lg ? 0.04 + app.pm * 0.03 + (ab ? 0.03 : 0) : 0.035)
+          getTime() - lf <
+            (T[56]
+              ? lg
+                ? 0.07 + app.pm * 0.04
+                : 0.03
+              : lg
+                ? 0.04 + app.pm * 0.03 + (ab ? 0.03 : 0)
+                : 0.035)
             ? 4
             : 0);
       }
@@ -884,16 +915,16 @@
       // over a stretch of Pokemon Red under the ARM emulator). So frames
       // came back as two calls and counted twice: a real device showed 41
       // calls a second for 21 frames, and the game was held to half speed.
-      if (rc > 0) tn += rc > 1 || T[22] & 16 ? 0.0335 : 0.016743;
+      if (rc > 0) tn += rc > 1 ? 0.0335 : 0.016743 * (1 + (T[22] >> 4));
       if (rc > 0) {
         nf = 1;
         if (T[54]) {
           k = getTime();
           snd();
           ts += getTime() - k;
-        } else bn = !ab && tn + 0.0167 <= getTime() ? 2 : 1;
+        } else bn = ab ? 1 : 2;
         if (rc == 1) {
-          fc += T[22] & 16 ? 2 : 1;
+          fc += 1 + (T[22] >> 4);
           // A frame the core didn't draw isn't worth a flush.
           if (!(T[22] & 4)) fd = 1;
         }
@@ -906,18 +937,23 @@
         if (!swap()) fail(5, 'RAM BANK ' + T[45]);
       } else fail(rc || -14, 'PC 0x' + T[40].toString(16));
     }
-    lg = tn <= getTime() ? 1 : 0;
+    // Behind is a frame late with this tick's frames done. In pairs the
+    // next frame is always nearly due by now.
+    lg = tn + (bn - 1) * 0.0167 <= getTime() ? 1 : 0;
     // My own flush, as soon as the core has drawn a frame. How often that
     // is was decided when the frame started.
     if (on && fd) {
       fd = 0;
       lf = getTime();
-      Pip.blitScreen(h, Pip.blitOptions);
-      tb += getTime() - lf;
+      // Nothing to send when the core put the lines on the display itself.
+      if (!T[56]) {
+        Pip.blitScreen(h, Pip.blitOptions);
+        tb += getTime() - lf;
+      }
       nb++;
     }
     if (t - ft >= 1) {
-      mb = nb ? (tb / nb) * 1000 : 0;
+      mb = T[56] ? nb : nb ? (tb / nb) * 1000 : 0;
       tb = nb = 0;
       fps = (fc - f0) / (t - ft);
       pr = nr;
@@ -938,6 +974,42 @@
   function auto(): void {
     if (on && (T[47] || sd) && !flush()) fail(5, rom.s + '.SAV');
     mv = 1;
+  }
+
+  // The display colours, by the firmware's own generatePalette() maths on
+  // the theme colour (the OS has no getter): grey levels 0, 5, 10 and 15,
+  // with odd rows a little darker.
+  function tint(): void {
+    const t = (Pip.settings.theme as number) || 1244958;
+    const r = ((t >> 16) & 255) / 255;
+    const g = ((t >> 8) & 255) / 255;
+    const b = (t & 255) / 255;
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    const hue = !d
+      ? 0
+      : mx == r
+        ? ((g - b) / d + (g < b ? 6 : 0)) / 6
+        : mx == g
+          ? ((b - r) / d + 2) / 6
+          : ((r - g) / d + 4) / 6;
+    let k = 0;
+    let s = 0;
+    for (k = 0; k < 4; k++) {
+      s = (1100 * k) >> 4;
+      pl[k] = E.HSBtoRGB(
+        hue,
+        (mx ? d / mx : 0) * (1 - Math.max(0, (k * 5 - 8) / 50)),
+        ((24 + s) / 255) * E.clip(mx, 0.03, 1),
+        16,
+      );
+      pl[k + 4] = E.HSBtoRGB(
+        hue,
+        (mx ? d / mx : 0) * (1 - Math.max(0, (k * 5 - 8) / 50)),
+        ((18 + ((3 * s) >> 2)) / 255) * E.clip(mx, 0.03, 1),
+        16,
+      );
+    }
   }
 
   // Session setup. Runs once from a timeout so the scene is in place first.
@@ -982,14 +1054,14 @@
             )
       ) as AtomicGBNative;
       app.p(2);
-      T = new Int32Array(56);
+      T = new Int32Array(57);
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       // QUERY. The buffer sizes come from the core, not from constants.
       rc = go(0);
       if (rc < 0) return fail(rc);
       // An older ATOMICGB.BIN left on the card answers a lower number. One
       // ran on a real device with no sound and nothing to say why.
-      if (T[24] != 5 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
+      if (T[24] != 6 || T[27] != 57) return fail(2, 'ABI ' + T[24]);
       while (rom.n >> q > 2048) q++;
       S = {
         s: flat((T[25] + 3) & ~3, 0)!,
@@ -1079,7 +1151,7 @@
       }
       if (!rf) return fail(7, rom.f);
       T.set([
-        5,
+        6,
         E.getAddressOf(S.s, true),
         S.s.length,
         E.getAddressOf(S.c, true),
@@ -1106,6 +1178,8 @@
       ]);
       T[48] = E.getAddressOf(S.m, true);
       T[49] = S.m.length;
+      tint();
+      T[56] = E.getAddressOf(pl, true);
       son();
       if (!T[14]) return fail(9, 'SCREEN');
       // A zero address means the buffer isn't one flat block after all.

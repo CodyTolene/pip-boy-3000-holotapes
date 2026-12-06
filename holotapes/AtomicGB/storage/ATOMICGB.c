@@ -227,7 +227,12 @@
  *                         More than AUD_SAMPLES stretches the frame's sound
  *                         in time at the same pitch, for a game that's
  *                         running slower than a real one
- *   55                reserved, untouched
+ *   56 T_PAL          IN  0, or the address (2-byte aligned) of eight RGB565
+ *                         colours: shades 0 (black) to 3 for even screen
+ *                         rows, then for odd ones. With it set, a drawn
+ *                         line is written straight to the display at
+ *                         T_LCD_X, T_LCD_Y (at most 160, 32) and the buffer
+ *                         at T_LCD is left alone
  *
  * Sound. The four Game Boy channels are emulated in the platform layer (no
  * external library). Register writes take effect at once, and the samples for
@@ -308,8 +313,8 @@
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
 
-#define ATOMICGB_ABI 5
-#define ATOMICGB_TABLE_WORDS 56
+#define ATOMICGB_ABI 6
+#define ATOMICGB_TABLE_WORDS 57
 #define ATOMICGB_HALT_DEFAULT 4096
 #define ATOMICGB_HALT_STEP 4096
 #define ATOMICGB_MIN_SLOTS 4
@@ -397,6 +402,7 @@
 #define T_AUD_CAP 53
 #define T_AUD_N 54
 #define T_AUD_WANT 55
+#define T_PAL 56
 
 /* Ops. */
 #define OP_QUERY 0
@@ -533,6 +539,11 @@ struct atomicgb_ctx {
   uint8_t *lcd;
   uint32_t lcd_rb;
   uint32_t lcd_off; /* byte offset of the window's first byte */
+  /* Set for lines that go straight to the display: eight RGB565 colours,
+   * shades 0 to 3 for even screen rows then for odd ones, and where the
+   * picture's top left corner is on the screen. */
+  const uint16_t *pal;
+  uint16_t lx, ly;
   void *jb;         /* the jump buffer on op_run's frame, only while it runs */
   /* Per run. */
   uint32_t cycles;
@@ -543,15 +554,20 @@ struct atomicgb_ctx {
   /* What one instruction may change before it can miss. See README. */
   uint32_t sn_reg[3];
   uint8_t sn_bits, sn_if, sn_ie;
-  /* 0 when only the registers were taken: see agb_rollback. */
+  /* 1 when the step took them. 2 when the fast loop is running, which keeps
+   * the registers as they were when the instruction began and has nothing
+   * to put back: see agb_rollback. */
   uint8_t sn_full;
+  /* Instructions the fast loop has finished and not yet added to insns. It
+   * is only read when a miss jumps out of the loop. */
+  uint32_t fn;
   /* Cycles the timers and the screen haven't been told about yet. slack0
    * is how many could pass, when it was last worked out, before the next
    * thing one of them does (0 is not worked out), and slack is how many of
    * those are left. See PEANUT_GB_TICK. */
   int32_t slack0, slack;
-  /* The two limits of a call, for the loop inside the step: all ones for
-   * no limit. A fault sets lim_c to 0, which ends that loop. */
+  /* The two limits of a call, which agb_slack keeps the fast loop inside:
+   * all ones for no limit. A fault sets lim_c to 0. */
   uint32_t lim_i, lim_c;
   /* The program counters whose opcodes are in the page rom_fetch used
    * last: the first of them, how many, and where the first one's byte is.
@@ -559,6 +575,12 @@ struct atomicgb_ctx {
    * fetched the long way. See agb_fetch. */
   uint32_t f_lo, f_len, f_slot;
   const uint8_t *f_ptr;
+  /* For each page of the cartridge's 32 KiB that a window has been on in
+   * this call, where address 0 would be in the cache if the page went that
+   * far, so the fast loop can go back to it without looking it up. 0 is
+   * not known. The half above 0x4000 is forgotten when the cartridge's
+   * bank registers are written. Pages under 256 bytes don't use it. */
+  uintptr_t wp[128];
   uint32_t slowf;
   /* A run of more than one frame: set while one is part way through (a
    * miss came back in the middle), the frames still to run after the one
@@ -605,7 +627,7 @@ static void agb_slack(struct gb_s *gb, struct atomicgb_ctx *c);
 static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c);
 #define PEANUT_GB_TICK(gb, cyc)                                                \
   {                                                                            \
-    struct atomicgb_ctx *atomicgb_c = (struct atomicgb_ctx *)(gb)->direct.priv;\
+    struct atomicgb_ctx *atomicgb_c = (struct atomicgb_ctx *)(gb)->direct.priv; \
     int32_t atomicgb_s = atomicgb_c->slack - (int32_t)(cyc);                   \
     /* Slack left over is never with the CPU halted: HALT hands it over    */  \
     /* first (PEANUT_GB_IO), and it stays at 0 for as long as the halt     */  \
@@ -619,33 +641,25 @@ static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c);
         atomicgb_s = atomicgb_c->slack - (int32_t)(cyc);                       \
       }                                                                        \
     }                                                                          \
-    atomicgb_c->cycles += (cyc);                                               \
     if (atomicgb_s > 0) {                                                      \
+      /* Held back: agb_sync counts them when it hands them over. */           \
       atomicgb_c->slack = atomicgb_s;                                          \
-      /* The next instruction, without leaving the step: see agb_loop. */      \
-      if (atomicgb_c->insns + 1u < atomicgb_c->lim_i &&                        \
-          atomicgb_c->cycles < atomicgb_c->lim_c &&                            \
-          !((gb)->gb_ime && ((gb)->hram_io[IO_IF] & (gb)->hram_io[IO_IE] &     \
-                             ANY_INTR))) {                                     \
-        atomicgb_c->insns++;                                                   \
-        AGB_COPY(atomicgb_c->sn_reg, &(gb)->cpu_reg, sizeof (gb)->cpu_reg);    \
-        atomicgb_c->sn_full = 0;                                               \
-        goto agb_again;                                                        \
-      }                                                                        \
       break;                                                                   \
     }                                                                          \
+    atomicgb_c->cycles += (cyc);                                               \
     agb_sync((gb), atomicgb_c);                                                \
   }
 /* The opcode itself, which is one read in two. Out of the cartridge it
  * skips the address decoding and the two calls every other read makes. */
 static __inline uint8_t agb_fetch(struct gb_s *gb);
-#define PEANUT_GB_FETCH(gb, op) agb_again: (op) = agb_fetch(gb)
+static void agb_unwin(struct atomicgb_ctx *c, uint32_t from);
+#define PEANUT_GB_FETCH(gb, op) (op) = agb_fetch(gb)
 /* A write below 0x8000 is to the cartridge's bank registers, and the
  * program counters agb_fetch knows about may be another bank's now. */
 #define PEANUT_GB_WRITE(gb, addr)                                              \
   do {                                                                         \
     if ((addr) < 0x8000u)                                                      \
-      ((struct atomicgb_ctx *)(gb)->direct.priv)->f_len = 0;                   \
+      agb_unwin((struct atomicgb_ctx *)(gb)->direct.priv, 0x4000u);            \
   } while (0)
 #define PEANUT_GB_IO(gb, addr)                                                 \
   do {                                                                         \
@@ -693,6 +707,24 @@ static uint8_t agb_apu_read(struct gb_s *gb, uint16_t addr);
 static void agb_apu_write(struct gb_s *gb, uint16_t addr, uint8_t val);
 #define audio_read(addr) agb_apu_read(gb, (uint16_t)(addr))
 #define audio_write(addr, val) agb_apu_write(gb, (uint16_t)(addr), (uint8_t)(val))
+
+/*
+ * The step is what the fast loop leaves, about one instruction in ten, and
+ * the reset is once a game. Built for size they give the image the room the
+ * fast loop takes, inside the 28 KiB it has in flash. Nothing else changes:
+ * these only say how to compile what the header defines.
+ */
+#if defined(__clang__) && !defined(HOST)
+#define AGB_SMALL __attribute__((minsize))
+#define AGB_SMALL_NI __attribute__((minsize, noinline))
+struct gb_s;
+void __gb_step_cpu(struct gb_s *gb) AGB_SMALL;
+uint8_t __gb_execute_cb(struct gb_s *gb) AGB_SMALL;
+void gb_reset(struct gb_s *gb) AGB_SMALL;
+#else
+#define AGB_SMALL
+#define AGB_SMALL_NI
+#endif
 
 #include "../native/vendor/peanut_gb.h"
 
@@ -776,7 +808,7 @@ static __inline uint32_t slot_of(struct atomicgb_ctx *c, uint32_t page) {
  * earlier are the most recently left ones, so the oldest stamp is never one of
  * them as long as there are the minimum number of slots.
  */
-static void rom_claim(struct atomicgb_ctx *c, uint32_t page) {
+AGB_SMALL static void rom_claim(struct atomicgb_ctx *c, uint32_t page) {
   uint32_t i, best = SLOT_NONE, age, best_age = 0, old;
   for (i = 0; i < c->slots && best == SLOT_NONE; i++)
     if (c->tags[i] < 0 || (uint32_t)c->tags[i] >= c->npages) best = i;
@@ -906,12 +938,60 @@ static void cb_error(struct gb_s *gb, const enum gb_error_e e,
  * shade b gives colour (3-a) twice then colour (3-b) twice, which is
  * (3-a)*0x50 + (3-b)*0x05.
  */
+/*
+ * The display itself. The Pip-Boy's LCD is on the STM32's FSMC bus, 16 bits
+ * wide: a write to 0x60000000 is a command and one to 0x60020000 is data
+ * (Espruino's lcd_fsmc.c, with RS on PD11). Both controllers the firmware
+ * knows, the ILI9341 and the ST7796, take the same three commands: 0x2A and
+ * 0x2B set the columns and rows of a window and 0x2C starts a run of RGB565
+ * pixels that fills it. PipStream's PIPDEC.c draws this way on a real device.
+ * A host build has no display, so there the writes go nowhere.
+ */
+#if defined(HOST) || defined(_MSC_VER)
+static volatile uint16_t agb_host_lcd;
+#define AGB_CMDW(v) (agb_host_lcd = (uint16_t)(v))
+#define AGB_DATW(v) (agb_host_lcd = (uint16_t)(v))
+#else
+#define AGB_CMDW(v) (*(volatile uint16_t *)0x60000000u = (uint16_t)(v))
+#define AGB_DATW(v) (*(volatile uint16_t *)0x60020000u = (uint16_t)(v))
+#endif
+
+/*
+ * One Game Boy line straight to the display: a window of two screen rows,
+ * then each shade twice across, for the even row and again for the odd one
+ * in its own colours. 11 writes for the window and 640 pixels.
+ */
+static void lcd_direct(struct atomicgb_ctx *c, const uint8_t *px,
+                       uint32_t line) {
+  uint32_t x = c->lx, y = c->ly + line * 2u, r, i;
+  AGB_CMDW(0x2A);
+  AGB_DATW(x >> 8); AGB_DATW(x & 255u);
+  AGB_DATW((x + 319u) >> 8); AGB_DATW((x + 319u) & 255u);
+  AGB_CMDW(0x2B);
+  AGB_DATW(y >> 8); AGB_DATW(y & 255u);
+  AGB_DATW((y + 1u) >> 8); AGB_DATW((y + 1u) & 255u);
+  AGB_CMDW(0x2C);
+  for (r = 0; r < 2; r++) {
+    /* Shade 0 is the lightest, colour 3. */
+    const uint16_t *p = c->pal + ((((y + r) & 1u) << 2) | 3u);
+    for (i = 0; i < 160; i++) {
+      uint16_t v = *(p - (px[i] & 3u));
+      AGB_DATW(v);
+      AGB_DATW(v);
+    }
+  }
+}
+
 static void cb_lcd_line(struct gb_s *gb, const uint8_t *px,
                         const uint_fast8_t line) {
   struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
   uint8_t *d;
   uint32_t i;
   if (line >= 144) return;
+  if (c->pal) {
+    lcd_direct(c, px, line);
+    return;
+  }
   d = c->lcd + c->lcd_off + (uint32_t)line * 2u * c->lcd_rb;
   for (i = 0; i < 80; i++)
     d[i] = (uint8_t)((3u - (px[2 * i] & 3u)) * 0x50u +
@@ -1076,8 +1156,9 @@ static void agb_apu_periods(struct gb_s *gb, uint32_t *per) {
  * a plain one, which slowed the game further, which stretched the sound
  * further. It now makes the same number of samples as a plain one and
  * repeats them. */
-static void agb_apu_render(struct gb_s *gb, struct agb_apu *a, int16_t *out,
-                           uint32_t cnt, uint32_t dup) {
+AGB_SMALL_NI static void agb_apu_render(struct gb_s *gb, struct agb_apu *a,
+                                        int16_t *out, uint32_t cnt,
+                                        uint32_t dup) {
   const uint32_t st = AUD_STEP * dup, th = 8192u << 8;
   uint32_t i, j, m, n, pan, master, per[4];
   int32_t sp;
@@ -1322,7 +1403,7 @@ static void install(struct geom *g, const int32_t *t, unsigned needs) {
     c->mru_page = 0xFFFFFFFFu;
     c->mru_slot = SLOT_NONE;
     c->f_slot = SLOT_NONE;
-    c->f_len = 0;
+    agb_unwin(c, 0);
     c->mru_base = 0;
     c->jb = 0;
   }
@@ -1330,6 +1411,15 @@ static void install(struct geom *g, const int32_t *t, unsigned needs) {
     c->lcd = g->lcd;
     c->lcd_rb = g->lcd_rb;
     c->lcd_off = (g->lcd_y * g->lcd_rb) + g->lcd_x / 4u;
+    /* A palette means the display, at the same place on the screen. Without
+     * one that passes the checks the lines go to the buffer. */
+    c->pal = 0;
+    if (W(T_PAL) && span_ok(W(T_PAL), 16, 16, 2) && g->lcd_x <= 160u &&
+        g->lcd_y <= 32u) {
+      c->pal = (const uint16_t *)(uintptr_t)W(T_PAL);
+      c->lx = (uint16_t)g->lcd_x;
+      c->ly = (uint16_t)g->lcd_y;
+    }
     gb->display.lcd_draw_line = cb_lcd_line;
   }
   gb->gb_rom_read = cb_rom_read;
@@ -1407,7 +1497,7 @@ static int rom_ensure(int32_t *t, struct atomicgb_ctx *c, uint32_t page) {
 
 /* ---------- ops ---------- */
 
-static int op_cache_reset(int32_t *t, struct geom *g) {
+AGB_SMALL static int op_cache_reset(int32_t *t, struct geom *g) {
   struct atomicgb_ctx *c = g->c;
   uint32_t i;
   memset(g->gb, 0, sizeof *g->gb);
@@ -1425,7 +1515,7 @@ static int op_cache_reset(int32_t *t, struct geom *g) {
   return ST_OK;
 }
 
-static int op_init(int32_t *t, struct geom *g) {
+AGB_SMALL static int op_init(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
   uint32_t len = g->rom_len, type, code, need, declared, sum, i, rc;
@@ -1516,17 +1606,17 @@ static int op_init(int32_t *t, struct geom *g) {
  * pass. Like mru_slot it's stamped when it's left, and rom_claim never
  * gives it away.
  */
-static uint8_t agb_fetch_slow(struct gb_s *gb, struct atomicgb_ctx *c,
-                              uint32_t pc) {
+/* Points the window at pc's page. 0: pc isn't in the cartridge. 1: done.
+ * 2: the page isn't in the cache, or is past the end of the ROM, and *offp
+ * is where in the ROM it is. */
+static int agb_window(struct gb_s *gb, struct atomicgb_ctx *c, uint32_t pc,
+                      uint32_t *offp) {
   uint32_t off, lo, hi, b;
-  uint8_t v;
-  c->slowf++;
   /* The cartridge is 0x0000 to 0x7FFF, less the first 0x100 while the boot
    * ROM is mapped over them (it's never mapped again once it's gone). The
-   * rest is RAM. What isn't the cartridge goes through __gb_read. The
-   * offset is the one __gb_read works out. */
+   * rest is RAM. The offset is the one __gb_read works out. */
   b = gb->hram_io[IO_BOOT] ? 0u : 0x0100u;
-  if (pc >= 0x8000u || pc < b) return __gb_read(gb, (uint16_t)pc);
+  if (pc >= 0x8000u || pc < b) return 0;
   off = pc;
   if (pc >= 0x4000u)
     off += ((gb->mbc == 1 && gb->cart_mode_select
@@ -1534,17 +1624,15 @@ static uint8_t agb_fetch_slow(struct gb_s *gb, struct atomicgb_ctx *c,
                  : (uint32_t)gb->selected_rom_bank) -
             1u) *
            ROM_BANK_SIZE;
+  *offp = off;
   hi = off >> c->shift;
   lo = hi < c->npages ? slot_of(c, hi) : SLOT_NONE;
-  /* Not in the cache, or past the end of the ROM: rom_fetch deals with
-   * both, and doesn't come back from the first. */
-  if (lo == SLOT_NONE) return rom_fetch(c, off);
+  if (lo == SLOT_NONE) return 2;
   /* Leaving a page stamps it, as it does in rom_slow. */
   if (c->f_slot < c->slots && c->f_slot != lo) c->stamps[c->f_slot] = ++c->clock;
   c->f_slot = lo;
   c->hits++;
   c->f_ptr = c->rom_data + (lo << c->shift);
-  v = c->f_ptr[off & c->mask];
   lo = pc - (off & c->mask);
   hi = lo + c->mask + 1u;
   if (pc >= 0x4000u) b = 0x4000u;
@@ -1554,7 +1642,47 @@ static uint8_t agb_fetch_slow(struct gb_s *gb, struct atomicgb_ctx *c,
   c->f_lo = lo;
   c->f_len = hi - lo;
   c->f_ptr += (off & c->mask) - (pc - lo);
-  return v;
+  /* A whole page: agb_page can come back to it. */
+  if (c->f_len == c->mask + 1u && c->shift >= 8u)
+    c->wp[pc >> c->shift] = (uintptr_t)c->f_ptr - lo;
+  return 1;
+}
+
+/* Forgets the window and the pages from this address up. */
+static void agb_unwin(struct atomicgb_ctx *c, uint32_t from) {
+  uint32_t i;
+  c->f_len = 0;
+  if (c->shift >= 8u)
+    for (i = from >> c->shift; i < (0x8000u >> c->shift); i++) c->wp[i] = 0;
+}
+
+/* The window onto a page it has been on before in this call: 0 if it
+ * hasn't. Everything agb_window worked out then still holds. */
+static int agb_page(struct atomicgb_ctx *c, uint32_t pc) {
+  uintptr_t e;
+  if (pc >= 0x8000u || c->shift < 8u) return 0;
+  e = c->wp[pc >> c->shift];
+  if (!e) return 0;
+  if (c->f_slot < c->slots) c->stamps[c->f_slot] = ++c->clock;
+  c->f_lo = pc & ~c->mask;
+  c->f_len = c->mask + 1u;
+  c->f_ptr = (const uint8_t *)(e + c->f_lo);
+  c->f_slot = (uint32_t)(c->f_ptr - c->rom_data) >> c->shift;
+  return 1;
+}
+
+static uint8_t agb_fetch_slow(struct gb_s *gb, struct atomicgb_ctx *c,
+                              uint32_t pc) {
+  uint32_t off = 0;
+  int k;
+  c->slowf++;
+  k = agb_window(gb, c, pc, &off);
+  if (k == 1) return c->f_ptr[pc - c->f_lo];
+  /* What isn't the cartridge goes through __gb_read. Not in the cache, or
+   * past the end of the ROM: rom_fetch deals with both, and doesn't come
+   * back from the first. */
+  if (k == 0) return __gb_read(gb, (uint16_t)pc);
+  return rom_fetch(c, off);
 }
 
 static __inline uint8_t agb_fetch(struct gb_s *gb) {
@@ -1574,7 +1702,16 @@ static void agb_slack(struct gb_s *gb, struct atomicgb_ctx *c) {
   if (!(gb->hram_io[IO_LCDC] & LCDC_ENABLE)) {
     s = (int32_t)LCD_FRAME_CYCLES - (int32_t)gb->counter.lcd_off_count;
   } else {
+    /* Two of a line's three changes of mode can be ones nothing sees
+     * happen: drawing starts and no line is being drawn, drawing ends and
+     * the game hasn't asked for that interrupt. Those aren't waited for.
+     * agb_sync makes them, late, before anything can read the mode. */
     k = gb->hram_io[IO_STAT] & STAT_MODE;
+    if (k == IO_STAT_MODE_OAM_SCAN && !gb->display.lcd_draw_line)
+      k = IO_STAT_MODE_LCD_DRAW;
+    if (k == IO_STAT_MODE_LCD_DRAW &&
+        !(gb->hram_io[IO_STAT] & STAT_MODE_0_INTR))
+      k = IO_STAT_MODE_HBLANK;
     s = (k == IO_STAT_MODE_OAM_SCAN   ? (int32_t)LCD_MODE2_OAM_SCAN_END
          : k == IO_STAT_MODE_LCD_DRAW ? (int32_t)LCD_MODE3_LCD_DRAW_END
                                       : (int32_t)LCD_LINE_CYCLES) -
@@ -1598,6 +1735,20 @@ static void agb_slack(struct gb_s *gb, struct atomicgb_ctx *c) {
     if (k < s) s = k;
   }
   if (s < 0) s = 0;
+  /* Peanut-GB's counters are uint_fast16_t, which is 16 bits here: with the
+   * screen off and the slowest timer, more than they hold could be due. */
+  if (s > 0xF000) s = 0xF000;
+  /* The call's two limits. No instruction is shorter than four cycles, so
+   * this many cycles can't hold more instructions than are left less one,
+   * and the last one of a call is always the step's. */
+  if (c->lim_c != ~0u) {
+    uint32_t r = c->lim_c > c->cycles ? c->lim_c - c->cycles : 0u;
+    if (r < (uint32_t)s) s = (int32_t)r;
+  }
+  if (c->lim_i != ~0u) {
+    uint32_t r = c->lim_i > c->insns + 1u ? c->lim_i - c->insns - 1u : 0u;
+    if (r < ((uint32_t)s >> 2)) s = (int32_t)(r << 2);
+  }
   c->slack0 = c->slack = s;
 }
 
@@ -1609,6 +1760,7 @@ static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c) {
   uint32_t d = (uint32_t)(c->slack0 - c->slack), p;
   c->slack0 = c->slack = 0;
   if (!d) return;
+  c->cycles += d;
   gb->counter.div_count += d;
   while (gb->counter.div_count >= DIV_CYCLES) {
     gb->hram_io[IO_DIV]++;
@@ -1628,10 +1780,21 @@ static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c) {
       }
     }
   }
-  if (gb->hram_io[IO_LCDC] & LCDC_ENABLE)
+  if (gb->hram_io[IO_LCDC] & LCDC_ENABLE) {
     gb->counter.lcd_count += d;
-  else
+    /* The changes of mode agb_slack didn't wait for. Had it waited, the
+     * count would still be short of them here. */
+    p = gb->hram_io[IO_STAT];
+    if ((p & STAT_MODE) == IO_STAT_MODE_OAM_SCAN &&
+        gb->counter.lcd_count >= LCD_MODE2_OAM_SCAN_END)
+      p = (p & ~(uint32_t)STAT_MODE) | IO_STAT_MODE_LCD_DRAW;
+    if ((p & STAT_MODE) == IO_STAT_MODE_LCD_DRAW &&
+        gb->counter.lcd_count >= LCD_MODE3_LCD_DRAW_END)
+      p = (p & ~(uint32_t)STAT_MODE) | IO_STAT_MODE_HBLANK;
+    gb->hram_io[IO_STAT] = (uint8_t)p;
+  } else {
     gb->counter.lcd_off_count += d;
+  }
 }
 
 /*
@@ -1651,19 +1814,647 @@ static __inline void agb_snapshot(struct gb_s *gb, struct atomicgb_ctx *c) {
 }
 
 static void agb_rollback(struct gb_s *gb, struct atomicgb_ctx *c) {
+  if (c->sn_full == 2) return;
   AGB_COPY(&gb->cpu_reg, c->sn_reg, sizeof gb->cpu_reg);
-  /* An instruction that began inside the step (PEANUT_GB_TICK) only had
-   * its registers taken. It began with the CPU running and no interrupt
-   * to enter, and no instruction changes halt, IME, IF or IE and then
-   * reads the cartridge or touches cart RAM: the ones that change them
-   * (HALT, DI, EI, RETI, a write to IF or IE, a read or write of an I/O
-   * register that brings the timer up to date) do it after their last
-   * access that can miss. So those four are still what they were. */
-  if (!c->sn_full) return;
   gb->gb_halt = c->sn_bits & 1u;
   gb->gb_ime = (c->sn_bits >> 1) & 1u;
   gb->hram_io[IO_IF] = c->sn_if;
   gb->hram_io[IO_IE] = c->sn_ie;
+}
+
+/*
+ * The fast loop. Peanut-GB's step spends more on the bookkeeping around an
+ * instruction than on the instruction: about ninety ARM instructions of the
+ * hundred and twenty a Game Boy one cost went on finding the opcode, the
+ * registers in memory, the address decoding of every read and write, and
+ * leaving and entering the step. This runs the ordinary instructions with
+ * the program counter, the cycles left and the window of opcodes in
+ * registers, and with RAM and high RAM read and written where they are.
+ *
+ * It is an accelerator in front of the step and not a replacement for it.
+ * It leaves an instruction to the step, untouched, when
+ *   - the cycles held back wouldn't outlast it (the timers or the screen
+ *     are due, or one of the call's limits is),
+ *   - it reads or writes an I/O register, IE or the cartridge's clock, which
+ *     bring the timers up to date first,
+ *   - it is HALT, STOP, DI, EI, RETI, DAA, LD (nn),SP or not an instruction,
+ *   - its bytes aren't all in the window (the program counter is in RAM, or
+ *     within two bytes of the end of a page, or the page isn't loaded).
+ * So nothing here halts, enters an interrupt, changes IME, IF or IE or moves
+ * a timer, and the CPU isn't halted and has no interrupt to enter when it
+ * starts. The step then runs that one instruction as it always has.
+ *
+ * A read or a write that can miss (the cartridge, cart RAM) jumps out of
+ * here as it does out of the step. Nothing is put back when it does, so an
+ * instruction changes no register before its last read or write, and the
+ * program counter in memory is the instruction's own until it is over.
+ * Running it again from the top is then the same as running it once.
+ */
+#define AGB_FZ 0x80u
+#define AGB_FN 0x40u
+#define AGB_FH 0x20u
+#define AGB_FC 0x10u
+/* Where each register is in Peanut-GB's cpu_reg. */
+#define AGB_RF 0
+#define AGB_RA 1
+#define AGB_RC 2
+#define AGB_RB 3
+#define AGB_RE 4
+#define AGB_RD_ 5
+#define AGB_RL 6
+#define AGB_RH 7
+typedef char agb_reg_layout[
+    (offsetof(struct cpu_registers_s, a) == 1 &&
+     offsetof(struct cpu_registers_s, bc) == 2 &&
+     offsetof(struct cpu_registers_s, de) == 4 &&
+     offsetof(struct cpu_registers_s, hl) == 6 &&
+     offsetof(struct cpu_registers_s, sp) == 8 &&
+     offsetof(struct cpu_registers_s, pc) == 10 && PEANUT_GB_IS_LITTLE_ENDIAN)
+        ? 1
+        : -1];
+
+/* A read the loop can't do in place. -1 leaves the instruction to the
+ * step. Nothing below 0xFF00 brings the timers up to date when it's read. */
+static int32_t agb_rd_slow(struct gb_s *gb, uint32_t a) {
+  if (a >= 0xFF00u) return -1;
+  return (int32_t)__gb_read(gb, (uint16_t)a);
+}
+
+/* The same for a write. 1 leaves the instruction to the step. */
+static int agb_wr_slow(struct gb_s *gb, uint32_t a, uint32_t v) {
+  if (a >= 0xFF00u || (a - 0xA000u < 0x2000u && gb->mbc == 3)) return 1;
+  __gb_write(gb, a, (uint8_t)v);
+  return 0;
+}
+
+/* The cycles left and the instructions done share a word, cycles on top:
+ * the loop has few registers to itself, and one subtraction ends an
+ * instruction. No slack is over 17 bits and no instruction is under four
+ * cycles, so neither runs into the other. */
+#define AGB_SN 15
+/* The same opcode for each of the eight operations or registers. */
+#define AGB_R8(x)                                                              \
+  case (x):                                                                    \
+  case (x) + 0x08:                                                             \
+  case (x) + 0x10:                                                             \
+  case (x) + 0x18:                                                             \
+  case (x) + 0x20:                                                             \
+  case (x) + 0x28:                                                             \
+  case (x) + 0x30:                                                             \
+  case (x) + 0x38
+/* The end of an instruction L bytes long that took C cycles, and of one
+ * that carries on at T. Not do/while: the continue is the loop's. */
+#define AGB_NEXT(L, C)                                                         \
+  {                                                                            \
+    ip += (L);                                                                 \
+    sn -= ((uint32_t)(C) << AGB_SN) - 1u;                                      \
+    continue;                                                                  \
+  }
+#define AGB_JUMP(T, C)                                                         \
+  {                                                                            \
+    ip = AGB_BASE() + (T);                                                        \
+    sn -= ((uint32_t)(C) << AGB_SN) - 1u;                                      \
+    continue;                                                                  \
+  }
+/* Where address 0 would be in the cache, if the window went that far. */
+#define AGB_BASE() (ilo - c->f_lo)
+#define AGB_PC() ((uint32_t)(ip - AGB_BASE()) & 0xFFFFu)
+/* What a miss finds in memory: see above. */
+#define AGB_COMMIT()                                                           \
+  (gb->cpu_reg.pc.reg = (uint16_t)(ip - AGB_BASE()),                           \
+   c->slack = (int32_t)(sn >> AGB_SN),                                         \
+   c->fn = sn & ((1u << AGB_SN) - 1u))
+#define AGB_WIN()                                                              \
+  (ilo = (uintptr_t)c->f_ptr, ilen = c->f_len > 2u ? c->f_len - 2u : 0u)
+#define AGB_RD(dst, addr)                                                      \
+  do {                                                                         \
+    uint32_t a_ = (addr);                                                      \
+    if (a_ - 0xC000u < 0x3E00u)                                                \
+      (dst) = wram[a_ & 0x1FFFu];                                              \
+    else if (a_ >= 0xFF80u)                                                    \
+      (dst) = hram[a_ - 0xFF00u];                                              \
+    else {                                                                     \
+      int32_t r_;                                                              \
+      AGB_COMMIT();                                                            \
+      r_ = agb_rd_slow(gb, a_);                                                \
+      if (r_ < 0) goto out;                                                    \
+      (dst) = (uint32_t)r_;                                                    \
+    }                                                                          \
+  } while (0)
+/* A write below 0x8000 can change the bank the window is in. */
+#define AGB_WR(addr, val)                                                      \
+  do {                                                                         \
+    uint32_t a_ = (addr);                                                      \
+    if (a_ - 0xC000u < 0x3E00u)                                                \
+      wram[a_ & 0x1FFFu] = (uint8_t)(val);                                     \
+    else if (a_ - 0xFF80u < 0x7Fu)                                             \
+      hram[a_ - 0xFF00u] = (uint8_t)(val);                                     \
+    else {                                                                     \
+      uint32_t p_ = AGB_PC();                                                  \
+      AGB_COMMIT();                                                            \
+      if (agb_wr_slow(gb, a_, (val)) || c->fault) goto out;                    \
+      AGB_WIN();                                                               \
+      ip = AGB_BASE() + p_;                                                       \
+    }                                                                          \
+  } while (0)
+/* NZ, Z, NC, C. */
+#define AGB_CC(k) ((((uint32_t)R[AGB_RF] >> ((k) & 2u ? 4 : 7)) ^ ~(k)) & 1u)
+/* INC r and, at the next opcode, DEC r. */
+#define AGB_INC(o, r)                                                          \
+  case (o):                                                                    \
+    v = (R[r] + 1u) & 0xFFu;                                                   \
+    R[r] = (uint8_t)v;                                                         \
+    R[AGB_RF] = (uint8_t)((R[AGB_RF] & AGB_FC) | (v & 0xFu ? 0u : AGB_FH) |    \
+                          (v ? 0u : AGB_FZ));                                  \
+    AGB_NEXT(1, 4)                                                             \
+  case (o) + 1:                                                                \
+    v = (R[r] - 1u) & 0xFFu;                                                   \
+    R[r] = (uint8_t)v;                                                         \
+    R[AGB_RF] = (uint8_t)((R[AGB_RF] & AGB_FC) | AGB_FN |                      \
+                          ((v & 0xFu) == 0xFu ? AGB_FH : 0u) |                 \
+                          (v ? 0u : AGB_FZ));                                  \
+    AGB_NEXT(1, 4)
+#define AGB_LD(o, d)                                                           \
+  case (o) + 0: R[d] = R[AGB_RB]; AGB_NEXT(1, 4)                               \
+  case (o) + 1: R[d] = R[AGB_RC]; AGB_NEXT(1, 4)                               \
+  case (o) + 2: R[d] = R[AGB_RD_]; AGB_NEXT(1, 4)                              \
+  case (o) + 3: R[d] = R[AGB_RE]; AGB_NEXT(1, 4)                               \
+  case (o) + 4: R[d] = R[AGB_RH]; AGB_NEXT(1, 4)                               \
+  case (o) + 5: R[d] = R[AGB_RL]; AGB_NEXT(1, 4)                               \
+  case (o) + 7: R[d] = R[AGB_RA]; AGB_NEXT(1, 4)
+
+static void agb_fast(struct gb_s *gb, struct atomicgb_ctx *c) {
+  /* The most cycles each opcode can take. */
+  static const uint8_t cmax[0x100] = {
+      4,  12, 8,  8,  4,  4,  8,  4,  20, 8,  8,  8, 4,  4,  8, 4,
+      4,  12, 8,  8,  4,  4,  8,  4,  12, 8,  8,  8, 4,  4,  8, 4,
+      12, 12, 8,  8,  4,  4,  8,  4,  12, 8,  8,  8, 4,  4,  8, 4,
+      12, 12, 8,  8,  12, 12, 12, 4,  12, 8,  8,  8, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      8,  8,  8,  8,  8,  8,  4,  8,  4,  4,  4,  4, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      4,  4,  4,  4,  4,  4,  8,  4,  4,  4,  4,  4, 4,  4,  8, 4,
+      20, 12, 16, 16, 24, 16, 8,  16, 20, 16, 16, 16, 24, 24, 8, 16,
+      20, 12, 16, 0,  24, 16, 8,  16, 20, 16, 16, 0,  24, 0,  8, 16,
+      12, 12, 8,  0,  0,  16, 8,  16, 16, 4,  16, 0,  0,  0,  8, 16,
+      12, 12, 8,  4,  0,  16, 8,  16, 12, 8,  16, 4,  0,  0,  8, 16};
+  /* B C D E H L (HL) A to where each is in the registers. */
+  static const uint8_t rm[8] = {AGB_RB, AGB_RC, AGB_RD_, AGB_RE,
+                                AGB_RH, AGB_RL, 0,       AGB_RA};
+  /* F A C B E D L H, and BC DE HL SP. */
+  uint8_t *const R = (uint8_t *)&gb->cpu_reg;
+  uint16_t *const W = &gb->cpu_reg.bc.reg;
+  uint8_t *const wram = gb->wram;
+  uint8_t *const hram = gb->hram_io;
+  /* The program counter as an address in the cache: ilo is the window's
+   * first byte and ilen its length less two. */
+  uintptr_t ip, ilo;
+  uint32_t ilen, sn;
+
+  if (gb->gb_halt ||
+      (gb->gb_ime && (hram[IO_IF] & hram[IO_IE] & ANY_INTR)))
+    return;
+  if (!c->slack0) agb_slack(gb, c);
+  if ((uint32_t)c->slack >> 17) return;
+  sn = (uint32_t)c->slack << AGB_SN;
+  AGB_WIN();
+  ip = AGB_BASE() + gb->cpu_reg.pc.reg;
+
+  for (;;) {
+    uint32_t op, a, v, t, k, x;
+    t = (uint32_t)(ip - ilo);
+    if (t >= ilen) {
+      /* In the window but too near its end, or in another page. */
+      uint32_t off;
+      a = AGB_PC();
+      if (t < c->f_len) goto out;
+      if (!agb_page(c, a)) {
+        if (agb_window(gb, c, a, &off) != 1) goto out;
+        c->slowf++;
+      }
+      AGB_WIN();
+      ip = AGB_BASE() + a;
+      if ((uint32_t)(ip - ilo) >= ilen) goto out;
+    }
+#define ip8 ((const uint8_t *)ip)
+#define AGB_NN() (ip8[1] | ((uint32_t)ip8[2] << 8))
+    op = ip8[0];
+    /* 24 is the longest instruction. Nearer the end than that, look. */
+    if (sn < (25u << AGB_SN) && (sn >> AGB_SN) <= cmax[op]) goto out;
+
+    switch (op) {
+    case 0x00:
+      AGB_NEXT(1, 4)
+
+    case 0x01: case 0x11: case 0x21: case 0x31: /* LD rr, nn */
+      W[op >> 4] = (uint16_t)AGB_NN();
+      AGB_NEXT(3, 12)
+
+    case 0x02: case 0x12: case 0x22: case 0x32: /* LD (BC/DE/HL+/HL-), A */
+      k = op >> 4;
+      a = W[k < 2u ? k : 2u];
+      AGB_WR(a, R[AGB_RA]);
+      if (k == 2u) W[2] = (uint16_t)(a + 1u);
+      if (k == 3u) W[2] = (uint16_t)(a - 1u);
+      AGB_NEXT(1, 8)
+
+    case 0x0A: case 0x1A: case 0x2A: case 0x3A: /* LD A, (BC/DE/HL+/HL-) */
+      k = op >> 4;
+      a = W[k < 2u ? k : 2u];
+      AGB_RD(v, a);
+      R[AGB_RA] = (uint8_t)v;
+      if (k == 2u) W[2] = (uint16_t)(a + 1u);
+      if (k == 3u) W[2] = (uint16_t)(a - 1u);
+      AGB_NEXT(1, 8)
+
+    case 0x03: case 0x13: case 0x23: case 0x33: /* INC rr */
+      W[op >> 4]++;
+      AGB_NEXT(1, 8)
+
+    case 0x0B: case 0x1B: case 0x2B: case 0x3B: /* DEC rr */
+      W[op >> 4]--;
+      AGB_NEXT(1, 8)
+
+    case 0x09: case 0x19: case 0x29: case 0x39: /* ADD HL, rr */
+      x = W[2];
+      v = W[op >> 4];
+      t = x + v;
+      R[AGB_RF] = (uint8_t)((R[AGB_RF] & AGB_FZ) |
+                            (((t ^ x ^ v) >> 7) & AGB_FH) |
+                            ((t >> 12) & AGB_FC));
+      W[2] = (uint16_t)t;
+      AGB_NEXT(1, 8)
+
+    AGB_INC(0x04, AGB_RB)
+    AGB_INC(0x0C, AGB_RC)
+    AGB_INC(0x14, AGB_RD_)
+    AGB_INC(0x1C, AGB_RE)
+    AGB_INC(0x24, AGB_RH)
+    AGB_INC(0x2C, AGB_RL)
+    AGB_INC(0x3C, AGB_RA)
+
+    case 0x34: /* INC (HL) */
+      a = W[2];
+      AGB_RD(v, a);
+      v = (v + 1u) & 0xFFu;
+      x = (R[AGB_RF] & AGB_FC) | (v & 0xFu ? 0u : AGB_FH) | (v ? 0u : AGB_FZ);
+      AGB_WR(a, v);
+      R[AGB_RF] = (uint8_t)x;
+      AGB_NEXT(1, 12)
+
+    case 0x35: /* DEC (HL) */
+      a = W[2];
+      AGB_RD(v, a);
+      v = (v - 1u) & 0xFFu;
+      x = (R[AGB_RF] & AGB_FC) | AGB_FN | ((v & 0xFu) == 0xFu ? AGB_FH : 0u) |
+          (v ? 0u : AGB_FZ);
+      AGB_WR(a, v);
+      R[AGB_RF] = (uint8_t)x;
+      AGB_NEXT(1, 12)
+
+    case 0x06: R[AGB_RB] = ip8[1]; AGB_NEXT(2, 8) /* LD r, n */
+    case 0x0E: R[AGB_RC] = ip8[1]; AGB_NEXT(2, 8)
+    case 0x16: R[AGB_RD_] = ip8[1]; AGB_NEXT(2, 8)
+    case 0x1E: R[AGB_RE] = ip8[1]; AGB_NEXT(2, 8)
+    case 0x26: R[AGB_RH] = ip8[1]; AGB_NEXT(2, 8)
+    case 0x2E: R[AGB_RL] = ip8[1]; AGB_NEXT(2, 8)
+    case 0x3E: R[AGB_RA] = ip8[1]; AGB_NEXT(2, 8)
+
+    case 0x36: /* LD (HL), n */
+      a = W[2];
+      v = ip8[1];
+      AGB_WR(a, v);
+      AGB_NEXT(2, 12)
+
+    case 0x07: /* RLCA */
+      v = R[AGB_RA];
+      v = ((v << 1) | (v >> 7)) & 0xFFu;
+      R[AGB_RA] = (uint8_t)v;
+      R[AGB_RF] = (uint8_t)((v & 1u) << 4);
+      AGB_NEXT(1, 4)
+
+    case 0x0F: /* RRCA */
+      v = R[AGB_RA];
+      R[AGB_RF] = (uint8_t)((v & 1u) << 4);
+      R[AGB_RA] = (uint8_t)((v >> 1) | (v << 7));
+      AGB_NEXT(1, 4)
+
+    case 0x17: /* RLA */
+      v = R[AGB_RA];
+      R[AGB_RA] = (uint8_t)((v << 1) | ((R[AGB_RF] >> 4) & 1u));
+      R[AGB_RF] = (uint8_t)((v >> 3) & AGB_FC);
+      AGB_NEXT(1, 4)
+
+    case 0x1F: /* RRA */
+      v = R[AGB_RA];
+      R[AGB_RA] = (uint8_t)((v >> 1) | ((R[AGB_RF] & AGB_FC) << 3));
+      R[AGB_RF] = (uint8_t)((v & 1u) << 4);
+      AGB_NEXT(1, 4)
+
+    case 0x20: case 0x28: case 0x30: case 0x38: /* JR cc, e */
+      k = (op >> 3) & 3u;
+      if (!AGB_CC(k)) AGB_NEXT(2, 8)
+      /* Fallthrough */
+    case 0x18: /* JR e */
+      ip += 2u + (uintptr_t)(intptr_t)(int8_t)ip8[1];
+      AGB_NEXT(0, 12)
+
+    case 0x2F: /* CPL */
+      R[AGB_RA] = (uint8_t)~R[AGB_RA];
+      R[AGB_RF] |= AGB_FN | AGB_FH;
+      AGB_NEXT(1, 4)
+
+    case 0x37: /* SCF */
+      R[AGB_RF] = (uint8_t)((R[AGB_RF] & AGB_FZ) | AGB_FC);
+      AGB_NEXT(1, 4)
+
+    case 0x3F: /* CCF */
+      R[AGB_RF] = (uint8_t)((R[AGB_RF] & (AGB_FZ | AGB_FC)) ^ AGB_FC);
+      AGB_NEXT(1, 4)
+
+    /* LD r, r' and LD r, (HL) */
+    AGB_LD(0x40, AGB_RB)
+    AGB_LD(0x48, AGB_RC)
+    AGB_LD(0x50, AGB_RD_)
+    AGB_LD(0x58, AGB_RE)
+    AGB_LD(0x60, AGB_RH)
+    AGB_LD(0x68, AGB_RL)
+    AGB_LD(0x78, AGB_RA)
+    case 0x46: case 0x4E: case 0x56: case 0x5E: /* LD r, (HL) */
+    case 0x66: case 0x6E: case 0x7E:
+      a = W[2];
+      AGB_RD(v, a);
+      R[rm[(op >> 3) & 7u]] = (uint8_t)v;
+      AGB_NEXT(1, 8)
+
+    case 0x70: case 0x71: case 0x72: case 0x73: /* LD (HL), r */
+    case 0x74: case 0x75: case 0x77:
+      a = W[2];
+      AGB_WR(a, R[rm[op & 7u]]);
+      AGB_NEXT(1, 8)
+
+    /* ADD ADC SUB SBC AND XOR OR CP, with a register, (HL) or a byte. The
+     * instruction is counted first: nothing after this reads or writes. */
+    AGB_R8(0x80): v = R[AGB_RB]; goto alu_r;
+    AGB_R8(0x81): v = R[AGB_RC]; goto alu_r;
+    AGB_R8(0x82): v = R[AGB_RD_]; goto alu_r;
+    AGB_R8(0x83): v = R[AGB_RE]; goto alu_r;
+    AGB_R8(0x84): v = R[AGB_RH]; goto alu_r;
+    AGB_R8(0x85): v = R[AGB_RL]; goto alu_r;
+    AGB_R8(0x87): v = R[AGB_RA];
+    alu_r:
+      ip += 1u;
+      sn -= (4u << AGB_SN) - 1u;
+      goto alu;
+    AGB_R8(0x86):
+      a = W[2];
+      AGB_RD(v, a);
+      ip += 1u;
+      sn -= (8u << AGB_SN) - 1u;
+      goto alu;
+    AGB_R8(0xC6):
+      v = ip8[1];
+      ip += 2u;
+      sn -= (8u << AGB_SN) - 1u;
+    alu:
+      x = R[AGB_RA];
+      switch ((op >> 3) & 7u) {
+      case 0: /* ADD */
+        t = x + v;
+        goto alu_add;
+      case 1: /* ADC */
+        t = x + v + (((uint32_t)R[AGB_RF] >> 4) & 1u);
+      alu_add:
+        R[AGB_RA] = (uint8_t)t;
+        R[AGB_RF] = (uint8_t)((((x ^ v ^ t) & 0x10u) << 1) |
+                              ((t >> 4) & AGB_FC) | (t & 0xFFu ? 0u : AGB_FZ));
+        continue;
+      case 2: /* SUB */
+        t = x - v;
+        R[AGB_RA] = (uint8_t)t;
+        goto alu_sub;
+      case 3: /* SBC */
+        t = x - v - (((uint32_t)R[AGB_RF] >> 4) & 1u);
+        R[AGB_RA] = (uint8_t)t;
+        goto alu_sub;
+      case 7: /* CP */
+        t = x - v;
+      alu_sub:
+        R[AGB_RF] = (uint8_t)(AGB_FN | (((x ^ v ^ t) & 0x10u) << 1) |
+                              ((t >> 4) & AGB_FC) | (t & 0xFFu ? 0u : AGB_FZ));
+        continue;
+      case 4: /* AND */
+        x &= v;
+        R[AGB_RA] = (uint8_t)x;
+        R[AGB_RF] = (uint8_t)(AGB_FH | (x ? 0u : AGB_FZ));
+        continue;
+      case 5: /* XOR */
+        x ^= v;
+        break;
+      default: /* OR */
+        x |= v;
+        break;
+      }
+      R[AGB_RA] = (uint8_t)x;
+      R[AGB_RF] = (uint8_t)(x ? 0u : AGB_FZ);
+      continue;
+
+    case 0xC0: case 0xC8: case 0xD0: case 0xD8: /* RET cc */
+      k = (op >> 3) & 3u;
+      if (!AGB_CC(k)) AGB_NEXT(1, 8)
+      /* Fallthrough */
+    case 0xC9: /* RET */
+      a = W[3];
+      AGB_RD(v, a);
+      AGB_RD(t, (a + 1u) & 0xFFFFu);
+      W[3] = (uint16_t)(a + 2u);
+      if (op != 0xC9) sn -= 4u << AGB_SN; /* 20 for RET cc */
+      AGB_JUMP(v | (t << 8), 16)
+
+    case 0xC1: case 0xD1: case 0xE1: case 0xF1: /* POP rr */
+      a = W[3];
+      AGB_RD(v, a);
+      AGB_RD(t, (a + 1u) & 0xFFFFu);
+      W[3] = (uint16_t)(a + 2u);
+      if (op == 0xF1) {
+        R[AGB_RF] = (uint8_t)(v & 0xF0u);
+        R[AGB_RA] = (uint8_t)t;
+      } else {
+        W[(op >> 4) & 3u] = (uint16_t)(v | (t << 8));
+      }
+      AGB_NEXT(1, 12)
+
+    case 0xC2: case 0xCA: case 0xD2: case 0xDA: /* JP cc, nn */
+      k = (op >> 3) & 3u;
+      if (!AGB_CC(k)) AGB_NEXT(3, 12)
+      /* Fallthrough */
+    case 0xC3: /* JP nn */
+      AGB_JUMP(AGB_NN(), 16)
+
+    case 0xC4: case 0xCC: case 0xD4: case 0xDC: /* CALL cc, nn */
+      k = (op >> 3) & 3u;
+      if (!AGB_CC(k)) AGB_NEXT(3, 12)
+      /* Fallthrough */
+    case 0xCD: /* CALL nn */
+      v = AGB_PC() + 3u;
+      t = AGB_NN();
+      goto push;
+
+    AGB_R8(0xC7): /* RST */
+      v = AGB_PC() + 1u;
+      t = op & 0x38u;
+      goto push;
+
+    case 0xC5: case 0xD5: case 0xE5: /* PUSH rr */
+      v = W[(op >> 4) & 3u];
+      t = AGB_PC() + 1u;
+      goto push;
+
+    case 0xF5: /* PUSH AF */
+      v = ((uint32_t)R[AGB_RA] << 8) | (R[AGB_RF] & 0xF0u);
+      t = AGB_PC() + 1u;
+    push:
+      /* v goes on the stack and t is where to carry on. */
+      a = W[3];
+      AGB_WR((a - 1u) & 0xFFFFu, v >> 8);
+      AGB_WR((a - 2u) & 0xFFFFu, v);
+      W[3] = (uint16_t)(a - 2u);
+      /* A call is 24, a push or a restart 16: a call's low three bits are
+       * 100 or 101, and the others' are 101 only for a push. */
+      if ((op & 6u) == 4u && (op & 0xCFu) != 0xC5u) sn -= 8u << AGB_SN;
+      AGB_JUMP(t, 16)
+
+    case 0xCB: {
+      uint32_t o2 = ip8[1], b = (o2 >> 3) & 7u;
+      k = o2 & 7u;
+      a = W[2];
+      if (k == 6u)
+        AGB_RD(v, a);
+      else
+        v = R[rm[k]];
+      x = R[AGB_RF];
+      if (o2 < 0x40u) {
+        switch (b) {
+        case 0: /* RLC */
+          t = v >> 7;
+          v = (v << 1) | t;
+          break;
+        case 1: /* RRC */
+          t = v & 1u;
+          v = (v >> 1) | (v << 7);
+          break;
+        case 2: /* RL */
+          t = v >> 7;
+          v = (v << 1) | ((x >> 4) & 1u);
+          break;
+        case 3: /* RR */
+          t = v & 1u;
+          v = (v >> 1) | ((x & AGB_FC) << 3);
+          break;
+        case 4: /* SLA */
+          t = v >> 7;
+          v <<= 1;
+          break;
+        case 5: /* SRA */
+          t = v & 1u;
+          v = (v >> 1) | (v & 0x80u);
+          break;
+        case 6: /* SWAP */
+          t = 0;
+          v = (v >> 4) | (v << 4);
+          break;
+        default: /* SRL */
+          t = v & 1u;
+          v >>= 1;
+          break;
+        }
+        v &= 0xFFu;
+        x = (t << 4) | (v ? 0u : AGB_FZ);
+      } else if (o2 < 0x80u) { /* BIT */
+        R[AGB_RF] = (uint8_t)((x & AGB_FC) | AGB_FH |
+                              ((v >> b) & 1u ? 0u : AGB_FZ));
+        if (k == 6u) AGB_NEXT(2, 12)
+        AGB_NEXT(2, 8)
+      } else if (o2 < 0xC0u) { /* RES */
+        v &= ~(1u << b);
+      } else { /* SET */
+        v |= 1u << b;
+      }
+      if (k == 6u) {
+        AGB_WR(a, v);
+        R[AGB_RF] = (uint8_t)x;
+        AGB_NEXT(2, 16)
+      }
+      R[rm[k]] = (uint8_t)v;
+      R[AGB_RF] = (uint8_t)x;
+      AGB_NEXT(2, 8)
+    }
+
+    case 0xE0: /* LD (FF00+n), A */
+      AGB_WR(0xFF00u | ip8[1], R[AGB_RA]);
+      AGB_NEXT(2, 12)
+
+    case 0xE2: /* LD (FF00+C), A */
+      AGB_WR(0xFF00u | R[AGB_RC], R[AGB_RA]);
+      AGB_NEXT(1, 8)
+
+    case 0xEA: /* LD (nn), A */
+      a = AGB_NN();
+      AGB_WR(a, R[AGB_RA]);
+      AGB_NEXT(3, 16)
+
+    case 0xF0: /* LD A, (FF00+n) */
+      AGB_RD(v, 0xFF00u | ip8[1]);
+      R[AGB_RA] = (uint8_t)v;
+      AGB_NEXT(2, 12)
+
+    case 0xF2: /* LD A, (FF00+C) */
+      AGB_RD(v, 0xFF00u | R[AGB_RC]);
+      R[AGB_RA] = (uint8_t)v;
+      AGB_NEXT(1, 8)
+
+    case 0xFA: /* LD A, (nn) */
+      a = AGB_NN();
+      AGB_RD(v, a);
+      R[AGB_RA] = (uint8_t)v;
+      AGB_NEXT(3, 16)
+
+    case 0xE9: /* JP HL */
+      AGB_JUMP(W[2], 4)
+
+    case 0xF9: /* LD SP, HL */
+      W[3] = W[2];
+      AGB_NEXT(1, 8)
+
+    case 0xE8: /* ADD SP, e */
+    case 0xF8: /* LD HL, SP+e */
+      x = W[3];
+      t = ip8[1];
+      R[AGB_RF] = (uint8_t)(((x & 0xFu) + (t & 0xFu) > 0xFu ? AGB_FH : 0u) |
+                            ((x & 0xFFu) + t > 0xFFu ? AGB_FC : 0u));
+      x += (uint32_t)(int32_t)(int8_t)t;
+      if (op == 0xE8) {
+        W[3] = (uint16_t)x;
+        AGB_NEXT(2, 16)
+      }
+      W[2] = (uint16_t)x;
+      AGB_NEXT(2, 12)
+
+    default:
+      goto out;
+    }
+  }
+
+out:
+  gb->cpu_reg.pc.reg = (uint16_t)(ip - AGB_BASE());
+  c->slack = (int32_t)(sn >> AGB_SN);
+  c->insns += sn & ((1u << AGB_SN) - 1u);
+  c->fn = 0;
+#undef ip8
 }
 
 /*
@@ -1677,13 +2468,21 @@ static int agb_loop(struct gb_s *gb, struct atomicgb_ctx *c, agb_jb jb,
   if (AGB_SETJMP(jb)) {
     /* The instruction that was cut short had fetched its opcode. */
     c->hits++;
+    c->insns += c->fn;
+    c->fn = 0;
     agb_rollback(gb, c);
     return c->fault;
   }
   c->jb = jb;
+  c->fn = 0;
   for (;;) {
     c->halt_iters = 0;
     c->halt_stalled = 0;
+    /* As many instructions as the fast loop will take, then one in the
+     * step: the one it left, with whatever was due. */
+    c->sn_full = 2;
+    agb_fast(gb, c);
+    if (c->fault) return c->fault;
     agb_snapshot(gb, c);
     __gb_step_cpu(gb);
     c->insns++;
@@ -1698,7 +2497,8 @@ static int agb_loop(struct gb_s *gb, struct atomicgb_ctx *c, agb_jb jb,
       return ST_FRAME;
     }
     if (c->halt_stalled) return ST_HALT_STALL;
-    if ((max_i && c->insns >= max_i) || (max_c && c->cycles >= max_c))
+    if ((max_i && c->insns >= max_i) ||
+        (max_c && c->cycles + (uint32_t)(c->slack0 - c->slack) >= max_c))
       return ST_BUDGET;
   }
 }
@@ -1715,12 +2515,16 @@ static int op_run(int32_t *t, struct geom *g) {
   if (c->flags & ST_F_POISONED) return ERR_POISONED;
   if (max_i == 0 && max_c == 0) return ERR_BUDGET;
   c->halt_budget = hb ? hb : ATOMICGB_HALT_DEFAULT;
-  c->cycles = 0;
   c->insns = 0;
   c->fault = 0;
   c->lim_i = max_i ? max_i : ~0u;
   c->lim_c = max_c ? max_c : ~0u;
-  c->f_len = 0;
+  /* Cycles held back are the last call's: hand them over, so that they
+   * aren't counted here and the next lot is worked out inside this call's
+   * limits. */
+  agb_sync(gb, c);
+  c->cycles = 0;
+  agb_unwin(c, 0);
   c->slowf = 0;
   t[T_AUD_N] = 0;
   if (ns < AUD_SAMPLES) ns = AUD_SAMPLES;
@@ -1738,6 +2542,8 @@ static int op_run(int32_t *t, struct geom *g) {
      * Without the line callback Peanut-GB draws nothing, and drawing is two
      * thirds of a frame's work. */
     uint32_t dark = c->b_left || (W(T_FLAGS) & 4u);
+    /* What is waited for depends on whether lines are drawn. */
+    agb_sync(gb, c);
     gb->display.lcd_draw_line = dark ? 0 : cb_lcd_line;
     gb->gb_frame = false;
     rc = agb_loop(gb, c, jb, max_i, max_c);
@@ -1768,6 +2574,9 @@ static int op_run(int32_t *t, struct geom *g) {
     if (!c->b_left) break;
     c->b_left--;
   }
+  /* Nothing is held back between calls: what the caller can see, and what
+   * a state is saved from, is what Peanut-GB itself would have. */
+  agb_sync(gb, c);
   /* The opcodes agb_fetch read without rom_fetch: every instruction has
    * one, and slowf of them went the long way. */
   c->hits += c->insns - c->slowf;
@@ -1781,7 +2590,7 @@ static int op_run(int32_t *t, struct geom *g) {
     put_error(t, c);
   }
   t[T_INSNS] = (int32_t)c->insns;
-  t[T_CYCLES] = (int32_t)c->cycles;
+  t[T_CYCLES] = (int32_t)(c->cycles + (uint32_t)(c->slack0 - c->slack));
   t[T_FRAMES] = (int32_t)c->frames;
   t[T_HALT_STALLS] = (int32_t)c->halt_stalls;
   t[T_PC] = (int32_t)gb->cpu_reg.pc.reg;
@@ -1789,7 +2598,7 @@ static int op_run(int32_t *t, struct geom *g) {
   return rc;
 }
 
-static int op_reset(int32_t *t, struct geom *g) {
+AGB_SMALL static int op_reset(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
   int rc;
@@ -1815,7 +2624,7 @@ static int op_reset(int32_t *t, struct geom *g) {
   return ST_OK;
 }
 
-static int op_rom_request(int32_t *t, struct geom *g) {
+AGB_SMALL static int op_rom_request(int32_t *t, struct geom *g) {
   struct atomicgb_ctx *c = g->c;
   uint32_t page = W(T_WANT_PAGE);
   int rc;
@@ -1839,7 +2648,7 @@ static int op_rom_loaded(int32_t *t, struct geom *g) {
   return ST_OK;
 }
 
-static int op_ram_loaded(int32_t *t, struct geom *g) {
+AGB_SMALL static int op_ram_loaded(int32_t *t, struct geom *g) {
   struct atomicgb_ctx *c = g->c;
   uint32_t bank = W(T_RAM_WANT);
   if (c->magic != CTX_MAGIC) return ERR_NOT_INIT;
