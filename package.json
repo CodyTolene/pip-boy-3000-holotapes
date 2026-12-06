@@ -10,7 +10,9 @@
   "scripts": {
     "build": "node .scripts/build.ts",
     "format": "prettier --write .",
+    "device": "node .scripts/device.ts",
     "prepare": "husky",
+    "upload": "node .scripts/upload.ts",
     "verify": "node .scripts/verify.ts"
   },
   "repository": {
@@ -30,6 +32,7 @@
     "husky": "^9.1.7",
     "pngjs": "^7.0.0",
     "prettier": "^3.9.6",
+    "serialport": "^13.0.0",
     "terser": "^5.50.0",
     "ts-blank-space": "^0.9.0",
     "typescript": "^6.0.3",

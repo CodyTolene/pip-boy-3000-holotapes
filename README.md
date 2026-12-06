@@ -37,6 +37,11 @@
 - [Description](#description)
 - [Creating a new Holotape](#create)
 - [Development Workflow](#development)
+  - [Using Pip-Boy.com](#pip-boy-com)
+  - [Using the Espruino Web IDE](#espruino-ide)
+  - [Upload to a device](#upload)
+  - [Build](#build)
+  - [Commands](#commands)
 - [Images](#images)
 - [Input handling](#input)
 - [Memory and Performance](#memory)
@@ -252,7 +257,7 @@ For this repo, keep sources as TypeScript under
 `holotapes/<YourHolotape>/storage/` and let `npm run build` build the JS. Do not
 commit generated `.JS` / `.MIN.JS` under `holotapes/`.
 
-### Using Pip-Boy.com
+### Using Pip-Boy.com <a name="pip-boy-com"></a>
 
 <details>
 <summary>Expand/Collapse</summary>
@@ -265,7 +270,7 @@ commit generated `.JS` / `.MIN.JS` under `holotapes/`.
 
 </details>
 
-### Using the Espruino Web IDE
+### Using the Espruino Web IDE <a name="espruino-ide"></a>
 
 <details>
 <summary>Expand/Collapse</summary>
@@ -277,6 +282,24 @@ commit generated `.JS` / `.MIN.JS` under `holotapes/`.
    `dist/pip-boy-3000-holotapes/`.
 
 </details>
+
+### Upload to a device <a name="upload"></a>
+
+Connect the Pip-Boy 3000 by USB, wake it, close any other program using its
+serial port (pip-boy.com, the Espruino IDE), then:
+
+```sh
+npm run upload                          # Pick a Holotape from a list
+npm run upload -- AtomicGB              # Or name it (folder name or id)
+npm run upload -- AtomicGB --port COM5  # Choose the serial port
+npm run upload -- AtomicGB --dry-run    # Show what would be written, open no port
+npm run upload -- --help                # Every option
+```
+
+This builds the repo, writes each `storage` file to its `pipboy` path on the SD
+card (replacing what is there), checks every file arrived intact, writes
+`APPINFO/<ID>.info`, and reboots the Pip-Boy so the Holotape shows under ITEMS >
+MISC. It uses the same serial commands as a pip-boy.com install.
 
 ### Build <a name="build"></a>
 
@@ -298,6 +321,7 @@ That is most of what you need day to day:
 npm install          # Install dependencies (once)
 npm run build        # Build for Pip-Boy, Outputs to `dist/`
 npm run verify       # Verify all files
+npm run upload       # Build and upload a Holotape to a connected Pip-Boy
 ```
 
 `npm run verify` is what husky runs on commit and what CI runs on PRs / deploy.
