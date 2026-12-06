@@ -2,7 +2,6 @@
 - Add the BOMBS screensaver: cylinder-shaped bombs falling at a slant on a black screen, each at its own speed. Variants: light drop, steady drop, heavy barrage.
 - Sort the screensaver list alphabetically.
 - The BOMBS screensaver starts on the heavy barrage, and every setting drops 5 more bombs.
-- In the BOMBS screensaver, where bombs overlap the shared part is drawn one shade darker, or two shades darker where three or more overlap. A lone bomb is now the brightest green.
 
 1.0.0
 https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/107
