@@ -1,3 +1,11 @@
+/*
+ * Copyright (c) 2026 Cody Tolene
+ * Part of Pip-Boy 3000 Holotapes (https://github.com/CodyTolene/pip-boy-3000-holotapes).
+ * Licensed under the PolyForm Noncommercial License 1.0.0; see LICENSE in the
+ * repository root. Noncommercial use only: commercial use of this tooling is
+ * reserved to Cody Tolene and Pip-Boy.com.
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ */
 /**
  * Shared helpers for verify steps: local bins and Node scripts.
  */
@@ -13,7 +21,6 @@ const BIN_PACKAGES: Record<string, { pkg: string; bin: string }> = {
   tsc: { pkg: 'typescript', bin: 'tsc' },
   eslint: { pkg: 'eslint', bin: 'eslint' },
   prettier: { pkg: 'prettier', bin: 'prettier' },
-  ajv: { pkg: 'ajv-cli', bin: 'ajv' },
 };
 
 function resolveBinScript(command: string): string {
@@ -35,7 +42,7 @@ function resolveBinScript(command: string): string {
 }
 
 /**
- * Run a CLI from node_modules (tsc, eslint, prettier, ajv, ...).
+ * Run a CLI from node_modules (tsc, eslint, prettier, ...).
  * Spawns Node on the package bin script so Windows needs no shell/.cmd shim.
  */
 export function runBin(

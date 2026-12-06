@@ -1,0 +1,157 @@
+Atomic GB third-party notices
+=============================
+
+Atomic GB is a Game Boy emulator holotape for the Pip-Boy 3000. Its native
+core, ATOMICGB.BIN, is built from Peanut-GB.
+
+Peanut-GB
+---------
+
+Project: https://github.com/deltabeard/Peanut-GB
+Release: v1.3.0
+Commit:  44d85f64352171f38b7d6a91f7d1842a39757e45 (2025-06-08)
+
+This is Peanut-GB's licence file, unchanged. It includes the SameBoy notice.
+
+------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2018-2023 Mahyar Koshkouei
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+
+Please note that at least two parts of source code within this project was
+taken from the SameBoy project at https://github.com/LIJI32/SameBoy/ which at
+the time of this writing is released under the MIT License. Occurrences of
+this code is marked as being taken from SameBoy with a comment.
+SameBoy, and code marked as being taken from SameBoy,
+is Copyright (c) 2015-2019 Lior Halphon.
+------------------------------------------------------------------------
+
+Changes made for Atomic GB
+--------------------------
+
+ATOMICGB.BIN is built from Peanut-GB's peanut_gb.h with ten lines changed
+from upstream. Each one is marked ATOMICGB in the source.
+
+1. A block of six #if !defined(...) defaults for the hooks below.
+2. halt_cycles starts at PEANUT_GB_HALT_MAX_CYCLES instead of
+   INT_FAST16_MAX. With nothing to wake the CPU, a halt used to add about
+   two billion cycles in one go. Atomic GB caps it at 4096.
+3. PEANUT_GB_TICK(gb, inst_cycles) at the top of the timing loop. This is
+   how Atomic GB counts cycles for its cycle budget.
+4. && PEANUT_GB_HALT_CONTINUE(gb) on the halt loop's condition, so a halt
+   that can never end gives up after a budget and the CPU step returns.
+5. PEANUT_GB_FETCH(gb, opcode) where the CPU step reads its opcode, so
+   Atomic GB can read it straight from the ROM page, and can come back
+   here for the next instruction without leaving the step.
+6. PEANUT_GB_IO(gb, addr) in four places: before an I/O register is read
+   or written, before an RTC register is written, and before the CPU
+   halts. Atomic GB puts off the timer, serial and LCD counters between
+   events and catches them up here.
+7. PEANUT_GB_WRITE(gb, addr) at the top of __gb_write, so Atomic GB knows
+   when the cartridge's bank registers are written.
+
+A build that doesn't define the hooks behaves like upstream.
+
+The rest is done in Atomic GB's own platform layer, ATOMICGB.c, without
+touching the header:
+
+- qsort is replaced with a bounded insertion sort.
+- PGB_UNREACHABLE() is a no-op, so an emulator error is recorded and
+  returned instead of never returning.
+- memset, memcpy and __aeabi_memclr4 are local, so there's no libc.
+- gb_run_frame isn't used. The platform layer steps the CPU in its own
+  loop.
+
+PipStream
+---------
+
+The way ATOMICGB.BIN is loaded and called (one raw Thumb image, one entry
+point at offset zero, run with E.nativeCall) follows PipStream by Aidan
+Lee-Calamera (@AidansLab).
+
+Atomic GB
+---------
+
+Atomic GB is by Cody Tolene (@CodyTolene) and is MIT licensed, like the
+rest of the repository it comes from:
+https://github.com/CodyTolene/pip-boy-3000-holotapes
+
+The C source, the build script and the unchanged upstream licence are in
+holotapes/AtomicGB/ there.
+
+Game Boy and Pokemon are trademarks of their owners. Atomic GB includes no
+Nintendo code, boot ROM, game or artwork.
+
+Optional free games
+-------------------
+
+These are installed unmodified, and only if you choose them. Each is its
+author's work and is not part of Atomic GB.
+
+Tobu Tobu Girl (ROMS/TOBU.GB)
+  https://github.com/SimonLarsen/tobutobugirl
+  Copyright (c) 2017 Tangram Games
+  Code: MIT License. Images, text, sound and music: CC BY 4.0.
+
+2048 GB (ROMS/2048.GB)
+  https://github.com/wyattferguson/2048-gb
+  Copyright (c) 2025 Wyatt Ferguson
+  MIT License.
+
+Snek GB (ROMS/SNEK.GB)
+  https://github.com/gb-archive/snek-gbc
+  Copyright (c) 2023 zlago
+  MIT License.
+
+Game of Life GB (ROMS/LIFE.GB)
+  https://github.com/wyattferguson/gameoflife-gb
+  Copyright (c) 2025 Wyatt Ferguson
+  MIT License.
+
+Dawn Will Come (ROMS/DAWN.GB)
+  https://github.com/eishiya/DawnWillCome
+  Original GBS engine code (c) 2020 Chris Maltby
+  Dawn Will Come-specific code (c) 2021 eishiya
+  Artwork (c) H0lyhandgrenade and eishiya. Music (c) Kezia Salmon.
+  Code: MIT License. Artwork and music: CC BY 4.0.
+
+MIT License, as it applies to each game above under its own copyright
+notice:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

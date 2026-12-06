@@ -35,6 +35,30 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # C sources (a metadata `source` ending in .c) are compiled by the build.
+      - name: Cache ARM toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: tmp/toolchain
+          key: llvm-et-arm-19.1.5-linux-x86_64
+
+      - name: Download ARM toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p tmp/toolchain
+          cd tmp/toolchain
+          base=https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/download/release-19.1.5
+          archive=LLVM-ET-Arm-19.1.5-Linux-x86_64.tar.xz
+          curl -fsSL -O "$base/$archive"
+          curl -fsSL -O "$base/$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          # Only the compiler and binutils are used: nothing links a runtime.
+          tar -xf "$archive" --exclude='*/lib/clang-runtimes'
+          rm "$archive" "$archive.sha256"
+
       - name: Verify sources and production build
         run: npm run verify
 

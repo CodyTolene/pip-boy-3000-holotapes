@@ -16,7 +16,7 @@
     },
     {
       "pipboy": "HOLO/PIPSTREAM/PIPDEC.BIN",
-      "source": "storage/PIPDEC.bin"
+      "source": "storage/PIPDEC.c"
     }
   ],
   "storageOptional": []
