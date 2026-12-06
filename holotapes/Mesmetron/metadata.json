@@ -2,7 +2,7 @@
   "id": "mesmetron",
   "name": "Mesmetron",
   "author": "@Theeohn",
-  "version": "1.1.1",
+  "version": "1.1.0",
   "description": "Screensavers of all kinds rendered locally, no videos. Modular so you can make and add your own!",
   "icon": "storage/HYPNO.img",
   "previews": ["previews/CAP1.bmp", "previews/CAP2.bmp", "previews/CAP3.bmp"],
