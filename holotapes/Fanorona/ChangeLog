@@ -1,3 +1,6 @@
+1.0.1 (2026-12-05)
+- Fix the CPU making illegal moves partway through a capture chain. Each capture in a chain is now chosen from the board as it stands after the previous one.
+
 1.0.0 (2026-06-26)
 https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/41
 - Initial release
