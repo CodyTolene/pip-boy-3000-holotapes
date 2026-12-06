@@ -428,7 +428,7 @@ interface AtomicGBSession {
   s: Uint8Array;
   /** Platform context. Size comes from QUERY. */
   c: Uint8Array;
-  /** ROM page cache data: `n` pages of `1 << q` bytes. */
+  /** ROM page cache data: `n` pages of `1 << q` bytes, in the screen buffer. */
   r: Uint8Array;
   /** Slot table for the cache (tags and use stamps). */
   g: Uint8Array;
@@ -447,7 +447,7 @@ interface AtomicGBSession {
   y?: Uint8Array;
   /** Three frames of sound, the same. */
   x?: Uint8Array;
-  /** ROM cache slot count, 4 to 64. */
+  /** ROM cache slot count, 4 to 254. */
   n: number;
   /** log2 of the ROM page size: 9 up to a 1 MiB ROM, one more per doubling. */
   q: number;

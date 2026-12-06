@@ -13,11 +13,12 @@
   // What SETTINGS.JSON held, while it's being checked.
   let st!: AtomicGBSettings;
   // Once the OS has been shut down: the screen flush interval, my own button
-  // watches, the last state of the left wheel's B line and the timeout that
+  // watches, the last state of each wheel's B line and the timeout that
   // turns a held left wheel press into a long one.
   let fl: number | undefined;
   let wt: number[] = [];
   let eb: number | undefined;
+  let ec: number | undefined;
   let lp: number | undefined;
 
   // A scene's source. The game scene is the big one and it's loaded for as
@@ -269,10 +270,15 @@
       ),
       setWatch(
         (e: WatchEvent): void => {
-          Pip.emit('knob2', e.data ? -1 : 1);
+          // Read like the left wheel. The OS takes every rising edge here,
+          // so a bounce in a fast spin was a click the wrong way.
+          if (ec !== e.data) {
+            ec = e.data;
+            if (e.state) Pip.emit('knob2', e.data ? -1 : 1);
+          }
         },
         ENC2_A,
-        { data: ENC2_B, edge: 'rising', repeat: true, debounce: 0 },
+        { data: ENC2_B, edge: 'both', repeat: true, debounce: 0 },
       ),
       setWatch(press, ENC1_PRESS, { edge: 'both', repeat: true, debounce: 20 }),
       setWatch((): void => Pip.emit('mode', 0), BTN_STATS, {

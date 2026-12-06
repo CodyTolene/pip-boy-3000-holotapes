@@ -1376,13 +1376,18 @@ static int bind(const int32_t *t, struct geom *g, unsigned needs) {
     uint32_t rb = W(T_LCD_RB), x = W(T_LCD_X), y = W(T_LCD_Y);
     if (rb < 80 || rb > 4096 || (x & 3u) || y > 4096 || x / 4u + 80u > rb)
       return ERR_LCD;
-    if (!span_ok(W(T_LCD), W(T_LCD_CAP), (y + 287u) * rb + x / 4u + 80u, 1))
-      return ERR_LCD;
+    /* With a palette install() will take, the lines go to the display and
+     * the buffer is never written. It needn't be there then, and the caller
+     * is free to keep something else in it: the ROM cache. */
+    if (!(W(T_PAL) && span_ok(W(T_PAL), 16, 16, 2) && x <= 160u && y <= 32u)) {
+      if (!span_ok(W(T_LCD), W(T_LCD_CAP), (y + 287u) * rb + x / 4u + 80u, 1))
+        return ERR_LCD;
+      ra[n] = W(T_LCD); rl[n++] = W(T_LCD_CAP);
+    }
     g->lcd = (uint8_t *)(uintptr_t)W(T_LCD);
     g->lcd_rb = rb;
     g->lcd_x = x;
     g->lcd_y = y;
-    ra[n] = W(T_LCD); rl[n++] = W(T_LCD_CAP);
   }
   for (i = 0; i < n; i++)
     for (j = i + 1; j < n; j++)

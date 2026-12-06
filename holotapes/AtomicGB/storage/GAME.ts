@@ -32,9 +32,10 @@
   let si: number | undefined;
   // The OS's own 'mode' listeners, kept while mine is in their place.
   let om: AtomicGBModeListener[] | undefined;
-  // Frames left on a held direction. Negative is left or up.
-  let vx = 0;
-  let vy = 0;
+  // The wheels: up and down in 0 and 1, left and right in 2 and 3. The first
+  // of each pair is the frames left on the press, negative for up or left,
+  // and the second is the clicks still waiting for their own press.
+  const dr = new Int8Array(4);
   // Joypad byte last sent, and 1 when the next frame's input is due.
   let lj = -1;
   let nf = 1;
@@ -381,19 +382,35 @@
     app.go('ERR', { c: c, d: d });
   }
 
-  // ERR_ROM_MISS: reads the page the core asked for into the slot it picked,
-  // then ROM_LOADED. A short read is never confirmed.
-  function fill(): boolean {
+  // Reads ROM page p into cache slot k. A short read is a failure.
+  function page(p: number, k: number): boolean {
     let s: string | Uint8Array | undefined;
     try {
-      rf!.seek(T[30] << S!.q);
+      rf!.seek(p << S!.q);
       s = rf!.read(1 << S!.q);
     } catch (e) {
       return false;
     }
     if (!s || s.length != 1 << S!.q) return false;
-    S!.r.set(s, T[41] << S!.q);
-    return go(11) >= 0;
+    S!.r.set(s, k << S!.q);
+    return true;
+  }
+
+  // ERR_ROM_MISS: reads the page the core asked for into the slot it picked,
+  // then ROM_LOADED.
+  function fill(): boolean {
+    return page(T[30], T[41]) && go(11) >= 0;
+  }
+
+  // The ROM cache is the screen buffer, which nothing draws in while the
+  // core puts the picture on the display itself. Anything drawn there (the
+  // loading screen, the pause menu, Settings) went over the pages, so every
+  // page the core's map says is in a slot is read again before it runs.
+  function back(): boolean {
+    let p = 0;
+    for (; p < (rom.n + (1 << S!.q) - 1) >> S!.q; p++)
+      if (S!.m[p] != 255 && !page(p, S!.m[p])) return false;
+    return true;
   }
 
   // ERR_RAM_MISS: writes the resident bank back if it's dirty (ACK_SAVE),
@@ -532,6 +549,9 @@
       Pip.blitOptions.y1 = 16;
       Pip.blitOptions.y2 = 303;
     } else {
+      // What's in the buffer is ROM pages. The shell flushes it again from
+      // here on.
+      h.clear();
       delete Pip.blitOptions.y1;
       delete Pip.blitOptions.y2;
     }
@@ -674,7 +694,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R20' +
+          ' R21' +
           app.w,
         240,
         260,
@@ -721,7 +741,8 @@
     pz = 1;
     if (ab) Pip.audioStop();
     band(0);
-    mi = vx = vy = 0;
+    mi = 0;
+    dr.fill(0);
     ms = '';
     bt.fill(0);
     menu();
@@ -739,6 +760,7 @@
     tn = ft = getTime();
     f0 = fc;
     band(1);
+    if (!back()) return fail(4, rom.f);
     on = 1;
   }
 
@@ -805,6 +827,23 @@
     }
   }
 
+  // One click of a wheel, a being 0 for up and down and 2 for left and right.
+  // Every click is a press of its own, so a game that counts presses sees as
+  // many as the wheel gave. A click in a direction that isn't down is pressed
+  // from the next frame, and one the other way takes over at once. A click in
+  // the direction already down waits: the press it follows is cut to two
+  // frames, one frame is left released, and then it gets its turn.
+  function turn(a: number, d: number): void {
+    if (lj & (a ? (d < 0 ? 32 : 16) : d < 0 ? 64 : 128) && dr[a] * d <= 0) {
+      dr[a] = d * app.hf;
+      dr[a + 1] = 0;
+    } else {
+      dr[a + 1] = E.clip(dr[a + 1] + d, -8, 8);
+      if (dr[a] * d < 0) dr[a] = 0;
+      else if (dr[a] * dr[a] > 4) dr[a] = d * 2;
+    }
+  }
+
   // Left wheel: up and down, a press is A, a long press is SELECT.
   function k1(d: KnobDirection, lg?: boolean): void {
     if (pz) {
@@ -814,8 +853,7 @@
         menu();
       } else act();
     } else if (on) {
-      // A click the other way cancels the hold, the same way extends it.
-      if (d) vy = vy * d < 0 ? 0 : E.clip(vy + d * app.hf, -60, 60);
+      if (d) turn(0, d);
       else bt[lg ? 2 : 0] = app.bh;
     }
   }
@@ -825,7 +863,7 @@
     if (pz) {
       if (d) k1(d);
     } else if (on) {
-      if (d) vx = vx * d < 0 ? 0 : E.clip(vx + d * app.hf, -60, 60);
+      if (d) turn(2, d);
       else bt[1] = app.bh;
     }
   }
@@ -857,14 +895,27 @@
         nf = 0;
         j = 255;
         // A call for two frames holds a button for both of them.
-        if (vy) {
-          j &= vy < 0 ? 191 : 127;
-          vy = vy < 0 ? Math.min(0, vy + bn) : Math.max(0, vy - bn);
-        }
-        if (vx) {
-          j &= vx < 0 ? 223 : 239;
-          vx = vx < 0 ? Math.min(0, vx + bn) : Math.max(0, vx - bn);
-        }
+        for (k = 0; k < 4; k += 2)
+          if (dr[k]) {
+            j &= k ? (dr[k] < 0 ? 223 : 239) : dr[k] < 0 ? 191 : 127;
+            dr[k] =
+              dr[k] < 0 ? Math.min(0, dr[k] + bn) : Math.max(0, dr[k] - bn);
+          } else if (dr[k + 1]) {
+            // The released frame between two presses. The next click is
+            // pressed from the frame after, briefly if more are waiting.
+            dr[k] =
+              dr[k + 1] < 0
+                ? dr[k + 1] < -1
+                  ? -2
+                  : -app.hf
+                : dr[k + 1] > 1
+                  ? 2
+                  : app.hf;
+            dr[k + 1] -= dr[k] < 0 ? -1 : 1;
+          }
+        // B and START stay down for as long as their button is held.
+        if (BTN_STATS.read()) bt[1] = bt[1] || bn;
+        if (BTN_ITEMS.read()) bt[3] = bt[3] || bn;
         for (k = 0; k < 4; k++)
           if (bt[k]) {
             bt[k] = bt[k] > bn ? bt[k] - bn : 0;
@@ -1014,9 +1065,7 @@
 
   // Session setup. Runs once from a timeout so the scene is in place first.
   function start(): void {
-    let r: Uint8Array | undefined;
-    let n = 64;
-    let m!: MemoryInfo;
+    let n = 0;
     // log2 of the ROM page size. 512 byte pages miss far less often than
     // 2 KiB ones in the same memory (a sixth as often over Pokemon Red's
     // first 1500 frames). A bigger ROM gets bigger pages, so the page map
@@ -1063,15 +1112,22 @@
       // ran on a real device with no sound and nothing to say why.
       if (T[24] != 6 || T[27] != 57) return fail(2, 'ABI ' + T[24]);
       while (rom.n >> q > 2048) q++;
+      // ROM cache: the firmware's screen buffer, all 38,400 bytes of it. The
+      // core writes the picture to the display itself and the buffer is only
+      // drawn in for the menus, so it's 75 pages where the 14 KiB of
+      // variable blocks left over used to hold 28. On a real device those 28
+      // missed up to 25 times a second in Pokemon Red's intro, at about 7 ms
+      // a miss, and the game ran at 46 FPS there. With 75 it's 58. back()
+      // has what happens when a menu draws over it.
+      n = Math.min(254, h.buffer.byteLength >> q);
       S = {
         s: flat((T[25] + 3) & ~3, 0)!,
         c: flat((T[26] + 3) & ~3, 0)!,
-        // 8 bytes a slot, for the most slots there can be.
-        g: flat(512, 0)!,
+        // 8 bytes a slot.
+        g: flat(n * 8, 0)!,
         m: flat(Math.max(64, rom.n >> q), 0)!,
-        // Filled in once the slot count is known.
-        r: r!,
-        n: 0,
+        r: new Uint8Array(h.buffer),
+        n: n,
         q: q,
         z: 0,
         b: 0,
@@ -1092,28 +1148,9 @@
         S.y = flat(1072, 0);
         S.x = flat(1608, 0);
       }
-      // ROM cache: as many pages as still fit, 64 at the most and 4 at the
-      // least. If that many won't go in one piece it tries one page fewer.
-      // On a real device three quarters as many left 1,370 blocks unused
-      // next to a 17 page cache.
-      m = process.memory(false);
-      // 1,000 blocks stay free, and 3 for the cache's own header block and
-      // its rounding. With 500 left a real device ran out of memory, which
-      // this firmware doesn't come back from: once reading the save in
-      // (two 2 KiB strings at a time) and once queueing sound. The runs
-      // that worked had 880 to 970 free.
-      // Sound takes no more than that. Queueing only ran out of memory
-      // while it was handing the firmware things that weren't whole flat
-      // buffers, and with 1,400 kept back a real device had 1,265 blocks
-      // idle next to a 24 page cache that was missing 14 times a second.
-      n = Math.min(n, ((m.free - 1003) * m.blocksize) >> q);
-      while (!r && n > 3) {
-        r = flat(n << q, 0);
-        if (!r) n--;
-      }
       // The whole save in place of the one bank, if there's still room.
       if (k < rom.r) S.k = flat(rom.r, 6500) || S.k;
-      if (!S.s || !S.c || !S.g || !S.m || !r || (k && !S.k))
+      if (!S.s || !S.c || !S.g || !S.m || (k && !S.k))
         // The first buffer that didn't fit, the free blocks before and now
         // (with the ones that fit still held), the size of a block, and
         // where the native image is.
@@ -1121,13 +1158,7 @@
           // -5 is no room in flash for the native core. It's in memory then,
           // where the buffers were meant to go, and a real device got here.
           ia == -5 ? 11 : 3,
-          (!S.s
-            ? 'STATE'
-            : !S.c || !S.g || !S.m
-              ? 'TABLES'
-              : !r
-                ? 'CACHE'
-                : 'RAM') +
+          (!S.s ? 'STATE' : !S.c || !S.g || !S.m ? 'TABLES' : 'RAM') +
             '  FREE ' +
             fb +
             '>' +
@@ -1136,8 +1167,6 @@
             process.memory(false).blocksize +
             (ia > 0 ? '  FLASH' : '  IMG ' + ia),
         );
-      S.r = r;
-      S.n = n;
       // A flat allocation that doesn't fit first time can make the firmware
       // rearrange memory. The table's address from before QUERY was stale
       // by here on a real device, and the core answered -3. go() takes
@@ -1156,10 +1185,10 @@
         S.s.length,
         E.getAddressOf(S.c, true),
         S.c.length,
-        E.getAddressOf(r, true),
+        E.getAddressOf(S.r, true),
         n << q,
         E.getAddressOf(S.g, true),
-        512,
+        n * 8,
         rom.n,
         q,
         n,
@@ -1200,6 +1229,8 @@
       band(1);
       // Still on the screen if the first frame never comes back.
       app.p(6);
+      // The loading screen was drawn over the pages read so far.
+      if (!back()) return fail(4, rom.f);
       on = 1;
       iv = setInterval(tick, 16);
       si = setInterval(auto, 30000);

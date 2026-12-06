@@ -11,9 +11,8 @@ Copy your `.gb` files to `ROMS/` on the SD card, then pick PLAY GAME. No game
 yet? The optional install offers five free ones, listed under
 [Free games](#free-games).
 
-Sound is off until you turn it on in SETTINGS. Saves are kept in
-`HOLO/ATOMICGB/SAVES/`. Game Boy Color only games, save states and the MBC3
-clock are not supported.
+Sound is off until you turn it on in SETTINGS. Game Boy Color only games, save
+states and the MBC3 clock are not supported.
 
 ### Controls
 
@@ -28,7 +27,25 @@ clock are not supported.
 | DATA                    | Open or close the menu |
 | POWER                   | Exit                   |
 
-In the menus, turn a wheel to move and press the left wheel to select.
+Each click of a wheel is one press of that direction. STATS and ITEMS stay down
+for as long as you hold them. In the menus, turn a wheel to move and press the
+left wheel to select.
+
+### Saving and loading
+
+Atomic GB keeps a game's battery save, the same one a real cartridge keeps. It
+has no save states.
+
+- **Save:** save inside the game the way the game does it, for example START
+  then SAVE in an RPG. Atomic GB writes that to the SD card within 30 seconds,
+  and again when you return to the library or exit. To write it right away,
+  press DATA and pick SAVE GAME.
+- **Load:** nothing to do. The save is loaded when you start the game, so pick
+  CONTINUE (or the game's own load option) on its title screen.
+
+Saves are kept per game in `HOLO/ATOMICGB/SAVES/` as `.SAV` files. Copy that
+folder to back them up. A game with no battery in its cartridge has nothing to
+save.
 
 ### Credits
 
