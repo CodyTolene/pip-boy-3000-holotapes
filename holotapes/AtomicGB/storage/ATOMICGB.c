@@ -170,7 +170,12 @@
  *                         Bit 2, read by every run: draw nothing in this call.
  *                         The caller sets it for the frames it won't show.
  *                         With bit 1 too, the interlace field only changes
- *                         on a frame that was drawn
+ *                         on a frame that was drawn. Bits 4 and 5, read by
+ *                         a run that isn't carrying on from a miss: 0 to 3
+ *                         frames to run, undrawn, before the frame the call
+ *                         is for. The call returns ST_FRAME once, when the
+ *                         last one ends, and the sound of all of them fills
+ *                         T_AUD_WANT samples between them
  *   23 T_HALT_BUDGET  IN  run: halt loop iterations per instruction, 0 = 4096
  *   24 T_ABI_OUT      OUT op 0: ABI version
  *   25 T_STATE_SIZE   OUT op 0: sizeof(struct gb_s) in this build
@@ -303,7 +308,7 @@
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
 
-#define ATOMICGB_ABI 4
+#define ATOMICGB_ABI 5
 #define ATOMICGB_TABLE_WORDS 56
 #define ATOMICGB_HALT_DEFAULT 4096
 #define ATOMICGB_HALT_STEP 4096
@@ -555,6 +560,11 @@ struct atomicgb_ctx {
   uint32_t f_lo, f_len, f_slot;
   const uint8_t *f_ptr;
   uint32_t slowf;
+  /* A run of more than one frame: set while one is part way through (a
+   * miss came back in the middle), the frames still to run after the one
+   * in hand, and the samples of sound already written for it. */
+  uint8_t b_on, b_left;
+  uint16_t b_aud;
 };
 
 /* Hooks the vendored header calls. See native/README.md. */
@@ -1704,9 +1714,6 @@ static int op_run(int32_t *t, struct geom *g) {
   if (c->magic != CTX_MAGIC || !(c->flags & ST_F_INIT)) return ERR_NOT_INIT;
   if (c->flags & ST_F_POISONED) return ERR_POISONED;
   if (max_i == 0 && max_c == 0) return ERR_BUDGET;
-  /* install() put the line callback back for this call. Without it
-   * Peanut-GB draws nothing, and drawing is two thirds of a frame's work. */
-  if (W(T_FLAGS) & 4u) gb->display.lcd_draw_line = 0;
   c->halt_budget = hb ? hb : ATOMICGB_HALT_DEFAULT;
   c->cycles = 0;
   c->insns = 0;
@@ -1715,31 +1722,58 @@ static int op_run(int32_t *t, struct geom *g) {
   c->lim_c = max_c ? max_c : ~0u;
   c->f_len = 0;
   c->slowf = 0;
-  gb->gb_frame = false;
-
-  rc = agb_loop(gb, c, jb, max_i, max_c);
-  c->jb = 0;
-  /* The opcodes agb_fetch read without rom_fetch: every instruction has
-   * one, and slowf of them went the long way. */
-  c->hits += c->insns - c->slowf;
-  /* Peanut-GB changed field at the end of the frame. An undrawn frame
-   * changes it back, or drawing one frame in an even number would only
-   * ever show the same half of the lines. */
-  if (rc == ST_FRAME && (W(T_FLAGS) & 6u) == 6u)
-    gb->display.interlace_count = !gb->display.interlace_count;
-
-  /* A frame's sound, if the caller gave somewhere to put it. */
   t[T_AUD_N] = 0;
   if (ns < AUD_SAMPLES) ns = AUD_SAMPLES;
   if (ns > AUD_MAX) ns = AUD_MAX;
-  if (rc == ST_FRAME && W(T_AUD) && span_ok(W(T_AUD), W(T_AUD_CAP), ns * 2u, 2)) {
-    /* More than a frame's worth is that many samples of the chip running
-     * at a half or a third of the rate, each one written two or three
-     * times: the same length of sound for the work of a plain frame. */
-    uint32_t dup = ns / AUD_SAMPLES;
-    agb_apu_render(gb, &c->apu, (int16_t *)(uintptr_t)W(T_AUD), ns / dup, dup);
-    t[T_AUD_N] = (int32_t)(ns / dup * dup);
+  /* Bits 4 and 5: frames to run before the one this call is for. A call
+   * that comes back from a miss carries on with the run it was in. */
+  if (!c->b_on) {
+    c->b_on = 1;
+    c->b_left = (uint8_t)((W(T_FLAGS) >> 4) & 3u);
+    c->b_aud = 0;
   }
+
+  for (;;) {
+    /* Only the last frame of a run is ever drawn, and not with bit 2 set.
+     * Without the line callback Peanut-GB draws nothing, and drawing is two
+     * thirds of a frame's work. */
+    uint32_t dark = c->b_left || (W(T_FLAGS) & 4u);
+    gb->display.lcd_draw_line = dark ? 0 : cb_lcd_line;
+    gb->gb_frame = false;
+    rc = agb_loop(gb, c, jb, max_i, max_c);
+    c->jb = 0;
+    if (rc != ST_FRAME) break;
+    /* Peanut-GB changed field at the end of the frame. An undrawn frame
+     * changes it back, or drawing one frame in an even number would only
+     * ever show the same half of the lines. */
+    if (dark && (W(T_FLAGS) & 2u))
+      gb->display.interlace_count = !gb->display.interlace_count;
+    /* The frame's sound, if the caller gave somewhere to put it. Each
+     * frame of a run gets an even share of what's left of the buffer, in
+     * whole frames' worth. More than one frame's worth is that many
+     * samples of the chip running at a half or a third of the rate, each
+     * one written two or three times: the same length of sound for the
+     * work of a plain frame. */
+    if (W(T_AUD) && c->b_aud < ns &&
+        span_ok(W(T_AUD), W(T_AUD_CAP), ns * 2u, 2)) {
+      uint32_t dup = (ns - c->b_aud) / ((c->b_left + 1u) * AUD_SAMPLES);
+      if (!dup) dup = 1;
+      if (c->b_aud + dup * AUD_SAMPLES <= ns) {
+        agb_apu_render(gb, &c->apu,
+                       (int16_t *)(uintptr_t)W(T_AUD) + c->b_aud, AUD_SAMPLES,
+                       dup);
+        c->b_aud = (uint16_t)(c->b_aud + dup * AUD_SAMPLES);
+      }
+    }
+    if (!c->b_left) break;
+    c->b_left--;
+  }
+  /* The opcodes agb_fetch read without rom_fetch: every instruction has
+   * one, and slowf of them went the long way. */
+  c->hits += c->insns - c->slowf;
+  /* Only a miss leaves a run open. */
+  if (rc != ERR_ROM_MISS && rc != ERR_RAM_MISS) c->b_on = 0;
+  if (rc == ST_FRAME) t[T_AUD_N] = (int32_t)c->b_aud;
 
   if (rc < 0) {
     /* A miss is not a fault: the state is the one before the instruction. */
@@ -1774,6 +1808,7 @@ static int op_reset(int32_t *t, struct geom *g) {
   c->fault_addr = 0;
   c->flags = ST_F_INIT;
   c->frames = 0;
+  c->b_on = 0;
   t[T_FRAMES] = 0;
   t[T_ERR_CODE] = 0;
   t[T_ERR_ADDR] = 0;

@@ -1,7 +1,7 @@
 (function (app: AtomicGBApp, p?: AtomicGBSceneParam): AtomicGBScene {
   // One game session: the native core, its buffers, the run loop, input, the
   // pause menu and the save file. Settings opens on top of the pause menu. The numbers passed to nat() and the T[]
-  // indexes are ABI 4 of ATOMICGB.c, named in TYPES.d.ts.
+  // indexes are ABI 5 of ATOMICGB.c, named in TYPES.d.ts.
 
   const rom = p as AtomicGBRom;
   // Save path without an extension. .SAV is the save, .TMP is a whole new
@@ -47,7 +47,7 @@
   let fps = 0;
   // Where the time goes, for the pause menu: seconds spent in RUN calls and
   // in ROM page reads during the current one second window with their
-  // counts, then that window's RUN calls, milliseconds per RUN and
+  // counts, then that window's RUN calls, milliseconds of RUN a frame and
   // milliseconds per page read.
   let tr = 0;
   let nr = 0;
@@ -87,6 +87,8 @@
   let mv = 1;
   // 1 when the last tick ended with frames still due: the game is behind.
   let lg = 0;
+  // Frames the next RUN call is for: 2 when the game is behind, else 1.
+  let bn = 1;
   // For the pause menu, when the native core didn't fit in flash.
   let cw = '';
   // Pause menu row and its message line.
@@ -545,6 +547,7 @@
     T[52] = ab ? E.getAddressOf(ab, true) : 0;
     T[53] = T[52] ? 536 : 0;
     T[55] = 268;
+    bn = 1;
     mv = 1;
   }
 
@@ -564,7 +567,7 @@
   // of a longer buffer played nothing on a real device and took about
   // 35 ms a call, and so does anything that isn't flat.
   function snd(): void {
-    const k = Pip.audioGetFree();
+    let k = Pip.audioGetFree();
     if (k > aq) aq = k;
     if (k >= aq) {
       Pip.audioStartVar(S!.e!, AO);
@@ -576,12 +579,16 @@
       sq++;
     }
     sk = k;
-    {
-      ab = ar![E.clip(2 - (((aq - k) / 800) | 0), 0, 2)];
-      T[52] = E.getAddressOf(ab, true);
-      T[53] = ab.length;
-      T[55] = ab.length >> 1;
-    }
+    // A game that's behind runs two frames in the next call, and their
+    // sound shares one buffer: two frames' worth with 1,200 samples
+    // waiting, three frames' worth (half as long again) with 400. With
+    // fewer it's back to a frame a call, stretched to three times.
+    k = aq - k;
+    bn = k >= 400 && tn + 0.0167 <= getTime() ? 2 : 1;
+    ab = ar![bn > 1 ? (k < 1200 ? 2 : 1) : E.clip(2 - ((k / 800) | 0), 0, 2)];
+    T[52] = E.getAddressOf(ab, true);
+    T[53] = ab.length;
+    T[55] = ab.length >> 1;
   }
 
   // What sound is doing, for the pause menu's last line: frames queued, the
@@ -645,7 +652,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R17' +
+          ' R18' +
           app.w,
         240,
         260,
@@ -827,17 +834,18 @@
         // One frame of input. A clear bit is a pressed button.
         nf = 0;
         j = 255;
+        // A call for two frames holds a button for both of them.
         if (vy) {
           j &= vy < 0 ? 191 : 127;
-          vy -= vy < 0 ? -1 : 1;
+          vy = vy < 0 ? Math.min(0, vy + bn) : Math.max(0, vy - bn);
         }
         if (vx) {
           j &= vx < 0 ? 223 : 239;
-          vx -= vx < 0 ? -1 : 1;
+          vx = vx < 0 ? Math.min(0, vx + bn) : Math.max(0, vx - bn);
         }
         for (k = 0; k < 4; k++)
           if (bt[k]) {
-            bt[k]--;
+            bt[k] = bt[k] > bn ? bt[k] - bn : 0;
             j &= ~(1 << k);
           }
         // JOYPAD, only when it changed.
@@ -851,15 +859,18 @@
         // game on time, else 14, 10 or 8 by the performance setting, and
         // less often still with sound on. A drawn frame takes about 30 ms,
         // so it starts that long before the flush is due. LOW POWER
-        // interlaces as well (bit 1).
+        // interlaces as well (bit 1). Bit 4 is a second frame in the same
+        // call, run first and never drawn: a call costs about 4 ms of
+        // JavaScript whatever it does, which is a quarter of a frame.
         T[22] =
+          (bn > 1 ? 16 : 0) |
           (app.pm > 1 ? 2 : 0) |
           (fd ||
           getTime() - lf < (lg ? 0.04 + app.pm * 0.03 + (ab ? 0.03 : 0) : 0.035)
             ? 4
             : 0);
       }
-      // RUN. One call is one frame. The cycle limit is four frames' worth
+      // RUN. One call is one frame, or two. The cycle limit is four frames' worth
       // and is only there for a game that has the screen off, when no
       // frame ever ends.
       k = getTime();
@@ -873,16 +884,16 @@
       // over a stretch of Pokemon Red under the ARM emulator). So frames
       // came back as two calls and counted twice: a real device showed 41
       // calls a second for 21 frames, and the game was held to half speed.
-      if (rc > 0) tn += rc > 1 ? 0.0335 : 0.016743;
+      if (rc > 0) tn += rc > 1 || T[22] & 16 ? 0.0335 : 0.016743;
       if (rc > 0) {
         nf = 1;
         if (T[54]) {
           k = getTime();
           snd();
           ts += getTime() - k;
-        }
+        } else bn = !ab && tn + 0.0167 <= getTime() ? 2 : 1;
         if (rc == 1) {
-          fc++;
+          fc += T[22] & 16 ? 2 : 1;
           // A frame the core didn't draw isn't worth a flush.
           if (!(T[22] & 4)) fd = 1;
         }
@@ -910,7 +921,7 @@
       tb = nb = 0;
       fps = (fc - f0) / (t - ft);
       pr = nr;
-      mr = nr ? (tr / nr) * 1000 : 0;
+      mr = fc > f0 ? (tr / (fc - f0)) * 1000 : 0;
       mq = nr ? (ts / nr) * 1000 : 0;
       ts = 0;
       mf = nm ? (tf / nm) * 1000 : 0;
@@ -978,7 +989,7 @@
       if (rc < 0) return fail(rc);
       // An older ATOMICGB.BIN left on the card answers a lower number. One
       // ran on a real device with no sound and nothing to say why.
-      if (T[24] != 4 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
+      if (T[24] != 5 || T[27] != 56) return fail(2, 'ABI ' + T[24]);
       while (rom.n >> q > 2048) q++;
       S = {
         s: flat((T[25] + 3) & ~3, 0)!,
@@ -1068,7 +1079,7 @@
       }
       if (!rf) return fail(7, rom.f);
       T.set([
-        4,
+        5,
         E.getAddressOf(S.s, true),
         S.s.length,
         E.getAddressOf(S.c, true),

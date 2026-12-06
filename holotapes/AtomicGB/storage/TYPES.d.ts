@@ -6,14 +6,14 @@
  * ABOUT (credits and controls), ERR (the error screen) and DIAG (the device
  * diagnostic).
  *
- * The native part mirrors ABI 4 of storage/ATOMICGB.c. The comment block at
+ * The native part mirrors ABI 5 of storage/ATOMICGB.c. The comment block at
  * the top of that file is the source of truth. None of the number lists below
  * exist at runtime: the scenes use the literal numbers with a comment naming
  * the constant, so they cost no memory on the device.
  */
 
 /* ------------------------------------------------------------------ */
-/* Native ABI 4                                                       */
+/* Native ABI 5                                                       */
 /* ------------------------------------------------------------------ */
 
 /** Op numbers, the first argument of the native call. */
@@ -174,7 +174,8 @@ interface AtomicGBTable {
   MAX_INSNS: 20;
   /** In: RUN cycle budget in 4.19 MHz clocks, 0 for none. */
   MAX_CYCLES: 21;
-  /** In: bit 0 frame skip, bit 1 interlace, bit 2 draw nothing in this RUN. */
+  /** In: bit 0 frame skip, bit 1 interlace, bit 2 draw nothing in this RUN,
+   * bits 4 and 5 the undrawn frames to run first in the same call. */
   FLAGS: 22;
   /** In: halt loop iterations per instruction, 0 for 4096. */
   HALT_BUDGET: 23;
