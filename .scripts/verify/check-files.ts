@@ -6,6 +6,9 @@ import type { HolotapeCheck, RawMetadata } from '../types.ts';
 const rootDir = path.join(process.cwd(), 'dist', 'pip-boy-3000-holotapes');
 const sectionName = 'holotapes';
 const metadataFileName = 'metadata.json';
+// Compiled files the build could not make on this machine (no ARM toolchain).
+// The build fails in CI instead of writing this list.
+const skippedNativeFile = path.join(rootDir, '..', 'native-skipped.json');
 
 function referencedPaths(metadata: RawMetadata): string[] {
   const paths = [metadata.icon, metadata.readme, ...(metadata.previews ?? [])];
@@ -109,8 +112,25 @@ async function main(): Promise<void> {
     }
   }
 
+  const skippedNative = new Set(
+    (
+      JSON.parse(
+        await fs.readFile(skippedNativeFile, 'utf8').catch(() => '[]'),
+      ) as string[]
+    ).map((entry) => entry.replaceAll('\\', '/')),
+  );
   const results = await Promise.all(metadataFiles.map(checkHolotape));
-  const missing = results.flatMap((result) => result.missing);
+  const missing = results
+    .flatMap((result) => result.missing)
+    .filter((entry) => {
+      // "<Name>/metadata.json: storage/FILE.bin" against "<Name>/storage/FILE.bin"
+      const [metadataFile, relativePath] = entry.split(': ');
+      const key = path.posix.join(
+        path.dirname(metadataFile.replaceAll('\\', '/')).split('/').pop() ?? '',
+        relativePath ?? '',
+      );
+      return !skippedNative.has(key);
+    });
   const duplicates = duplicateIds(results);
   const generatedScripts = (
     await fs.readdir(rootDir, { recursive: true, withFileTypes: true })

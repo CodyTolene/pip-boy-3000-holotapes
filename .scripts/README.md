@@ -5,11 +5,36 @@ Build and verification tooling for this repo.
 | Entry       | Role                                                         |
 | ----------- | ------------------------------------------------------------ |
 | `build.ts`  | Production build into `dist/` (includes registry generation) |
-| `build/`    | Build helpers (minify, tokenize, paths, registry)            |
+| `build/`    | Build helpers (minify, tokenize, native, paths, registry)    |
 | `verify.ts` | Full verification used by `npm run verify`, husky, and CI    |
 | `verify/`   | Individual verify steps (layout, lint, typecheck, ...)       |
 | `upload.ts` | `npm run upload`: build, then write a holotape to a Pip-Boy  |
 | `upload/`   | Upload helpers (plan, serial protocol, device, self-test)    |
+
+## Native (C) sources
+
+A `storage` or `storageOptional` entry whose `source` ends in `.c` is compiled
+for the Pip-Boy's Cortex-M4 by `npm run build` and shipped as a `.bin` of the
+same name. The compiled file is written to `dist/` only; it is not committed
+(the holotape's own `.gitignore` keeps a local copy out of git).
+
+The build needs `clang` and `llvm-objcopy` from an LLVM that targets
+`thumbv7em-none-eabi`. The
+[Arm LLVM Embedded Toolchain 19.1.5](https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/tag/release-19.1.5)
+is what CI uses. Unpack it under `tmp/toolchain/`, or set `PIPBOY_TOOLCHAIN` to
+its `bin` folder. Without a toolchain the build warns and skips the native
+files, so you can still work on other holotapes; CI always builds them.
+
+A holotape with a `native/build-native.mjs` is built by that script. Any other
+`.c` source is built with:
+
+```sh
+clang --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=soft \
+  -Os -ffreestanding -fno-builtin -nostdlib \
+  -fno-exceptions -fno-unwind-tables -fno-asynchronous-unwind-tables \
+  -c FILE.c -o file.o
+llvm-objcopy -O binary --only-section=.text file.o FILE.bin
+```
 
 ## Upload to a device
 
@@ -31,8 +56,8 @@ What it does:
 
 1. Runs the normal build and reads the chosen holotape from
    `dist/pip-boy-3000-holotapes/holotapes/<Name>/`. Scripts are sent from their
-   `.MIN.JS` build to the `.JS` name in `pipboy`; other files are sent as they
-   are.
+   `.MIN.JS` build to the `.JS` name in `pipboy`, a `.c` source is sent as the
+   `.bin` compiled from it, and other files are sent as they are.
 2. Opens the port at 115200 baud. Without `--port` it uses the only port with
    the Pip-Boy's USB vendor id (`0483`) and asks if there are several or none.
 3. Puts the device in file transfer mode, then for each file: creates the parent
@@ -44,9 +69,8 @@ What it does:
 5. Writes `APPINFO/<ID>.info` (`id`, `name`, `version`, `files`, `src`, `icon`)
    last, then reboots the device so the holotape registers under ITEMS > MISC.
 
-The commands are the ones pip-boy.com sends for its own installs;
-`upload/protocol.ts` names the source of each. Files a previous upload wrote
-that the holotape no longer lists are left on the SD card.
+The commands are the ones pip-boy.com sends for its own installs. Files a
+previous upload wrote that the holotape no longer lists are left on the SD card.
 
 If an upload is interrupted, the Pip-Boy may be left on the blank file transfer
 screen with its timers stopped. Reboot it to recover.

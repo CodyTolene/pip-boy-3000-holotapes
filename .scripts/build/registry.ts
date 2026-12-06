@@ -26,6 +26,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
+import { toNativeOutput } from './native.ts';
 import { collectFiles, normalizePath, sectionName } from './paths.ts';
 
 type JsonValue =
@@ -86,11 +87,11 @@ function prefixAssetPath(
 
 /**
  * Maps a repo source path to the artifact that ships in the production zip.
- * TypeScript scripts become the Espruino-tokenised `.MIN.JS`;
- * assets are left alone. The on-device destination stays in `pipboy`.
+ * TypeScript scripts become the Espruino-tokenised `.MIN.JS`, C sources
+ * become the compiled `.bin`; assets are left alone. The on-device destination stays in `pipboy`.
  */
 function toProductionSource(source: string): string {
-  return source.replace(/\.ts$/, '.MIN.JS');
+  return toNativeOutput(source.replace(/\.ts$/, '.MIN.JS'));
 }
 
 function rewriteStorage(

@@ -26,7 +26,10 @@ export interface UploadFile {
   devicePath: string;
   /** Which part of the metadata asked for it. */
   kind: 'storage' | 'optional' | 'icon' | 'info';
-  /** Built file the bytes came from, relative to the repository root. */
+  /**
+   * Built file the bytes came from, relative to the repository root. For a
+   * compiled file it is the C source in the artifact, marked `(compiled)`.
+   */
   source: string;
 }
 
@@ -133,6 +136,19 @@ export async function createUploadPlan(
     metadataPath,
   );
   const files: UploadFile[] = [];
+  // The repository's own metadata still names the C source of a compiled file.
+  const repoMetadata = await readMetadata(
+    path.join(rootDir, sectionName, folder),
+  ).catch((): RawMetadata => ({}));
+  const compiledFrom = new Map<string, string>();
+  for (const entry of [
+    ...(repoMetadata.storage ?? []),
+    ...(repoMetadata.storageOptional ?? []),
+  ]) {
+    if (typeof entry?.source === 'string' && entry.source.endsWith('.c')) {
+      compiledFrom.set(entry.pipboy, entry.source);
+    }
+  }
 
   const add = async (
     devicePath: string,
@@ -150,11 +166,16 @@ export async function createUploadPlan(
       );
     }
 
+    const cSource = compiledFrom.get(devicePath);
     files.push({
       bytes,
       devicePath: stripLeadingSlash(devicePath),
       kind,
-      source: path.relative(rootDir, sourcePath).replaceAll('\\', '/'),
+      source: cSource
+        ? `${path
+            .relative(rootDir, path.join(holotapeDir, cSource))
+            .replaceAll('\\', '/')} (compiled)`
+        : path.relative(rootDir, sourcePath).replaceAll('\\', '/'),
     });
   };
 

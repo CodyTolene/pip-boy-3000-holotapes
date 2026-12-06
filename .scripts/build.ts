@@ -15,6 +15,9 @@
  *   4. Pretokenises the minified output into Espruino's compact byte format
  *      and writes it as `.min.js`.
  *
+ * A `.c` source that a `metadata.json` lists is compiled to a `.bin` of the
+ * same name (see `build/native.ts`).
+ *
  * Generated files are written to `dist/pip-boy-3000-holotapes`. They are
  * release artifacts only and are never committed to the source tree.
  *
@@ -36,6 +39,12 @@ import blankSpace from 'ts-blank-space';
 
 import { minifyEspruino } from './build/espruino-minify.ts';
 import { tokenizeEspruino } from './build/espruino-tokenize.ts';
+import {
+  buildNative,
+  nativeSkippedFile,
+  toNativeOutput,
+  type NativeResult,
+} from './build/native.ts';
 import { collectFiles, normalizePath, sectionName } from './build/paths.ts';
 import { buildRegistry } from './build/registry.ts';
 
@@ -95,8 +104,9 @@ async function compileSource(
 }
 
 /**
- * Rewrites script `source` paths in dist metadata from `.ts` to `.MIN.JS` so
- * check-files and installers resolve production artifacts, not TypeScript.
+ * Rewrites `source` paths in dist metadata from `.ts` to `.MIN.JS` and from
+ * `.c` to `.bin`, so check-files and installers resolve production artifacts,
+ * not sources.
  */
 async function rewriteDistMetadataSources(
   artifactSectionDir: string,
@@ -119,7 +129,7 @@ async function rewriteDistMetadataSources(
           continue;
         const record = entry as Record<string, unknown>;
         if (typeof record.source !== 'string') continue;
-        const next = record.source.replace(/\.ts$/, '.MIN.JS');
+        const next = toNativeOutput(record.source.replace(/\.ts$/, '.MIN.JS'));
         if (next !== record.source) {
           record.source = next;
           changed = true;
@@ -137,7 +147,10 @@ async function rewriteDistMetadataSources(
   }
 }
 
-async function buildHolotapes(): Promise<number> {
+async function buildHolotapes(): Promise<{
+  native: NativeResult;
+  scripts: number;
+}> {
   const sectionDir = path.join(rootDir, sectionName);
   const artifactSectionDir = path.join(artifactRoot, sectionName);
 
@@ -152,7 +165,8 @@ async function buildHolotapes(): Promise<number> {
         !name.toLowerCase().endsWith('.ts') &&
         !name.endsWith('.js') &&
         !name.endsWith('.JS') &&
-        name !== 'registry.json'
+        name !== 'registry.json' &&
+        name !== '.gitignore'
       );
     },
   });
@@ -183,18 +197,37 @@ async function buildHolotapes(): Promise<number> {
     await fs.writeFile(minPath, tokenizeEspruino(await minifyEspruino(js)));
   }
 
+  const native = await buildNative(rootDir, sectionDir, artifactSectionDir);
+  await fs.writeFile(
+    path.join(distRoot, nativeSkippedFile),
+    `${JSON.stringify(native.skipped, null, 2)}\n`,
+    'utf8',
+  );
+
   await rewriteDistMetadataSources(artifactSectionDir);
 
-  return sources.length;
+  return { native, scripts: sources.length };
 }
 
 async function main(): Promise<void> {
-  const built = await buildHolotapes();
+  const { native, scripts: built } = await buildHolotapes();
 
   process.stdout.write(
     `Built ${built} script${built === 1 ? '' : 's'} (.js + .min.js) in ` +
       `${normalizePath(path.relative(rootDir, artifactRoot))}.\n`,
   );
+  if (native.built > 0) {
+    process.stdout.write(
+      `Compiled ${native.built} native source` +
+        `${native.built === 1 ? '' : 's'} (.c to .bin).\n`,
+    );
+  }
+  for (const skipped of native.skipped) {
+    process.stderr.write(
+      `Warning: ${skipped} was not built, no ARM toolchain was found. ` +
+        'See .scripts/README.md.\n',
+    );
+  }
 
   // The registry step runs second so a metadata problem cannot stop the
   // scripts from building. Its message says which file needs editing.
