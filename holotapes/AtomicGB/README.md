@@ -8,8 +8,8 @@ SD card on a native build of
 and no computer attached.
 
 Copy your `.gb` files to `ROMS/` on the SD card, then pick PLAY GAME. No game
-yet? The optional install adds a free one,
-[Tobu Tobu Girl](https://tangramgames.dk/tobutobugirl), as `ROMS/TOBU.GB`.
+yet? The optional install offers five free ones, listed under
+[Free games](#free-games).
 
 Sound is off until you turn it on in SETTINGS. Saves are kept in
 `HOLO/ATOMICGB/SAVES/`. Game Boy Color only games, save states and the MBC3
@@ -38,17 +38,37 @@ In the menus, turn a wheel to move and press the left wheel to select.
 - The way the native code is loaded and called follows
   [PipStream](../PipStream/README.md) by Aidan Lee-Calamera
   ([@AidansLab](https://github.com/AidansLab)).
-- The optional test game is
-  [Tobu Tobu Girl](https://github.com/SimonLarsen/tobutobugirl) by Tangram
-  Games, Copyright (c) 2017 Tangram Games. Its code is MIT licensed and its
-  images, text, sound and music are licensed under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The file is the
-  unmodified `tobu.gb` from the
-  [gbdev Homebrew Hub database](https://github.com/gbdev/database/tree/master/entries/tobutobugirl).
-  It is not part of Atomic GB and is not covered by Atomic GB's license.
 
 `NOTICE.TXT` is installed with the holotape and carries the third-party license
 texts.
+
+### Free games
+
+These are optional installs. Each one is its author's work, installed
+unmodified, and is not part of Atomic GB or covered by Atomic GB's license.
+
+| Game                                                              | By                 | Installs to    | License                           |
+| ----------------------------------------------------------------- | ------------------ | -------------- | --------------------------------- |
+| [Tobu Tobu Girl](https://github.com/SimonLarsen/tobutobugirl)     | Tangram Games      | `ROMS/TOBU.GB` | Code MIT, assets CC BY 4.0        |
+| [2048 GB](https://github.com/wyattferguson/2048-gb)               | Wyatt Ferguson     | `ROMS/2048.GB` | MIT                               |
+| [Snek GB](https://github.com/gb-archive/snek-gbc)                 | zlago              | `ROMS/SNEK.GB` | MIT                               |
+| [Game of Life GB](https://github.com/wyattferguson/gameoflife-gb) | Wyatt Ferguson     | `ROMS/LIFE.GB` | MIT                               |
+| [Dawn Will Come](https://eishiya.itch.io/dawn-will-come)          | eishiya and others | `ROMS/DAWN.GB` | Code MIT, art and music CC BY 4.0 |
+
+- Tobu Tobu Girl: Copyright (c) 2017 Tangram Games. The file is `tobu.gb` from
+  the
+  [gbdev Homebrew Hub database](https://github.com/gbdev/database/tree/master/entries/tobutobugirl).
+- 2048 GB: Copyright (c) 2025 Wyatt Ferguson. The file is `2048.gb` from release
+  v1.1.
+- Snek GB: Copyright (c) 2023 zlago. The file is from the
+  [gbdev Homebrew Hub database](https://github.com/gbdev/database/tree/master/entries/snek-gbc).
+- Game of Life GB: Copyright (c) 2025 Wyatt Ferguson. The file is
+  `game-of-life.gb` from release v1.
+- Dawn Will Come ([source](https://github.com/eishiya/DawnWillCome)): GBS engine
+  code (c) 2020 Chris Maltby, game code (c) 2021 eishiya, artwork (c)
+  H0lyhandgrenade and eishiya, music (c) Kezia Salmon. The file is
+  `DawnWillCome.gb` from the
+  [gbdev Homebrew Hub database](https://github.com/gbdev/database/tree/master/entries/dawn-will-come).
 
 Game Boy is a trademark of its owner. Atomic GB includes no Nintendo code, boot
 ROM, game or artwork.

@@ -48,10 +48,34 @@
   ],
   "storageOptional": [
     {
-      "label": "Tobu Tobu Girl (free test game)",
+      "label": "Tobu Tobu Girl (free game)",
       "sizeKB": 256,
       "pipboy": "ROMS/TOBU.GB",
       "source": "optional/TOBU.gb"
+    },
+    {
+      "label": "2048 GB (free game)",
+      "sizeKB": 32,
+      "pipboy": "ROMS/2048.GB",
+      "source": "optional/2048.gb"
+    },
+    {
+      "label": "Snek GB (free game)",
+      "sizeKB": 32,
+      "pipboy": "ROMS/SNEK.GB",
+      "source": "optional/SNEK.gb"
+    },
+    {
+      "label": "Game of Life GB (free game)",
+      "sizeKB": 32,
+      "pipboy": "ROMS/LIFE.GB",
+      "source": "optional/LIFE.gb"
+    },
+    {
+      "label": "Dawn Will Come (free game)",
+      "sizeKB": 2048,
+      "pipboy": "ROMS/DAWN.GB",
+      "source": "optional/DAWN.gb"
     }
   ]
 }
