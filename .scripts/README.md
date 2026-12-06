@@ -25,7 +25,7 @@ is what CI uses. Unpack it under `tmp/toolchain/`, or set `PIPBOY_TOOLCHAIN` to
 its `bin` folder. Without a toolchain the build warns and skips the native
 files, so you can still work on other holotapes; CI always builds them.
 
-A holotape with a `native/build-native.mjs` is built by that script. Any other
+A holotape with a `build/build-native.mjs` is built by that script. Any other
 `.c` source is built with:
 
 ```sh

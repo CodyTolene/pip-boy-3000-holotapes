@@ -1,19 +1,19 @@
 /*
  * Atomic GB native core for the Pip-Boy 3000.
  *
- * Peanut-GB (MIT, Mahyar Koshkouei, pinned to v1.3.0, see native/README.md)
+ * Peanut-GB (MIT, Mahyar Koshkouei, pinned to v1.3.0)
  * wrapped in a platform layer that is built into one raw, position
  * independent Cortex-M4 image, storage/ATOMICGB.bin
  * (HOLO/ATOMICGB/ATOMICGB.BIN on the device), and run with
  *   E.nativeCall(1, 'int(int,int,int)', fs.readFileSync(...))
  * Single entry point first in the image, no globals, no libc, no heap.
  *
- * Build: node native/build-native.mjs  (reads the toolchain from argument 1,
+ * Build: node build/build-native.mjs  (reads the toolchain from argument 1,
  * the ATOMICGB_TOOLCHAIN environment variable or tmp/toolchain). It compiles
  * with -fropi so every table and function address is formed PC-relative, links
- * with native/atomicgb.ld, and fails if anything unresolved, relocated or
+ * with build/atomicgb.ld, and fails if anything unresolved, relocated or
  * writable is left. Building with -DHOST swaps the device bits for plain
- * buffers so native/tests can run the same code on a PC.
+ * buffers so tests can run the same code on a PC.
  *
  * Everything that changes lives in buffers the caller owns. The image keeps no
  * state between calls. Because JavaScript can move or free any of those
@@ -272,8 +272,7 @@
  * compare. Native code picks the slot to fill. It prefers an empty slot, then
  * the least recently used one, and never picks page 0 (the interrupt and RST
  * vectors, the header), the page the CPU is reading right now, or any page the
- * instruction being retried has already touched (see native/README.md for why
- * that holds). One instruction can touch three pages besides page 0 (an opcode
+ * instruction being retried has already touched. One instruction can touch three pages besides page 0 (an opcode
  * and its operand across a page boundary plus a data page, or POP/RET across
  * one), so a retry needs 3 + 1 = 4 slots to always make progress. INIT and
  * CACHE_RESET refuse fewer with ERR_SLOTS. The victim's tag and map byte are
@@ -286,8 +285,7 @@
  * timer, LCD and serial section never runs for that instruction and no byte
  * that was never read is ever used. The registers are put back and the call
  * returns. Everything else one instruction can have written before the miss is
- * written again with the same values when it is run again, which the audit in
- * native/README.md goes through case by case.
+ * written again with the same values when it is run again.
  *
  * Cart RAM. Two modes, picked by INIT from the capacity in T_RAM_CAP. If it
  * holds the whole save the RAM is resident: reads and writes go straight to
@@ -308,7 +306,7 @@
  *
  * Halting. Peanut-GB loops inside one CPU step while the CPU is halted, and
  * with nothing able to wake it that loop never ends. The vendored header has
- * three small hooks (see native/README.md): the halt loop counts iterations
+ * three small hooks: the halt loop counts iterations
  * against T_HALT_BUDGET, long idle stretches advance in 4096 cycle pieces,
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
@@ -589,7 +587,7 @@ struct atomicgb_ctx {
   uint16_t b_aud;
 };
 
-/* Hooks the vendored header calls. See native/README.md. */
+/* Hooks the vendored header calls. */
 static __inline int atomicgb_halt_continue(struct atomicgb_ctx *c) {
   if (++c->halt_iters > c->halt_budget) {
     c->halt_stalled = 1;
@@ -726,7 +724,7 @@ void gb_reset(struct gb_s *gb) AGB_SMALL;
 #define AGB_SMALL_NI
 #endif
 
-#include "../native/vendor/peanut_gb.h"
+#include "../build/vendor/peanut_gb.h"
 
 #ifndef HOST
 /*
@@ -1799,8 +1797,7 @@ static void agb_sync(struct gb_s *gb, struct atomicgb_ctx *c) {
 
 /*
  * What one __gb_step_cpu can change before its last possible ROM or cart RAM
- * access, and that its second run would then read. native/README.md has the
- * audit. It comes down to the CPU registers, halt, IME, and IF and IE (an
+ * access, and that its second run would then read. It comes down to the CPU registers, halt, IME, and IF and IE (an
  * interrupt dispatch clears a bit of IF, and a push can land on IF or IE).
  */
 typedef char agb_reg_fits[sizeof(((struct gb_s *)0)->cpu_reg) <= 12 ? 1 : -1];

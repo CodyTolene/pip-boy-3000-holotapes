@@ -14,7 +14,7 @@
  * name, the way a `.ts` source is shipped as a `.MIN.JS`. The compiled file is
  * written to the production artifact only and is never committed.
  *
- * A holotape with its own `native/build-native.mjs` is built by that script
+ * A holotape with its own `build/build-native.mjs` is built by that script
  * (it gets the toolchain folder and `--out=<file>`). Any other `.c` source is
  * built with the plain recipe:
  *
@@ -117,7 +117,7 @@ async function inputHash(
   toolBin: string,
 ): Promise<string> {
   const hash = createHash('sha256');
-  const nativeDir = path.join(holotapeDir, 'native');
+  const nativeDir = path.join(holotapeDir, 'build');
   const inputs = [cPath];
 
   if (existsSync(nativeDir)) {
@@ -144,7 +144,7 @@ function compile(
   outPath: string,
   toolBin: string,
 ): void {
-  const builder = path.join(holotapeDir, 'native', 'build-native.mjs');
+  const builder = path.join(holotapeDir, 'build', 'build-native.mjs');
 
   if (existsSync(builder)) {
     run(process.execPath, [builder, toolBin, `--out=${outPath}`], rootDir);

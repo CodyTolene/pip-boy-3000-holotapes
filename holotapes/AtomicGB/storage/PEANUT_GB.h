@@ -282,7 +282,7 @@
 #endif /* !defined(PGB_UNREACHABLE) */
 
 /* ATOMICGB: six optional hooks. They default to nothing, so a build that
- * does not define them behaves exactly like upstream. See native/README.md. */
+ * does not define them behaves exactly like upstream. */
 #if !defined(PEANUT_GB_TICK)
 # define PEANUT_GB_TICK(gb, cycles) ((void)0)
 #endif
