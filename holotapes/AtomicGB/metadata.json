@@ -4,7 +4,7 @@
   "author": "@CodyTolene",
   "version": "1.0.0",
   "description": "A Game Boy emulator that runs your own .gb files from the SD card with a native Peanut-GB core.",
-  "icon": "storage/ATOMICGB.png",
+  "icon": "storage/ATOMICGB.img",
   "previews": [],
   "type": "game",
   "readme": "README.md",
