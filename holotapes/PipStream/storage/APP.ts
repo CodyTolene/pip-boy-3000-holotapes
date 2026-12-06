@@ -13,18 +13,27 @@
   // Native decoder for the compressed stream, loaded by cfg() when asked
   // for and dropped by stopStream(). Undefined otherwise.
   let dec: PipDecoder | undefined;
-  // Decoder parameter table (see PipDecoder) and the 4 screen colours for
-  // even rows, then odd rows, as RGB565 (first 8 entries). The decoder
-  // reads both by address, so they must be flat; Espruino only allocates
-  // typed arrays flat above a small size, hence 64 and 32 bytes.
+  // Decoder parameter table (see PipDecoder) and the palette as RGB565:
+  // green, the 4 screen colours for even rows then odd rows (first 8 of 16
+  // entries); for VQ the codebook; otherwise unused. The decoder reads
+  // both by address, so they must be flat; Espruino only allocates typed
+  // arrays flat above a small size, hence 64 bytes and 16 entries at least.
   const P = new Int32Array(16);
-  const pal = new Uint16Array(16);
+  let pal = new Uint16Array(16);
   // Flat buffer each packet is copied into for the decoder (packets are at
   // most 8191 bytes), and the address of P. Set up by cfg().
   let pk: Uint8Array | undefined;
   let pa = 0;
   // Timeout that runs the next turbo session, while turbo is on.
   let tt: number | undefined;
+  // When the last turbo session ended (getTime()), 0 = none yet.
+  let te = 0;
+  // Address + 1 (Thumb) of the decoder in internal flash; 0 = not tried
+  // yet, -1 = not possible this session (no room, or unusable). E.nativeCall copies code given as data into RAM; called with an
+  // address it runs in place, and from flash (ART cache, no bus contention
+  // with the decoder's own data) it decodes and draws ~25% faster. Written
+  // by the first cfg() to the Storage file pipstream.dec, erased in remove().
+  let fl = 0;
 
   function status(msg: string): void {
     h.clear()
@@ -144,7 +153,20 @@
   function turbo(): void {
     tt = undefined;
     if (!dec) return;
-    const r = dec(3, pa, 0);
+    // Sessions back to back for up to 1.5 s, then one timeout. Espruino's
+    // event loop takes 8-60 ms to come back to a timeout (its own 50 ms,
+    // 100 ms and 1 s timers run first, all at once after a session), so it
+    // only gets the Pip-Boy this often; between sessions the decoder still
+    // hands USB back to it (~1 ms), so USB stays serviced.
+    const t0 = getTime();
+    let r = 0;
+    do {
+      // Time since the last session (0.1 ms units, 0 for the first): the
+      // decoder reports it to the PC with its own timings.
+      P[9] = te ? Math.round((getTime() - te) * 1e4) : 0;
+      r = dec(3, pa, 0);
+      te = getTime();
+    } while (!r && te - t0 < 1.5);
     if (r == -2) tt = setTimeout(turbo, 50);
     else if (r) USB.print(r == 1 ? 'TURBO OFF\r\n' : 'TURBO ERR ' + r + '\r\n');
     else tt = setTimeout(turbo, 0);
@@ -156,6 +178,7 @@
     g = null;
     hv = null as never;
     dec = undefined;
+    pal = new Uint16Array(16);
     pk = undefined;
     // Let the OS timer flip normally again.
     Pip.lastFlip = 0;
@@ -171,6 +194,9 @@
     tt = undefined;
     dec = undefined;
     pk = undefined;
+    // For VQ the codebook (255 x 4 pixels, 1024 entries) and a row buffer
+    // (W/2 = 240 pixels, 480 entries); else 16 (the smallest flat size).
+    pal = new Uint16Array(c.VQ ? 1504 : 16);
     // No E.defrag() here: cfg() runs from a console line, and defrag can
     // move the line Espruino is still reading. Turbo needs no packet buffer.
     if (c.C) {
@@ -185,26 +211,57 @@
       E.getAddressOf(pal, true) &&
       (c.T || E.getAddressOf(pk!, true))
     ) {
-      dec = E.nativeCall(
-        1,
-        'int(int,int,int)',
-        fs.readFileSync('HOLO/PIPSTREAM/PIPDEC.BIN'),
+      if (!fl) {
+        const ST = require('Storage');
+        const bin = fs.readFileSync('HOLO/PIPSTREAM/PIPDEC.BIN');
+        // Needs room in flash and a 4-byte aligned copy (the code's
+        // constants are placed for that); otherwise run from RAM. Storage
+        // is journalled: erased files keep their space until compacted, so
+        // compact first when it looks full.
+        fl = -1;
+        if (ST.getFree() <= bin.length + 256) ST.compact(true);
+        if (ST.getFree() > bin.length + 256 && ST.write('pipstream.dec', bin)) {
+          const a = E.getAddressOf(ST.read('pipstream.dec')!, true);
+          if (a && !(a & 3)) fl = a + 1;
+          else {
+            ST.erase('pipstream.dec');
+            ST.compact(true);
+          }
+        }
+      }
+      dec = (
+        fl > 0
+          ? E.nativeCall(fl, 'int(int,int,int)')
+          : E.nativeCall(
+              1,
+              'int(int,int,int)',
+              fs.readFileSync('HOLO/PIPSTREAM/PIPDEC.BIN'),
+            )
       ) as PipDecoder;
-      palette();
+      // Colour starts black until the PC sends its palette.
+      if (!c.B || c.B == 2) palette();
       if (pk) P[0] = E.getAddressOf(pk, true) + 2;
       P[2] = E.getAddressOf(pal, true);
-      P[3] = c.W / 4;
+      // Units per row: bytes, or RGB565 pixels for full colour.
+      P[3] = c.B == 16 ? c.W : c.W / 4;
       P[4] = c.H;
       P[5] = c.X;
       P[6] = c.Y;
-      P[11] = 300;
+      // Turbo session length (ms): longer loses less time between sessions.
+      P[11] = c.L ? E.clip(c.L, 100, 900) : 300;
+      // Pause timing (see turbo()): nothing measured yet.
+      P[7] = P[8] = 0;
+      te = 0;
+      P[13] = c.B || 2;
     }
     h.clear();
     calm();
     h.flip();
     Pip.lastFlip = getTime() + 1e6;
     if (!dec) pk = undefined;
-    // NODEC says why: no file, or a table that is not flat.
+    // Where the decoder runs (the PC logs it), then NODEC saying why (no
+    // file, or a table that is not flat) or READY.
+    if (dec) USB.print(fl > 0 ? 'DEC FLASH\r\n' : 'DEC RAM\r\n');
     USB.print(
       c.C && !dec
         ? 'NODEC ' +
@@ -234,6 +291,9 @@
     e: endFrame,
     d: draw,
     tb: true,
+    co: true,
+    rq: true,
+    vq: true,
     stop: stopStream,
     remove: function (): void {
       if (tt) clearTimeout(tt);
@@ -245,6 +305,12 @@
       if (sf === void 0) delete Pip.blitOptions.idleFilter;
       else Pip.blitOptions.idleFilter = sf;
       h.clear();
+      // Take the decoder's copy out of internal flash again, and compact so
+      // the erased file's space is really freed.
+      if (fl > 0) {
+        require('Storage').erase('pipstream.dec');
+        require('Storage').compact(true);
+      }
     },
   };
 });

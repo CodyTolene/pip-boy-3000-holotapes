@@ -1,3 +1,16 @@
+2.1.0 (2026-12-04)
+- Full colour: plain RGB565, a compressed RGB565 stream (changed pixels as
+  small colour differences, about a third less data), and 2x2 vector
+  quantisation with escape for fast colour video (around 30 fps).
+- The decoder runs from a copy in internal flash while streaming (faster
+  drawing); the copy is erased and flash compacted on exit, with a fallback
+  to RAM.
+- Turbo sessions now run back to back for up to 1.5 s and their length is
+  set by the companion app, so far less time is lost handing USB back to
+  Espruino.
+- The decoder reports timing (pauses, USB receive) to the companion app's
+  debug log.
+
 2.0.0 (2026-12-02)
 - New compressed stream for 480x320: only the bytes that changed are sent,
   run-length encoded, as raw binary Espruino packets, and a small native
