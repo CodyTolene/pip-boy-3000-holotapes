@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "TypeScript sources for Pip-Boy 3000 holotapes.",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.18"
