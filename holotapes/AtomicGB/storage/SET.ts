@@ -48,7 +48,7 @@
           'FULL DRAWS THE MOST FRAMES. LOW POWER RUNS FASTEST.',
           'HOW LONG ONE WHEEL CLICK HOLDS A DIRECTION.',
           'HOW LONG A, B, START AND SELECT STAY DOWN.',
-          'GAME SOUND. ON ALSO SETS PERFORMANCE TO LOW POWER.',
+          'GAME SOUND FROM THE SPEAKER.',
           'MEMORY AND SD CARD REPORT FOR THIS PIP-BOY.',
           '',
         ][sel < n - 1 ? sel : 5],
@@ -63,9 +63,9 @@
   }
 
   // A quarter of a second of 440 Hz when SOUND goes on, sent the way the
-  // game sends its sound: 268 samples of 16 bits at 16 kHz, one lot after
-  // another. If this is heard and a game isn't, the speaker and the queue
-  // are fine and the fault is on the game's side.
+  // game sends its sound: a buffer of 16 bit samples at 16 kHz, one lot
+  // after another. If this is heard and a game isn't, the speaker and the
+  // queue are fine and the fault is on the game's side.
   function beep(): void {
     const b = new Uint8Array(536);
     let i = 0;
@@ -85,11 +85,10 @@
     else if (sel == 1) app.hf = HF[(HF.indexOf(app.hf) + 5 + d) % 5];
     else if (sel == 2) app.bh = BH[(BH.indexOf(app.bh) + 5 + d) % 5];
     else {
+      // PERFORMANCE used to follow this (LOW POWER with sound). The frame
+      // loop keeps full speed with sound in every mode now, so it's left
+      // as it is.
       app.sn = app.sn ? 0 : 1;
-      // Sound needs the game at full speed more than it needs the picture,
-      // so PERFORMANCE follows it: LOW POWER with sound, BALANCED without.
-      // It can still be changed on its own row afterwards.
-      app.pm = app.sn ? 2 : 1;
       if (app.sn) beep();
     }
     draw();

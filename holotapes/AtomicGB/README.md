@@ -21,8 +21,8 @@ Copy your `.gb` files to `ROMS/` on the SD card, then pick PLAY GAME.
 No game yet? The optional install offers five free ones, listed under
 [Free games](#free-games).
 
-Sound is off until you turn it on in SETTINGS. Keeping it off will give you the
-best performance.
+Sound is off until you turn it on in SETTINGS. Games run at full speed with it
+on or off.
 
 ### Controls
 
@@ -32,8 +32,8 @@ best performance.
 | Right wheel (rotate)    | Left / Right           |
 | Left wheel (press)      | A                      |
 | Left wheel (long press) | Start                  |
-| STATS                   | B                      |
-| ITEMS                   | Select                 |
+| STATS (press or hold)   | B                      |
+| ITEMS (press or hold)   | Select                 |
 | DATA                    | Open or close the menu |
 | POWER                   | Exit                   |
 

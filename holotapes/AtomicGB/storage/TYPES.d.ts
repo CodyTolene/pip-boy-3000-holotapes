@@ -6,19 +6,19 @@
  * ABOUT (credits and controls), ERR (the error screen) and DIAG (the device
  * diagnostic).
  *
- * The native part mirrors ABI 6 of storage/ATOMICGB.c. The comment block at
+ * The native part mirrors ABI 7 of storage/ATOMICGB.c. The comment block at
  * the top of that file is the source of truth. None of the number lists below
  * exist at runtime: the scenes use the literal numbers with a comment naming
  * the constant, so they cost no memory on the device.
  */
 
 /* ------------------------------------------------------------------ */
-/* Native ABI 6                                                       */
+/* Native ABI 7                                                       */
 /* ------------------------------------------------------------------ */
 
 /** Op numbers, the first argument of the native call. */
 interface AtomicGBOps {
-  /** Writes the ABI version, the state and context sizes, 56 and the minimum slot count. */
+  /** Writes the ABI version, the state and context sizes, 74 and the minimum slot count. */
   QUERY: 0;
   /** Validates the buffers and the ROM header and starts Peanut-GB. Needs CACHE_RESET first. */
   INIT: 1;
@@ -44,6 +44,12 @@ interface AtomicGBOps {
   ROM_LOADED: 11;
   /** Paged cart RAM only. Confirms the bank in T.RAM_WANT is in the RAM buffer. */
   RAM_LOADED: 12;
+  /**
+   * Runs the frames that are due by the core's own clock, draws the ones
+   * there's time for and works out the joypad from T.IN_DIR to T.IN_HELD.
+   * OK is a call that came early and did nothing. Resumable after a miss.
+   */
+  PLAY: 13;
 }
 
 /** Any valid op number. */
@@ -53,7 +59,7 @@ type AtomicGBOp = AtomicGBOps[keyof AtomicGBOps];
 interface AtomicGBStatus {
   /** Done. */
   OK: 0;
-  /** RUN: a frame completed. */
+  /** RUN: a frame completed. PLAY: the frames that were due have run. */
   FRAME: 1;
   /** RUN: the instruction or cycle budget ran out first. */
   BUDGET: 2;
@@ -126,11 +132,12 @@ interface AtomicGBErrors {
 }
 
 /**
- * Indexes into the shared Int32Array table (56 words, 52 to 55 reserved).
- * "In" words are set by the app, "out" words by the native code.
+ * Indexes into the shared Int32Array table (74 words). "In" words are set by
+ * the app, "out" words by the native code. PLAY sets JOY, MAX_INSNS,
+ * MAX_CYCLES, bits 2 to 5 of FLAGS, AUD, AUD_CAP and AUD_WANT itself.
  */
 interface AtomicGBTable {
-  /** In: the ABI the caller was written for (2). Every op but QUERY. */
+  /** In: the ABI the caller was written for (7). Every op but QUERY. */
   ABI_IN: 0;
   /** In: address of the struct gb_s buffer, 4-byte aligned. */
   STATE: 1;
@@ -185,7 +192,7 @@ interface AtomicGBTable {
   STATE_SIZE: 25;
   /** Out, QUERY: size of the platform context in this build. */
   CTX_SIZE: 26;
-  /** Out, QUERY: table length in words (56). */
+  /** Out, QUERY: table length in words (74). */
   TABLE_WORDS: 27;
   /** Out: detail of the last error (Peanut-GB's code for EMU, else 0). */
   ERR_CODE: 28;
@@ -239,14 +246,45 @@ interface AtomicGBTable {
   AUD: 52;
   /** In: the sound buffer's capacity in bytes. */
   AUD_CAP: 53;
-  /** Out, RUN: samples written by this call, or 0. */
+  /** Out, RUN and PLAY: samples written by this call, or 0. For PLAY they
+   * are in the buffer that many frames (of 273 samples) long. */
   AUD_N: 54;
-  /** In, RUN: samples to write for the call, 268 to 804. */
+  /** In, RUN: samples to write for the call, 273 to 819. */
   AUD_WANT: 55;
   /** In: 0, or the address of eight RGB565 colours (four shades for even
    * screen rows, then for odd ones). Set, drawn lines go straight to the
    * display and the screen buffer is left alone. */
   PAL: 56;
+  /** In and out, PLAY, four words: the frames left on the up or down press
+   * (negative for up) and the wheel clicks waiting for their own, then the
+   * same for left (negative) and right. */
+  IN_DIR: 57;
+  /** In and out, PLAY, four words: the frames left on A, B, SELECT and START. */
+  IN_BTN: 61;
+  /** In, PLAY: buttons held down now, as joypad bits (B and SELECT). */
+  IN_HELD: 65;
+  /** In, PLAY: the frames one wheel click holds a direction for. */
+  IN_HOLD: 66;
+  /** In, PLAY: bits 0 and 1 the performance setting. Bit 2 starts the clock
+   * again (the first frame is due now) and bit 3 says the display has
+   * nothing of the game on it. Bit 4 says the sound queue was found empty
+   * in the middle of a game. The core clears those three, and sets bits 5
+   * and 6 to how many times (0 to 3) it has made the queue longer for it. */
+  PLAY: 67;
+  /** In, PLAY: the one frame sound buffer (546 bytes), or 0 for no sound. */
+  AUD1: 68;
+  /** In, PLAY: the two frame sound buffer (1092 bytes). */
+  AUD2: 69;
+  /** In, PLAY: the three frame sound buffer (1638 bytes). */
+  AUD3: 70;
+  /** In, PLAY: samples waiting in the firmware's audio queue. */
+  AUD_Q: 71;
+  /** Out, PLAY: frames drawn since INIT. */
+  DRAWN: 72;
+  /** In, PLAY: 0, or the address of the page the last call missed, read
+   * from the ROM but not put in the cache. The core copies it into the slot
+   * it asked for, which is ROM_LOADED, and clears this. */
+  FILL: 73;
 }
 
 /** Joypad bits in T.JOY. A clear bit is a pressed button. */
@@ -275,7 +313,7 @@ interface AtomicGBJoypad {
  *
  * @param op What to do, see AtomicGBOps.
  * @param table Address of the Int32Array table.
- * @param words Length of that table in words (56).
+ * @param words Length of that table in words (74).
  * @returns Zero or more for a status (AtomicGBStatus), negative for an error
  * (AtomicGBErrors).
  */
@@ -437,7 +475,8 @@ interface AtomicGBSession {
   /** Cart RAM: the whole save, or one 8192 byte bank when paged. */
   k?: Uint8Array;
   /**
-   * One frame of sound from the core: 268 signed 16-bit samples at 16 kHz.
+   * One frame of sound from the core: 273 signed 16-bit samples, for the
+   * 16,304 Hz the firmware plays its 16 kHz at.
    * Missing when it didn't fit, and then there's no sound.
    */
   a?: Uint8Array;

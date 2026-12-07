@@ -13,7 +13,7 @@
  *
  *   pipboy-build: -std=c99 -O2 -fropi -ffunction-sections -fdata-sections
  *   pipboy-build: -Wno-return-type -Wall -Wextra -Wno-unused-parameter
- *   pipboy-build-max-bytes: 28672
+ *   pipboy-build-max-bytes: 30720
  *
  * -fropi forms every table and function address PC-relative, and the build
  * fails if anything unresolved or writable is left or the image depends on
@@ -34,9 +34,11 @@
  * Return value: >= 0 is a status, < 0 is an error. Details for errors are in
  * the table (T_ERR_CODE, T_ERR_ADDR, T_WANT_PAGE, T_SLOT, T_RAM_WANT, ...).
  *
- * ABI 3 (ABI 2 had no sound: table words 52 to 54 were reserved, and a
- * caller asking it for sound got silence and no error. ABI 1 had a ROM miss that poisoned the state and a caller-managed
- * cache with no page map)
+ * ABI 7 (ABI 6 had no PLAY and a table of 57 words: the caller ran the
+ * frame loop itself, with RUN. ABI 2 had no sound: table words 52 to 54
+ * were reserved, and a caller asking it for sound got silence and no error.
+ * ABI 1 had a ROM miss that poisoned the state and a caller-managed cache
+ * with no page map)
  *
  * Status codes
  *    0 ST_OK          done
@@ -143,6 +145,15 @@
  *                  is now in the RAM buffer. It is also how a bank is loaded
  *                  before the first run. Refused with ERR_RAM_DIRTY if the
  *                  resident bank is dirty
+ *  13 OP_PLAY      The frame loop: call it as often as there is time to. It
+ *                  runs the frames that are due by the CPU's cycle counter
+ *                  (one every 16.74 ms, up to three a call), works the
+ *                  joypad out of the T_IN_ words, draws the last frame
+ *                  when there is time to and makes the sound for all of
+ *                  them. ST_OK is nothing due yet, otherwise as RUN, misses
+ *                  included: with T_FILL set to where the missed page was
+ *                  read to, the next PLAY copies it into its slot and is
+ *                  ROM_LOADED as well. See op_play
  *
  * Table (Int32Array, TABLE_WORDS words). IN is set by the caller, OUT by us.
  *    0 T_ABI_IN       IN  ABI the caller was written for (every op but QUERY)
@@ -238,14 +249,43 @@
  *                         rows, then for odd ones. With it set, a drawn
  *                         line is written straight to the display at
  *                         T_LCD_X, T_LCD_Y (at most 160, 32) and the buffer
- *                         at T_LCD is left alone
+ *                         at T_LCD is left alone. Only the parts of a line
+ *                         that changed since it was last written are sent
+ *                         (see lcd_direct)
+ *   57 T_IN_DIR       IN/OUT PLAY, four words: frames left on up (negative)
+ *                         or down, wheel clicks waiting for their turn the
+ *                         same way, then both again for left (negative)
+ *                         and right. The caller's wheel handlers add to
+ *                         them and PLAY counts them down
+ *   61 T_IN_BTN       IN/OUT PLAY, four words: frames left on A, B, SELECT
+ *                         and START
+ *   65 T_IN_HELD      IN  PLAY: buttons held down now, as joypad bits 0 to 3
+ *   66 T_IN_HOLD      IN  PLAY: frames one wheel click holds a direction
+ *   67 T_PLAY         IN/OUT PLAY: bits 0 and 1 are how readily a frame goes
+ *                         undrawn (0 to 2). Bit 2 starts the clock again,
+ *                         bit 3 says the display has nothing of the game on
+ *                         it and bit 4 that the caller found its sound
+ *                         queue empty in the middle of a game. PLAY clears
+ *                         those three and sets bits 5 and 6 to how many
+ *                         times it has made that queue longer (0 to 3)
+ *   68 T_AUD1         IN  PLAY: sound buffers of one, two and three frames
+ *   69 T_AUD2             (AUD_SAMPLES, twice and three times that, 16-bit),
+ *   70 T_AUD3             or T_AUD1 0 for no sound. PLAY points T_AUD at
+ *                         the one its batch fills: T_AUD_N says how much
+ *   71 T_AUD_Q        IN/OUT PLAY: samples waiting in the caller's queue
+ *                         after its last push. PLAY takes off what it
+ *                         chose not to make
+ *   72 T_DRAWN        OUT PLAY: frames drawn since INIT
+ *   73 T_FILL         IN  PLAY: 0, or the address of the page the last PLAY
+ *                         missed, read from the card. PLAY clears it
  *
  * Sound. The four Game Boy channels are emulated in the platform layer (no
  * external library). Register writes take effect at once, and the samples for
  * a frame are made in one go when the frame completes, so a note can start up
- * to one frame late. A frame is 70224 clocks and gets 268 samples, which is
- * 16003 Hz: three parts in ten thousand fast. With T_AUD zero the registers
- * are still kept, so sound can be switched on in the middle of a game.
+ * to one frame late. A frame is 70224 clocks and gets 273 samples, which is
+ * what the firmware plays in that time: its "16 kHz" is 96 MHz / (256 * 23),
+ * 16,304 Hz, measured on a real device. With T_AUD zero the registers are
+ * still kept, so sound can be switched on in the middle of a game.
  *
  * Caller loop (JavaScript side, pseudo-code):
  *
@@ -261,6 +301,12 @@
  *       if rc == ERR_RAM_MISS:  swapRamBank();  continue
  *       if rc < 0: report and stop
  *       // ST_FRAME: draw, read input, call(JOYPAD), loop
+ *   or, with PLAY, on a timer a few milliseconds apart:
+ *       rc = call(PLAY)
+ *       if rc == ERR_ROM_MISS:  read the page; t[T_FILL] = its address; again
+ *       if rc == ERR_RAM_MISS:  swapRamBank();  again
+ *       if rc > 0 and t[T_AUD_N]: queue the buffer T_AUD names, then
+ *                                 t[T_AUD_Q] = samples now waiting
  *   fillRom():
  *       page = t[T_WANT_PAGE]; slot = t[T_SLOT]
  *       read the ROM file at page << shift into the data buffer at
@@ -308,7 +354,9 @@
  * LCD. The Peanut-GB line callback writes each 160 pixel line straight into
  * the screen buffer: 2x scale, so one Game Boy line becomes two screen rows,
  * 80 bytes each at byte (T_LCD_X / 4) of the row. Shade 0 (lightest) maps to
- * Pip-Boy colour 3 and shade 3 to colour 0. No separate frame buffer.
+ * Pip-Boy colour 3 and shade 3 to colour 0. No separate frame buffer. With
+ * T_PAL set the line goes to the display itself instead, and the screen
+ * buffer is free to be the ROM cache.
  *
  * Halting. Peanut-GB loops inside one CPU step while the CPU is halted, and
  * with nothing able to wake it that loop never ends. The vendored header has
@@ -317,8 +365,8 @@
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
 
-#define ATOMICGB_ABI 6
-#define ATOMICGB_TABLE_WORDS 57
+#define ATOMICGB_ABI 7
+#define ATOMICGB_TABLE_WORDS 74
 #define ATOMICGB_HALT_DEFAULT 4096
 #define ATOMICGB_HALT_STEP 4096
 #define ATOMICGB_MIN_SLOTS 4
@@ -421,6 +469,17 @@ struct tm {
 #define T_AUD_N 54
 #define T_AUD_WANT 55
 #define T_PAL 56
+#define T_IN_DIR 57
+#define T_IN_BTN 61
+#define T_IN_HELD 65
+#define T_IN_HOLD 66
+#define T_PLAY 67
+#define T_AUD1 68
+#define T_AUD2 69
+#define T_AUD3 70
+#define T_AUD_Q 71
+#define T_DRAWN 72
+#define T_FILL 73
 
 /* Ops. */
 #define OP_QUERY 0
@@ -436,7 +495,8 @@ struct tm {
 #define OP_ROM_REQUEST 10
 #define OP_ROM_LOADED 11
 #define OP_RAM_LOADED 12
-#define OP_LAST 12
+#define OP_PLAY 13
+#define OP_LAST 13
 
 /* Status and error codes. */
 #define ST_OK 0
@@ -482,9 +542,23 @@ struct tm {
 #define BANK_NONE 0xFFFFFFFFu
 
 /* Samples per frame, and 4.19 MHz clocks per sample as 24.8 fixed point. */
-#define AUD_SAMPLES 268u
-#define AUD_MAX 804u
+/* The firmware plays "16 kHz" sound through I2S at 96 MHz / 256 / 23, which
+ * is 16,304.35 Hz (its clock registers say so, and a full queue drained at
+ * 16,304 samples a second on a real device). A Game Boy frame is 16.742 ms,
+ * and that is 273 samples. It used to be 268, the figure for a true 16 kHz:
+ * a game at full speed then made sound 1.9% slower than it was played, and
+ * the queue ran dry about once a second. */
+#define AUD_SAMPLES 273u
+#define AUD_MAX 819u
 #define AUD_STEP ((70224u << 8) / AUD_SAMPLES)
+/* A frame of PLAY in the clocks of the CPU this runs on: the time the
+ * speaker takes over AUD_SAMPLES samples, 273 * 256 * 23 / 96 MHz, at
+ * 168 MHz. Both clocks come from the one crystal, so a game paced by it
+ * makes sound exactly as fast as it's played, and it is 59.72 frames a
+ * second against a Game Boy's 59.73. */
+#define PLAY_PERIOD 2812992u
+/* How long PLAY waits inside the call for a frame that's nearly due. */
+#define PLAY_WAIT 840000u
 
 /* One sound channel. 0 and 1 are the squares, 2 is the wave, 3 is noise. */
 struct agb_ch {
@@ -605,6 +679,24 @@ struct atomicgb_ctx {
    * in hand, and the samples of sound already written for it. */
   uint8_t b_on, b_left;
   uint16_t b_aud;
+  /* 1 while the fast loop reads or writes an I/O register that has nothing
+   * to do with the timers: PEANUT_GB_IO leaves the cycles held back. */
+  uint8_t quiet;
+  /* PLAY. 1 once its clock is running, 1 while a batch is part way through
+   * (a miss), its frames, 1 when its last frame isn't drawn, the frames of
+   * sound its buffer holds (0 is no sound), and the frames since one was
+   * drawn. */
+  uint8_t p_on, p_mid, p_n, p_dark, p_bf, p_skip, p_more;
+  /* The cycle counter when the next frame is due and when the batch in hand
+   * began, and what a frame last cost undrawn and drawn. */
+  uint32_t p_next, p_t0, p_uc, p_dc;
+  /* Frames drawn since INIT. */
+  uint32_t drawn;
+  /* What's on the display, for lines that go straight to it: a bit for each
+   * line that has been written since the display was last someone else's,
+   * and a hash of each quarter of each line as it was last written. */
+  uint8_t lv[18];
+  uint32_t lh[144 * 4];
 };
 
 /* Hooks the vendored header calls. */
@@ -681,8 +773,9 @@ static void agb_unwin(struct atomicgb_ctx *c, uint32_t from);
   } while (0)
 #define PEANUT_GB_IO(gb, addr)                                                 \
   do {                                                                         \
-    if ((addr) < 0xFF80u)                                                      \
-      agb_sync((gb), (struct atomicgb_ctx *)(gb)->direct.priv);                \
+    struct atomicgb_ctx *atomicgb_q =                                          \
+        (struct atomicgb_ctx *)(gb)->direct.priv;                              \
+    if ((addr) < 0xFF80u && !atomicgb_q->quiet) agb_sync((gb), atomicgb_q);    \
   } while (0)
 #define PEANUT_GB_HALT_CONTINUE(gb)                                            \
   atomicgb_halt_continue((struct atomicgb_ctx *)(gb)->direct.priv)
@@ -967,24 +1060,97 @@ static void cb_error(struct gb_s *gb, const enum gb_error_e e,
  */
 #if defined(HOST) || defined(_MSC_VER)
 static volatile uint16_t agb_host_lcd;
+static volatile uint32_t agb_host_bus;
 #define AGB_CMDW(v) (agb_host_lcd = (uint16_t)(v))
 #define AGB_DATW(v) (agb_host_lcd = (uint16_t)(v))
+#define AGB_BCR1 agb_host_bus
+#define AGB_BWTR1 agb_host_bus
 #else
 #define AGB_CMDW(v) (*(volatile uint16_t *)0x60000000u = (uint16_t)(v))
 #define AGB_DATW(v) (*(volatile uint16_t *)0x60020000u = (uint16_t)(v))
+#define AGB_BCR1 (*(volatile uint32_t *)0xA0000000u)
+#define AGB_BWTR1 (*(volatile uint32_t *)0xA0000104u)
+#endif
+
+/*
+ * How long a write to the display takes is the bus's write timing (FSMC
+ * BWTR1, in use when BCR1 has EXTMOD set): address setup and data setup, in
+ * clock cycles of 5.95 ns. The firmware has 9 and 8 there, 107 ns a write,
+ * and the picture is 92,160 of them. The ST7796's data sheet asks for a
+ * write cycle of 66 ns with the strobe 15 ns low and 15 ns high, so while a
+ * line is written here it's 5 and 6: 71 ns a write, strobe 36 ns low. The
+ * firmware's own value goes back before the line is done, and nothing is
+ * changed when it isn't slower than that to begin with. On a real device,
+ * with every line of every frame written and the display read back (command
+ * 0x2E) against the picture it should hold, 54 ns a write (any split of 9
+ * cycles) still had every pixel right and 48 ns did not; a whole picture
+ * went from 13.5 ms to 10 ms.
+ */
+#define AGB_BUS_FAST 0x0605u
+
+/*
+ * The time, for PLAY: the Cortex-M4's cycle counter (DWT CYCCNT), which the
+ * firmware leaves running and never writes. Over 30 seconds of a game with
+ * sound on a real device it kept to 168 MHz against getTime() without a
+ * step. It wraps every 25 seconds, so only differences are used. A host
+ * build has a counter that moves on every time it's read.
+ */
+#if defined(HOST) || defined(_MSC_VER)
+static uint32_t agb_host_now;
+#define AGB_NOW() (agb_host_now += 20000u)
+#define AGB_CLOCK_ON() ((void)0)
+#else
+#define AGB_NOW() (*(volatile uint32_t *)0xE0001004u)
+#define AGB_CLOCK_ON()                                                         \
+  (*(volatile uint32_t *)0xE000EDFCu |= 1u << 24,                              \
+   *(volatile uint32_t *)0xE0001000u |= 1u)
 #endif
 
 /*
  * One Game Boy line straight to the display: a window of two screen rows,
  * then each shade twice across, for the even row and again for the odd one
- * in its own colours. 11 writes for the window and 640 pixels.
+ * in its own colours. 11 writes for the window and 640 pixels, which was
+ * 13.5 ms for a whole picture on a real device at the firmware's bus timing,
+ * against 3.5 ms to run the frame it's a picture of.
+ *
+ * So only what changed is written. A line is four quarters of 40 pixels, a
+ * hash of each is kept from the last time it went to the display, and the
+ * window is the quarters from the first that differs to the last. A line
+ * that's the same as last time costs the hashing: 40 loads. Two different
+ * quarters with the same hash would leave the old one on the display, one
+ * time in four thousand million.
  */
 static void lcd_direct(struct atomicgb_ctx *c, const uint8_t *px,
                        uint32_t line) {
-  uint32_t x = c->lx, y = c->ly + line * 2u, r, i;
+  uint32_t *hp = c->lh + line * 4u;
+  uint32_t all = !(c->lv[line >> 3] & (1u << (line & 7u)));
+  uint32_t s, s0 = 4, s1 = 0, x, y, r, i, n, bw;
+  for (s = 0; s < 4; s++) {
+    uint32_t k = 0, w;
+    for (i = 0; i < 40; i += 4) {
+      AGB_COPY(&w, px + s * 40u + i, 4);
+      k = (k + w) * 0x9E3779B1u;
+    }
+    if (k != hp[s] || all) {
+      hp[s] = k;
+      if (s0 > s) s0 = s;
+      s1 = s;
+    }
+  }
+  c->lv[line >> 3] |= (uint8_t)(1u << (line & 7u));
+  if (s0 > s1) return;
+  px += s0 * 40u;
+  n = (s1 - s0 + 1u) * 40u;
+  x = c->lx + s0 * 80u;
+  y = c->ly + line * 2u;
+  bw = AGB_BWTR1;
+  if ((AGB_BCR1 & 0x4000u) && (bw & 15u) > (AGB_BUS_FAST & 15u) &&
+      ((bw >> 8) & 255u) > (AGB_BUS_FAST >> 8))
+    AGB_BWTR1 = (bw & ~0xFF0Fu) | AGB_BUS_FAST;
   AGB_CMDW(0x2A);
   AGB_DATW(x >> 8); AGB_DATW(x & 255u);
-  AGB_DATW((x + 319u) >> 8); AGB_DATW((x + 319u) & 255u);
+  x += n * 2u - 1u;
+  AGB_DATW(x >> 8); AGB_DATW(x & 255u);
   AGB_CMDW(0x2B);
   AGB_DATW(y >> 8); AGB_DATW(y & 255u);
   AGB_DATW((y + 1u) >> 8); AGB_DATW((y + 1u) & 255u);
@@ -992,12 +1158,27 @@ static void lcd_direct(struct atomicgb_ctx *c, const uint8_t *px,
   for (r = 0; r < 2; r++) {
     /* Shade 0 is the lightest, colour 3. */
     const uint16_t *p = c->pal + ((((y + r) & 1u) << 2) | 3u);
-    for (i = 0; i < 160; i++) {
-      uint16_t v = *(p - (px[i] & 3u));
+    /* Four pixels a turn (n is a multiple of 40): a pixel a turn spent
+     * more time in the loop than on the bus. */
+    for (i = 0; i < n; i += 4) {
+      uint32_t w;
+      uint16_t v;
+      AGB_COPY(&w, px + i, 4);
+      v = *(p - (w & 3u));
+      AGB_DATW(v);
+      AGB_DATW(v);
+      v = *(p - ((w >> 8) & 3u));
+      AGB_DATW(v);
+      AGB_DATW(v);
+      v = *(p - ((w >> 16) & 3u));
+      AGB_DATW(v);
+      AGB_DATW(v);
+      v = *(p - ((w >> 24) & 3u));
       AGB_DATW(v);
       AGB_DATW(v);
     }
   }
+  AGB_BWTR1 = bw;
 }
 
 static void cb_lcd_line(struct gb_s *gb, const uint8_t *px,
@@ -1160,8 +1341,8 @@ static void agb_apu_periods(struct gb_s *gb, uint32_t *per) {
 }
 
 /* One frame of sound: cnt signed 16-bit samples, all four channels, each
- * one made dup times over. A sample is dup/16000 s of the sound chip, so the
- * buffer holds cnt/16000 s of it whatever dup is, and a bigger cnt makes the
+ * one made dup times over. A sample is dup/16304 s of the sound chip, so the
+ * buffer holds cnt/16304 s of it whatever dup is, and a bigger cnt makes the
  * frame's sound last longer and leaves its pitch alone.
  *
  * On a real device this was most of a frame: 23 ms a call on Pokemon Red's
@@ -1896,15 +2077,57 @@ typedef char agb_reg_layout[
         : -1];
 
 /* A read the loop can't do in place. -1 leaves the instruction to the
- * step. Nothing below 0xFF00 brings the timers up to date when it's read. */
+ * step. Nothing below 0xFF00 brings the timers up to date when it's read.
+ *
+ * An I/O register used to leave it to the step every time, which hands the
+ * cycles held back to the timers first, and a game that polls one in a loop
+ * (the joypad, the screen's mode before every write to video memory) ran at
+ * half speed for it. All but one of them read the same whenever they're
+ * read between two of the things the slack waits for. The line number only
+ * changes at the end of one. The divider and the screen's mode do move, and
+ * are worked out here from the cycles held back, the way agb_sync would
+ * leave them. The timer's counter is left to the step. */
 static int32_t agb_rd_slow(struct gb_s *gb, uint32_t a) {
-  if (a >= 0xFF00u) return -1;
+  if (a >= 0xFF00u) {
+    struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+    uint32_t d = (uint32_t)(c->slack0 - c->slack), p;
+    a -= 0xFF00u;
+    if (a - 0x10u < 0x30u) return (int32_t)agb_apu_read(gb, (uint16_t)(a + 0xFF00u));
+    if (a == IO_TIMA) return -1;
+    p = gb->hram_io[a];
+    if (a == IO_DIV) {
+      p = (p + ((gb->counter.div_count + d) >> 8)) & 0xFFu;
+    } else if (a == IO_STAT && (gb->hram_io[IO_LCDC] & LCDC_ENABLE)) {
+      d += gb->counter.lcd_count;
+      if ((p & STAT_MODE) == IO_STAT_MODE_OAM_SCAN &&
+          d >= LCD_MODE2_OAM_SCAN_END)
+        p |= IO_STAT_MODE_LCD_DRAW;
+      if ((p & STAT_MODE) == IO_STAT_MODE_LCD_DRAW &&
+          d >= LCD_MODE3_LCD_DRAW_END)
+        p &= ~(uint32_t)STAT_MODE;
+    }
+    return (int32_t)p;
+  }
   return (int32_t)__gb_read(gb, (uint16_t)a);
 }
 
-/* The same for a write. 1 leaves the instruction to the step. */
+/* The same for a write. 1 leaves the instruction to the step. The joypad's
+ * select lines, the sound chip, the scroll and window positions and the
+ * palettes are written here: none of them is anything the slack waits for,
+ * and a line is drawn when the slack runs out, so a write lands on the same
+ * side of it as it would have. */
 static int agb_wr_slow(struct gb_s *gb, uint32_t a, uint32_t v) {
-  if (a >= 0xFF00u || (a - 0xA000u < 0x2000u && gb->mbc == 3)) return 1;
+  if (a >= 0xFF00u) {
+    struct atomicgb_ctx *c = (struct atomicgb_ctx *)gb->direct.priv;
+    uint32_t r = a - 0xFF00u;
+    if (r && r - 0x10u >= 0x30u && r - IO_SCY >= 2u && r - IO_BGP >= 5u)
+      return 1;
+    c->quiet = 1;
+    __gb_write(gb, a, (uint8_t)v);
+    c->quiet = 0;
+    return 0;
+  }
+  if (a - 0xA000u < 0x2000u && gb->mbc == 3) return 1;
   __gb_write(gb, a, (uint8_t)v);
   return 0;
 }
@@ -2620,6 +2843,185 @@ static int op_run(int32_t *t, struct geom *g) {
   return rc;
 }
 
+static int op_rom_loaded(int32_t *t, struct geom *g);
+
+/*
+ * One batch of PLAY's input. The table holds the wheels and the buttons as
+ * the caller's handlers leave them, and this is what GAME.ts did with them
+ * in JavaScript for every frame: a wheel click is a press of its direction
+ * for T_IN_HOLD frames, clicks that come in while one is down wait their
+ * turn with a frame released between them, and a button is down for the
+ * frames it was given and for as long as it's held. n is the frames the
+ * batch runs, which all see the same joypad.
+ */
+static uint32_t play_joy(int32_t *t, int32_t n) {
+  uint32_t j = 255u, k;
+  int32_t hf = t[T_IN_HOLD], d, w;
+  for (k = 0; k < 4; k += 2) {
+    int32_t *p = t + T_IN_DIR + k;
+    d = p[0];
+    w = p[1];
+    if (d) {
+      j &= k ? (d < 0 ? 223u : 239u) : (d < 0 ? 191u : 127u);
+      d = d < 0 ? (d + n > 0 ? 0 : d + n) : (d - n < 0 ? 0 : d - n);
+    } else if (w) {
+      /* The released frame between two presses. The next click is pressed
+       * from the frame after, briefly if more are waiting. */
+      d = w < 0 ? (w < -1 ? -2 : -hf) : (w > 1 ? 2 : hf);
+      p[1] = w - (d < 0 ? -1 : 1);
+    }
+    p[0] = d;
+  }
+  for (k = 0; k < 4; k++) {
+    d = t[T_IN_BTN + k];
+    if (d > 0 || ((W(T_IN_HELD) >> k) & 1u)) {
+      t[T_IN_BTN + k] = d > n ? d - n : 0;
+      j &= ~(1u << k);
+    }
+  }
+  return j;
+}
+
+/*
+ * PLAY: the frames that are due, by this CPU's own clock. It is RUN with the
+ * caller's half of the frame loop done here, because that half cost more
+ * than the frames did: about 9 ms of JavaScript a call on a real device
+ * (every step of its interpreter is 0.1 ms) against 3.5 ms for a frame.
+ *
+ * A frame is due every PLAY_PERIOD. A call that comes more than PLAY_WAIT
+ * early returns ST_OK and has done nothing. One that comes less early waits
+ * here. Up to three frames that are due run as one batch, and only the last
+ * is drawn, if at all: it is when drawing it is expected to be over by the
+ * time the frame after is due (give or take, by the performance setting),
+ * going by what the last frames cost, and at the latest after one, two or
+ * three undrawn frames by that setting. More than four frames behind, the
+ * time is let go and the game runs slow.
+ *
+ * Sound goes to the buffer that is as many frames long as the batch. A game
+ * that keeps up makes exactly what's played, so the caller's queue stays as
+ * full as it is, and how full that is is steered by the clock: with under
+ * 500 samples waiting (T_AUD_Q) the frames come 0.8% sooner, with over 1,900
+ * as much later, and nobody can tell. The firmware takes 1,024 at a time, so
+ * between those two the queue is as short as it can be and never short of
+ * a piece. Under 150 the game isn't keeping up, and the buffer is a frame
+ * longer than the batch: see T_AUD_WANT. Over 3,500 the batch makes none.
+ *
+ * A game that reads a lot of ROM off the card can be held up for longer than
+ * that queue lasts. The caller says when it found the queue empty in the
+ * middle of a game (bit 4 of T_PLAY), and each time, up to three times, 546
+ * samples are added to all of the figures above but the 150: 33 ms more
+ * sound waiting, and that much later heard, only in a game that needs it.
+ * Bits 5 and 6 of T_PLAY say how many times that is, for the caller's
+ * silence after the next gap.
+ */
+static int op_play(int32_t *t, struct geom *g) {
+  struct gb_s *gb = g->gb;
+  struct atomicgb_ctx *c = g->c;
+  uint32_t f = W(T_PLAY), pm = f & 3u, now, n, q, d;
+  int32_t late;
+  int rc;
+
+  if (c->magic != CTX_MAGIC || !(c->flags & ST_F_INIT)) return ERR_NOT_INIT;
+  if (c->flags & ST_F_POISONED) return ERR_POISONED;
+  if (pm > 2u) pm = 2u;
+  if (W(T_FILL)) {
+    /* The page the last call missed, still where the caller read it to. It
+     * goes into its slot here, and that is ROM_LOADED: copying it there in
+     * JavaScript took longer than reading it from the card. */
+    q = W(T_FILL);
+    t[T_FILL] = 0;
+    if (!c->pend || c->pend_slot >= c->slots) return ERR_NO_FILL;
+    memcpy(c->rom_data + (c->pend_slot << c->shift),
+           (const void *)(uintptr_t)q, (size_t)1u << c->shift);
+    rc = op_rom_loaded(t, g);
+    if (rc < 0) return rc;
+  }
+  if (c->p_mid && c->b_on) {
+    /* Back from a miss. What the batch has cost so far isn't its own. */
+    c->p_mid = 2;
+  } else {
+    now = AGB_NOW();
+    if ((f & 4u) || !c->p_on) {
+      AGB_CLOCK_ON();
+      now = AGB_NOW();
+      c->p_on = 1;
+      c->p_next = now;
+      c->p_uc = c->p_dc = 0;
+      c->p_skip = 255;
+    }
+    if (f & 8u) memset(c->lv, 0, sizeof c->lv);
+    if ((f & 16u) && c->p_more < 3u) c->p_more++;
+    t[T_PLAY] = (int32_t)(pm | ((uint32_t)c->p_more << 5));
+    late = (int32_t)(now - c->p_next);
+    if (late < 0) {
+      if (late < -(int32_t)PLAY_WAIT) return ST_OK;
+      do {
+        now = AGB_NOW();
+      } while ((int32_t)(now - c->p_next) < 0);
+      late = 0;
+    }
+    n = 1u + (uint32_t)late / PLAY_PERIOD;
+    if (n > 3u) {
+      if (n > 4u) c->p_next = now - 3u * PLAY_PERIOD;
+      n = 3u;
+    }
+    /* When the frame after this batch is due, against when a batch that
+     * ends in a drawn frame would be over. */
+    d = c->p_next + n * PLAY_PERIOD + (2u - pm) * (PLAY_PERIOD / 2u);
+    c->p_dark = (int32_t)(d - (now + (n - 1u) * c->p_uc + c->p_dc)) < 0 &&
+                c->p_skip <= pm;
+    q = W(T_AUD_Q);
+    c->p_bf = 0;
+    if (W(T_AUD1)) {
+      /* The caller only measures its queue when it has sound to add. */
+      if (q > 3500u + c->p_more * 546u)
+        t[T_AUD_Q] = (int32_t)(q - n * AUD_SAMPLES);
+      else
+        c->p_bf = (uint8_t)(q < 150u && n < 3u ? n + 1u : n);
+    }
+    c->p_n = (uint8_t)n;
+    c->p_mid = 1;
+    c->p_t0 = now;
+    c->b_on = 0;
+    q = play_joy(t, (int32_t)n);
+    t[T_JOY] = (int32_t)q;
+    gb->direct.joypad = (uint8_t)q;
+  }
+  /* The batch is a RUN, and so is the rest of one after a miss. */
+  n = c->p_n;
+  t[T_FLAGS] = (int32_t)((W(T_FLAGS) & 3u) | (c->p_dark ? 4u : 0u) |
+                         ((n - 1u) << 4));
+  t[T_MAX_INSNS] = 0;
+  t[T_MAX_CYCLES] = 280896;
+  t[T_AUD] = c->p_bf ? t[T_AUD1 + c->p_bf - 1] : 0;
+  t[T_AUD_CAP] = (int32_t)(c->p_bf * AUD_SAMPLES * 2u);
+  t[T_AUD_WANT] = (int32_t)(c->p_bf * AUD_SAMPLES);
+  rc = op_run(t, g);
+  if (rc == ERR_ROM_MISS || rc == ERR_RAM_MISS) return rc;
+  d = AGB_NOW() - c->p_t0;
+  if (c->p_dark) {
+    if (c->p_mid == 1) c->p_uc = d / n;
+    c->p_skip = (uint8_t)(c->p_skip + n > 255u ? 255u : c->p_skip + n);
+  } else {
+    if (c->p_mid == 1) {
+      q = (n - 1u) * c->p_uc;
+      c->p_dc = d > q ? d - q : 0u;
+    }
+    c->p_skip = 0;
+    c->drawn++;
+  }
+  c->p_mid = 0;
+  d = PLAY_PERIOD;
+  if (c->p_bf) {
+    q = W(T_AUD_Q);
+    if (q < 500u + c->p_more * 546u) d -= PLAY_PERIOD >> 7;
+    if (q > 1900u + c->p_more * 546u) d += PLAY_PERIOD >> 7;
+  }
+  c->p_next += n * d;
+  t[T_DRAWN] = (int32_t)c->drawn;
+  return rc;
+}
+
 AGB_SMALL static int op_reset(int32_t *t, struct geom *g) {
   struct gb_s *gb = g->gb;
   struct atomicgb_ctx *c = g->c;
@@ -2728,7 +3130,7 @@ int atomicgb(int op, int table, int arg) {
   }
   if (t[T_ABI_IN] != ATOMICGB_ABI) return ERR_ABI;
 
-  needs = (op == OP_INIT || op == OP_RUN || op == OP_RESET ||
+  needs = (op == OP_INIT || op == OP_RUN || op == OP_PLAY || op == OP_RESET ||
            op == OP_CACHE_RESET || op == OP_ROM_REQUEST ||
            op == OP_ROM_LOADED)
               ? (NEED_ROM | NEED_LCD)
@@ -2753,6 +3155,8 @@ int atomicgb(int op, int table, int arg) {
     return op_init(t, &g);
   case OP_RUN:
     return op_run(t, &g);
+  case OP_PLAY:
+    return op_play(t, &g);
   case OP_RESET:
     return op_reset(t, &g);
   case OP_ROM_REQUEST:

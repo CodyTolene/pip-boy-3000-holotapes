@@ -1476,9 +1476,50 @@ static int compare_sprites(const void *in1, const void *in2)
 }
 #endif
 
+/* ATOMICGB: n whole tiles of one row of a tile map, eight pixels each, to d.
+ * map is the row's first byte in VRAM, col the tile to start at (it wraps
+ * at 32) and py2 twice the pixel row within the tiles. The background and
+ * the window were drawn a pixel at a time, which was most of what a drawn
+ * frame cost: this draws the same pixels. */
+static void __gb_draw_tiles(struct gb_s *gb, uint8_t *d, uint_fast16_t map,
+		uint_fast8_t col, uint_fast8_t n, uint_fast8_t py2)
+{
+	const uint8_t *vram = gb->vram;
+	const uint8_t *pal = gb->display.bg_palette;
+	const uint_fast8_t sel = gb->hram_io[IO_LCDC] & LCDC_TILE_SELECT;
+
+	for(; n != 0; n--, d += 8)
+	{
+		uint_fast8_t idx = vram[map + (col++ & 31)];
+		uint_fast16_t tile = (sel ? VRAM_TILES_1 + idx * 0x10 :
+			VRAM_TILES_2 + ((idx + 0x80) & 0xFF) * 0x10) + py2;
+		/* The low bits of the eight pixels, then the high bits. */
+		uint_fast16_t t = vram[tile] | (vram[tile + 1] << 8);
+
+		if(t == 0)
+		{
+			/* A blank row, which most of a screen of text is. */
+			const uint8_t v = pal[0];
+			d[0] = v; d[1] = v; d[2] = v; d[3] = v;
+			d[4] = v; d[5] = v; d[6] = v; d[7] = v;
+			continue;
+		}
+
+#define PEANUT_GB_TILE_PX(k) 	d[k] = pal[((t >> (7 - (k))) & 1) | ((t >> (14 - (k))) & 2)]
+		PEANUT_GB_TILE_PX(0); PEANUT_GB_TILE_PX(1);
+		PEANUT_GB_TILE_PX(2); PEANUT_GB_TILE_PX(3);
+		PEANUT_GB_TILE_PX(4); PEANUT_GB_TILE_PX(5);
+		PEANUT_GB_TILE_PX(6); PEANUT_GB_TILE_PX(7);
+#undef PEANUT_GB_TILE_PX
+	}
+}
+
 void __gb_draw_line(struct gb_s *gb)
 {
-	uint8_t pixels[160] = {0};
+	/* ATOMICGB: the line has eight spare pixels at each end, so the
+	 * background and the window can start and end on a whole tile. */
+	uint8_t line[LCD_WIDTH + 16];
+	uint8_t *const pixels = line + 8;
 
 	/* If LCD not initialised by front-end, don't render anything. */
 	if(gb->display.lcd_draw_line == NULL)
@@ -1506,151 +1547,41 @@ void __gb_draw_line(struct gb_s *gb)
 		}
 	}
 
-	/* If background is enabled, draw it. */
+	/* If background is enabled, draw it. ATOMICGB: 21 tiles from the one
+	 * the left edge is in, the first of them up to seven pixels off the
+	 * line. */
 	if(gb->hram_io[IO_LCDC] & LCDC_BG_ENABLE)
 	{
-		uint8_t bg_y, disp_x, bg_x, idx, py, px, t1, t2;
-		uint16_t bg_map, tile;
+		const uint8_t bg_y = gb->hram_io[IO_LY] + gb->hram_io[IO_SCY];
+		const uint8_t scx = gb->hram_io[IO_SCX];
 
-		/* Calculate current background line to draw. Constant because
-		 * this function draws only this one line each time it is
-		 * called. */
-		bg_y = gb->hram_io[IO_LY] + gb->hram_io[IO_SCY];
-
-		/* Get selected background map address for first tile
-		 * corresponding to current line.
-		 * 0x20 (32) is the width of a background tile, and the bit
-		 * shift is to calculate the address. */
-		bg_map =
+		__gb_draw_tiles(gb, pixels - (scx & 7),
 			((gb->hram_io[IO_LCDC] & LCDC_BG_MAP) ?
-			 VRAM_BMAP_2 : VRAM_BMAP_1)
-			+ (bg_y >> 3) * 0x20;
+			 VRAM_BMAP_2 : VRAM_BMAP_1) + (bg_y >> 3) * 0x20,
+			scx >> 3, 21, (bg_y & 0x07) * 2);
+	}
+	else
+	{
+		uint_fast8_t i;
 
-		/* The displays (what the player sees) X coordinate, drawn right
-		 * to left. */
-		disp_x = LCD_WIDTH - 1;
-
-		/* The X coordinate to begin drawing the background at. */
-		bg_x = disp_x + gb->hram_io[IO_SCX];
-
-		/* Get tile index for current background tile. */
-		idx = gb->vram[bg_map + (bg_x >> 3)];
-		/* Y coordinate of tile pixel to draw. */
-		py = (bg_y & 0x07);
-		/* X coordinate of tile pixel to draw. */
-		px = 7 - (bg_x & 0x07);
-
-		/* Select addressing mode. */
-		if(gb->hram_io[IO_LCDC] & LCDC_TILE_SELECT)
-			tile = VRAM_TILES_1 + idx * 0x10;
-		else
-			tile = VRAM_TILES_2 + ((idx + 0x80) % 0x100) * 0x10;
-
-		tile += 2 * py;
-
-		/* fetch first tile */
-		t1 = gb->vram[tile] >> px;
-		t2 = gb->vram[tile + 1] >> px;
-
-		for(; disp_x != 0xFF; disp_x--)
-		{
-			uint8_t c;
-
-			if(px == 8)
-			{
-				/* fetch next tile */
-				px = 0;
-				bg_x = disp_x + gb->hram_io[IO_SCX];
-				idx = gb->vram[bg_map + (bg_x >> 3)];
-
-				if(gb->hram_io[IO_LCDC] & LCDC_TILE_SELECT)
-					tile = VRAM_TILES_1 + idx * 0x10;
-				else
-					tile = VRAM_TILES_2 + ((idx + 0x80) % 0x100) * 0x10;
-
-				tile += 2 * py;
-				t1 = gb->vram[tile];
-				t2 = gb->vram[tile + 1];
-			}
-
-			/* copy background */
-			c = (t1 & 0x1) | ((t2 & 0x1) << 1);
-			pixels[disp_x] = gb->display.bg_palette[c];
-#if PEANUT_GB_12_COLOUR
-			pixels[disp_x] |= LCD_PALETTE_BG;
-#endif
-			t1 = t1 >> 1;
-			t2 = t2 >> 1;
-			px++;
-		}
+		for(i = 0; i < LCD_WIDTH; i++)
+			pixels[i] = 0;
 	}
 
-	/* draw window */
+	/* draw window. ATOMICGB: whole tiles from where the window's left
+	 * edge is (WX - 7, which can be off the line) to the right edge. */
 	if(gb->hram_io[IO_LCDC] & LCDC_WINDOW_ENABLE
 			&& gb->hram_io[IO_LY] >= gb->display.WY
 			&& gb->hram_io[IO_WX] <= 166)
 	{
-		uint16_t win_line, tile;
-		uint8_t disp_x, win_x, py, px, idx, t1, t2, end;
+		const uint8_t wx = gb->hram_io[IO_WX];
 
-		/* Calculate Window Map Address. */
-		win_line = (gb->hram_io[IO_LCDC] & LCDC_WINDOW_MAP) ?
-				    VRAM_BMAP_2 : VRAM_BMAP_1;
-		win_line += (gb->display.window_clear >> 3) * 0x20;
-
-		disp_x = LCD_WIDTH - 1;
-		win_x = disp_x - gb->hram_io[IO_WX] + 7;
-
-		// look up tile
-		py = gb->display.window_clear & 0x07;
-		px = 7 - (win_x & 0x07);
-		idx = gb->vram[win_line + (win_x >> 3)];
-
-		if(gb->hram_io[IO_LCDC] & LCDC_TILE_SELECT)
-			tile = VRAM_TILES_1 + idx * 0x10;
-		else
-			tile = VRAM_TILES_2 + ((idx + 0x80) % 0x100) * 0x10;
-
-		tile += 2 * py;
-
-		// fetch first tile
-		t1 = gb->vram[tile] >> px;
-		t2 = gb->vram[tile + 1] >> px;
-
-		// loop & copy window
-		end = (gb->hram_io[IO_WX] < 7 ? 0 : gb->hram_io[IO_WX] - 7) - 1;
-
-		for(; disp_x != end; disp_x--)
-		{
-			uint8_t c;
-
-			if(px == 8)
-			{
-				// fetch next tile
-				px = 0;
-				win_x = disp_x - gb->hram_io[IO_WX] + 7;
-				idx = gb->vram[win_line + (win_x >> 3)];
-
-				if(gb->hram_io[IO_LCDC] & LCDC_TILE_SELECT)
-					tile = VRAM_TILES_1 + idx * 0x10;
-				else
-					tile = VRAM_TILES_2 + ((idx + 0x80) % 0x100) * 0x10;
-
-				tile += 2 * py;
-				t1 = gb->vram[tile];
-				t2 = gb->vram[tile + 1];
-			}
-
-			// copy window
-			c = (t1 & 0x1) | ((t2 & 0x1) << 1);
-			pixels[disp_x] = gb->display.bg_palette[c];
-#if PEANUT_GB_12_COLOUR
-			pixels[disp_x] |= LCD_PALETTE_BG;
-#endif
-			t1 = t1 >> 1;
-			t2 = t2 >> 1;
-			px++;
-		}
+		__gb_draw_tiles(gb, pixels + wx - 7,
+			((gb->hram_io[IO_LCDC] & LCDC_WINDOW_MAP) ?
+			 VRAM_BMAP_2 : VRAM_BMAP_1)
+			+ (gb->display.window_clear >> 3) * 0x20,
+			0, (174 - wx) >> 3,
+			(gb->display.window_clear & 0x07) * 2);
 
 		gb->display.window_clear++; // advance window line
 	}
@@ -1667,24 +1598,28 @@ void __gb_draw_line(struct gb_s *gb)
 		/* Record number of sprites on the line being rendered, limited
 		 * to the maximum number sprites that the Game Boy is able to
 		 * render on each line (10 sprites). */
+		/* ATOMICGB: the line and the sprite height are read once, not
+		 * for each of the 40 sprites. */
+		const uint_fast8_t ly = gb->hram_io[IO_LY];
+		const uint_fast8_t ly8 = ly +
+			(gb->hram_io[IO_LCDC] & LCDC_OBJ_SIZE ? 0 : 8);
+		const uint8_t *oam = gb->oam;
+
 		for(sprite_number = 0;
 				sprite_number < PEANUT_GB_ARRAYSIZE(sprites_to_render);
 				sprite_number++)
 		{
 			/* Sprite Y position. */
-			uint8_t OY = gb->oam[4 * sprite_number + 0];
-			/* Sprite X position. */
-			uint8_t OX = gb->oam[4 * sprite_number + 1];
+			const uint_fast8_t OY = oam[4 * sprite_number + 0];
 
 			/* If sprite isn't on this line, continue. */
-			if (gb->hram_io[IO_LY] +
-				(gb->hram_io[IO_LCDC] & LCDC_OBJ_SIZE ? 0 : 8) >= OY
-					|| gb->hram_io[IO_LY] + 16 < OY)
+			if (ly8 >= OY || ly + 16 < OY)
 				continue;
 
-
 			sprites_to_render[number_of_sprites].sprite_number = sprite_number;
-			sprites_to_render[number_of_sprites].x = OX;
+			/* Sprite X position. */
+			sprites_to_render[number_of_sprites].x =
+				oam[4 * sprite_number + 1];
 			number_of_sprites++;
 		}
 
