@@ -2,7 +2,7 @@
   "id": "atomicgb",
   "name": "Atomic GB",
   "author": "@CodyTolene",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A Game Boy emulator that runs your own .gb files from the SD card with a native Peanut-GB core.",
   "icon": "storage/ATOMICGB.img",
   "previews": [],
@@ -48,22 +48,16 @@
   ],
   "storageOptional": [
     {
-      "label": "Tobu Tobu Girl (free game)",
-      "sizeKB": 256,
-      "pipboy": "ROMS/TOBU.GB",
-      "source": "optional/TOBU.gb"
-    },
-    {
       "label": "2048 GB (free game)",
       "sizeKB": 32,
       "pipboy": "ROMS/2048.GB",
       "source": "optional/2048.gb"
     },
     {
-      "label": "Snek GB (free game)",
-      "sizeKB": 32,
-      "pipboy": "ROMS/SNEK.GB",
-      "source": "optional/SNEK.gb"
+      "label": "Dawn Will Come (free game)",
+      "sizeKB": 2048,
+      "pipboy": "ROMS/DAWN.GB",
+      "source": "optional/DAWN.gb"
     },
     {
       "label": "Game of Life GB (free game)",
@@ -72,10 +66,16 @@
       "source": "optional/LIFE.gb"
     },
     {
-      "label": "Dawn Will Come (free game)",
-      "sizeKB": 2048,
-      "pipboy": "ROMS/DAWN.GB",
-      "source": "optional/DAWN.gb"
+      "label": "Snek GB (free game)",
+      "sizeKB": 32,
+      "pipboy": "ROMS/SNEK.GB",
+      "source": "optional/SNEK.gb"
+    },
+    {
+      "label": "Tobu Tobu Girl (free game)",
+      "sizeKB": 256,
+      "pipboy": "ROMS/TOBU.GB",
+      "source": "optional/TOBU.gb"
     }
   ]
 }

@@ -844,7 +844,7 @@
     }
   }
 
-  // Left wheel: up and down, a press is A, a long press is SELECT.
+  // Left wheel: up and down, a press is A, a long press is START.
   function k1(d: KnobDirection, lg?: boolean): void {
     if (pz) {
       if (d) {
@@ -854,7 +854,7 @@
       } else act();
     } else if (on) {
       if (d) turn(0, d);
-      else bt[lg ? 2 : 0] = app.bh;
+      else bt[lg ? 3 : 0] = app.bh;
     }
   }
 
@@ -868,7 +868,7 @@
     }
   }
 
-  // The mode buttons, while this scene is loaded. STATS is B, ITEMS is START
+  // The mode buttons, while this scene is loaded. STATS is B, ITEMS is SELECT
   // and DATA opens or closes the pause menu. None of them leave the app, and
   // none of them do anything while Settings is open.
   function md(m: number): void {
@@ -876,7 +876,7 @@
     if (m == 2) {
       if (pz) resume();
       else if (on) pause();
-    } else if (on) bt[m ? 3 : 1] = app.bh;
+    } else if (on) bt[m ? 2 : 1] = app.bh;
   }
 
   // Runs the frames that are due, for 30 ms at the most, then hands back to
@@ -913,9 +913,9 @@
                   : app.hf;
             dr[k + 1] -= dr[k] < 0 ? -1 : 1;
           }
-        // B and START stay down for as long as their button is held.
+        // B and SELECT stay down for as long as their button is held.
         if (BTN_STATS.read()) bt[1] = bt[1] || bn;
-        if (BTN_ITEMS.read()) bt[3] = bt[3] || bn;
+        if (BTN_ITEMS.read()) bt[2] = bt[2] || bn;
         for (k = 0; k < 4; k++)
           if (bt[k]) {
             bt[k] = bt[k] > bn ? bt[k] - bn : 0;
@@ -1029,9 +1029,11 @@
 
   // The display colours, by the firmware's own generatePalette() maths on
   // the theme colour (the OS has no getter): grey levels 0, 5, 10 and 15,
-  // with odd rows a little darker.
+  // with odd rows a little darker. No theme means the mode's default, as in
+  // the firmware's setRGB(): amber for New Vegas, green for Fallout 3.
   function tint(): void {
-    const t = (Pip.settings.theme as number) || 1244958;
+    const t =
+      (Pip.settings.theme as number) || (Pip.settings.nv ? 16750088 : 1244958);
     const r = ((t >> 16) & 255) / 255;
     const g = ((t >> 8) & 255) / 255;
     const b = (t & 255) / 255;
