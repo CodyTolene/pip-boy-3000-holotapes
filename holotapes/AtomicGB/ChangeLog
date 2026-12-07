@@ -1,2 +1,5 @@
+1.0.1 (2026-12-06)
+- Fixed up colors pulling the FO3 default green color when "Mode Based (default)" is selected while in NV mode.
+
 1.0.0 (2026-12-05)
-- First version release.
+- Initial release.

@@ -1029,9 +1029,11 @@
 
   // The display colours, by the firmware's own generatePalette() maths on
   // the theme colour (the OS has no getter): grey levels 0, 5, 10 and 15,
-  // with odd rows a little darker.
+  // with odd rows a little darker. No theme means the mode's default, as in
+  // the firmware's setRGB(): amber for New Vegas, green for Fallout 3.
   function tint(): void {
-    const t = (Pip.settings.theme as number) || 1244958;
+    const t =
+      (Pip.settings.theme as number) || (Pip.settings.nv ? 16750088 : 1244958);
     const r = ((t >> 16) & 255) / 255;
     const g = ((t >> 8) & 255) / 255;
     const b = (t & 255) / 255;
