@@ -48,7 +48,8 @@ Changes made for Atomic GB
 --------------------------
 
 ATOMICGB.BIN is built from Peanut-GB's peanut_gb.h with ten lines changed
-from upstream. Each one is marked ATOMICGB in the source.
+from upstream and one function, __gb_draw_line, partly rewritten. Each
+change is marked ATOMICGB in the source.
 
 1. A block of six #if !defined(...) defaults for the hooks below.
 2. halt_cycles starts at PEANUT_GB_HALT_MAX_CYCLES instead of
@@ -67,6 +68,11 @@ from upstream. Each one is marked ATOMICGB in the source.
    events and catches them up here.
 7. PEANUT_GB_WRITE(gb, addr) at the top of __gb_write, so Atomic GB knows
    when the cartridge's bank registers are written.
+8. __gb_draw_line draws the background and the window a whole tile at a
+   time (a new helper, __gb_draw_tiles) into a line with eight spare
+   pixels at each end, instead of a pixel at a time, and reads the line
+   number and sprite height once for its scan of the 40 sprites. The
+   pixels it makes are the same as upstream's.
 
 A build that doesn't define the hooks behaves like upstream.
 

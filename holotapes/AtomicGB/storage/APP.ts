@@ -281,16 +281,24 @@
         { data: ENC2_B, edge: 'both', repeat: true, debounce: 0 },
       ),
       setWatch(press, ENC1_PRESS, { edge: 'both', repeat: true, debounce: 20 }),
-      setWatch((): void => Pip.emit('mode', 0), BTN_STATS, {
-        edge: 'rising',
-        repeat: true,
-        debounce: 20,
-      }),
-      setWatch((): void => Pip.emit('mode', 1), BTN_ITEMS, {
-        edge: 'rising',
-        repeat: true,
-        debounce: 20,
-      }),
+      // STATS and ITEMS are B and SELECT in a game, which wants to know
+      // when they come up as well: 'held' has the joypad bit and the state.
+      setWatch(
+        (e: WatchEvent): void => {
+          if (e.state) Pip.emit('mode', 0);
+          Pip.emit('held', 2, e.state);
+        },
+        BTN_STATS,
+        { edge: 'both', repeat: true, debounce: 20 },
+      ),
+      setWatch(
+        (e: WatchEvent): void => {
+          if (e.state) Pip.emit('mode', 1);
+          Pip.emit('held', 4, e.state);
+        },
+        BTN_ITEMS,
+        { edge: 'both', repeat: true, debounce: 20 },
+      ),
       setWatch((): void => Pip.emit('mode', 2), BTN_DATA, {
         edge: 'rising',
         repeat: true,
