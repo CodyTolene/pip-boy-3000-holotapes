@@ -31,15 +31,15 @@ best performance.
 | Left wheel (rotate)     | Up / Down              |
 | Right wheel (rotate)    | Left / Right           |
 | Left wheel (press)      | A                      |
-| Left wheel (long press) | Select                 |
+| Left wheel (long press) | Start                  |
 | STATS                   | B                      |
-| ITEMS                   | Start                  |
+| ITEMS                   | Select                 |
 | DATA                    | Open or close the menu |
 | POWER                   | Exit                   |
 
 ### Saving and loading
 
-Atomic GB keeps a game's battery save, the same one a real cartridge keeps. It
+Atomic GB keeps a game's "battery save", the same one a real cartridge keeps. It
 has no save "states", yet.
 
 - **Save:** save inside the game the way the game does it, for example START
