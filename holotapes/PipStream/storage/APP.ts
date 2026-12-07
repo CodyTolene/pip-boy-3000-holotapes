@@ -100,9 +100,12 @@
 
   // Rebuilds the colours the OS draws grey levels 0-3 with (palette entries
   // 0/5/10/15, even and odd rows, no scan effect), using the firmware's own
-  // generatePalette() maths on the theme colour. The OS has no getter.
+  // generatePalette() maths on the theme colour. The OS has no getter. No
+  // theme means the mode's default, as in the firmware's setRGB(): amber for
+  // New Vegas, green for Fallout 3.
   function palette(): void {
-    const t = (Pip.settings.theme as number) || 1244958;
+    const t =
+      (Pip.settings.theme as number) || (Pip.settings.nv ? 16750088 : 1244958);
     const r = ((t >> 16) & 255) / 255;
     const gr = ((t >> 8) & 255) / 255;
     const b = (t & 255) / 255;

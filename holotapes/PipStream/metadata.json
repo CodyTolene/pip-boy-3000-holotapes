@@ -2,7 +2,7 @@
   "id": "pipstream",
   "name": "PipStream",
   "author": "@AidansLab",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Streams your PC's screen or any window to the Pip-Boy over USB, using the PipStream companion app on the computer.",
   "icon": "storage/PIPSTREAM.png",
   "previews": [],
