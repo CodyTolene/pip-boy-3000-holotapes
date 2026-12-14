@@ -1,0 +1,38 @@
+{
+  "id": "hanafuda",
+  "name": "Hanafuda",
+  "author": "@Theeohn",
+  "version": "1.0.0",
+  "description": "Hanafuda Koi-Koi against a CPU opponent, with real card art, every classic yaku and 3, 6 or 12 month matches.",
+  "icon": "storage/HANAFUDA.png",
+  "previews": ["previews/TITLE.png", "previews/GAME.png"],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/HANAFUDA/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/HANAFUDA/CARDS.BIN",
+      "source": "storage/CARDS.bin"
+    },
+    {
+      "pipboy": "HOLO/HANAFUDA/GAME.JS",
+      "source": "storage/GAME.ts"
+    },
+    {
+      "pipboy": "HOLO/HANAFUDA/HELP.JS",
+      "source": "storage/HELP.ts"
+    },
+    {
+      "pipboy": "HOLO/HANAFUDA/TITLE.BIN",
+      "source": "storage/TITLE.bin"
+    },
+    {
+      "pipboy": "HOLO/HANAFUDA/TITLE.JS",
+      "source": "storage/TITLE.ts"
+    }
+  ],
+  "storageOptional": []
+}
