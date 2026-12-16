@@ -58,7 +58,7 @@
     {
       "label": "Archer's Arcade (free game)",
       "sizeKB": 256,
-      "pipboy": "ROMS/ARCHER.GBC",
+      "pipboy": "ROMS/GBC/ARCHER.GBC",
       "source": "optional/ARCHER.gbc"
     }
   ]

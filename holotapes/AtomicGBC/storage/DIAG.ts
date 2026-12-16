@@ -306,12 +306,12 @@
       } else if (st == 4) {
         // 5a. Pick the SD test file: the first .gbc ROM, or this app.
         p = 'HOLO/ATOMICGBC/APP.JS';
-        s = fs.statSync('ROMS');
+        s = fs.statSync('ROMS/GBC');
         if (s && s.dir) {
-          d = fs.readdir('ROMS');
+          d = fs.readdir('ROMS/GBC');
           for (i = 0; i < d.length; i++)
             if (d[i].slice(d[i].lastIndexOf('.')).toLowerCase() == '.gbc') {
-              p = 'ROMS/' + d[i];
+              p = 'ROMS/GBC/' + d[i];
               break;
             }
         }

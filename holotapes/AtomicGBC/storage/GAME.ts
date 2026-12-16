@@ -8,8 +8,9 @@
   // save on its way in, .BAK is the old save while the new one moves into
   // place, .WRK is the working copy cart RAM banks page through.
   const sv = 'HOLO/ATOMICGBC/SAVES/' + rom.s;
-  // This game's button map, next to the ROM and under the same name.
-  const bf = 'ROMS/' + rom.f.slice(0, rom.f.lastIndexOf('.')) + '.json';
+  // This game's button map, under the same name as the ROM.
+  const bf =
+    'ROMS/SETTINGS/GBC/' + rom.f.slice(0, rom.f.lastIndexOf('.')) + '.json';
   // Native entry point, the session's buffers, the table and its address.
   let nat: AtomicGBCNative | undefined;
   let S: AtomicGBCSession | undefined;
@@ -1283,7 +1284,7 @@
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       app.p(84, 'READING THE CARTRIDGE');
       try {
-        rf = E.openFile('ROMS/' + rom.f, 'r');
+        rf = E.openFile('ROMS/GBC/' + rom.f, 'r');
       } catch (e) {
         rf = undefined;
       }

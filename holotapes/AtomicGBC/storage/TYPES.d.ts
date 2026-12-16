@@ -129,6 +129,8 @@ interface AtomicGBCErrors {
   EMU: -33;
   /** Paged cart RAM: the bank in T.RAM_WANT isn't the resident one. */
   RAM_MISS: -34;
+  /** A buffer has moved since its address was looked up. Nothing was done. */
+  MOVED: -37;
 }
 
 /**
@@ -344,7 +346,7 @@ type AtomicGBCNative = (
 
 /** One ROM picked in the browser, already validated against its header. */
 interface AtomicGBCRom {
-  /** File name inside ROMS. */
+  /** File name inside ROMS/GBC. */
   f: string;
   /** File length in bytes. */
   n: number;
@@ -460,8 +462,8 @@ interface AtomicGBCSettings {
 }
 
 /**
- * One game's button map, as it sits next to the ROM in ROMS, in a .json file
- * with the ROM's name. There's no file until the buttons are changed.
+ * One game's button map, as it sits in ROMS/SETTINGS/GBC, in a .json file with
+ * the ROM's name. There's no file until the buttons are changed.
  */
 interface AtomicGBCButtons {
   /**

@@ -119,27 +119,27 @@ Optional free games
 These are installed unmodified, and only if you choose them. Each is its
 author's work and is not part of Atomic GB.
 
-Tobu Tobu Girl (ROMS/TOBU.GB)
+Tobu Tobu Girl (ROMS/GB/TOBU.GB)
   https://github.com/SimonLarsen/tobutobugirl
   Copyright (c) 2017 Tangram Games
   Code: MIT License. Images, text, sound and music: CC BY 4.0.
 
-2048 GB (ROMS/2048.GB)
+2048 GB (ROMS/GB/2048.GB)
   https://github.com/wyattferguson/2048-gb
   Copyright (c) 2025 Wyatt Ferguson
   MIT License.
 
-Snek GB (ROMS/SNEK.GB)
+Snek GB (ROMS/GB/SNEK.GB)
   https://github.com/gb-archive/snek-gbc
   Copyright (c) 2023 zlago
   MIT License.
 
-Game of Life GB (ROMS/LIFE.GB)
+Game of Life GB (ROMS/GB/LIFE.GB)
   https://github.com/wyattferguson/gameoflife-gb
   Copyright (c) 2025 Wyatt Ferguson
   MIT License.
 
-Dawn Will Come (ROMS/DAWN.GB)
+Dawn Will Come (ROMS/GB/DAWN.GB)
   https://github.com/eishiya/DawnWillCome
   Original GBS engine code (c) 2020 Chris Maltby
   Dawn Will Come-specific code (c) 2021 eishiya

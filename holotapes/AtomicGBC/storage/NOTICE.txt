@@ -122,7 +122,7 @@ Optional free game
 This is installed unmodified, and only if you choose it. It's its author's
 work and is not part of Atomic GBC.
 
-Archer's Arcade (ROMS/ARCHER.GBC)
+Archer's Arcade (ROMS/GBC/ARCHER.GBC)
   https://github.com/boyuchengz/archers-arcade
   Release v3.2
   Copyright (c) 2026 Boyucheng Zhang

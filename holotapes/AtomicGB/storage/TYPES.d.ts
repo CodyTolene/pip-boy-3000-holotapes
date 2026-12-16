@@ -6,19 +6,19 @@
  * ABOUT (credits and controls), ERR (the error screen) and DIAG (the device
  * diagnostic).
  *
- * The native part mirrors ABI 7 of storage/ATOMICGB.c. The comment block at
+ * The native part mirrors ABI 8 of storage/ATOMICGB.c. The comment block at
  * the top of that file is the source of truth. None of the number lists below
  * exist at runtime: the scenes use the literal numbers with a comment naming
  * the constant, so they cost no memory on the device.
  */
 
 /* ------------------------------------------------------------------ */
-/* Native ABI 7                                                       */
+/* Native ABI 8                                                       */
 /* ------------------------------------------------------------------ */
 
 /** Op numbers, the first argument of the native call. */
 interface AtomicGBOps {
-  /** Writes the ABI version, the state and context sizes, 74 and the minimum slot count. */
+  /** Writes the ABI version, the state and context sizes, 77 and the minimum slot count. */
   QUERY: 0;
   /** Validates the buffers and the ROM header and starts Peanut-GB. Needs CACHE_RESET first. */
   INIT: 1;
@@ -129,15 +129,17 @@ interface AtomicGBErrors {
   EMU: -33;
   /** Paged cart RAM: the bank in T.RAM_WANT isn't the resident one. */
   RAM_MISS: -34;
+  /** A buffer has moved since its address was looked up. Nothing was done. */
+  MOVED: -37;
 }
 
 /**
- * Indexes into the shared Int32Array table (74 words). "In" words are set by
+ * Indexes into the shared Int32Array table (77 words). "In" words are set by
  * the app, "out" words by the native code. PLAY sets JOY, MAX_INSNS,
  * MAX_CYCLES, bits 2 to 5 of FLAGS, AUD, AUD_CAP and AUD_WANT itself.
  */
 interface AtomicGBTable {
-  /** In: the ABI the caller was written for (7). Every op but QUERY. */
+  /** In: the ABI the caller was written for (8). Every op but QUERY. */
   ABI_IN: 0;
   /** In: address of the struct gb_s buffer, 4-byte aligned. */
   STATE: 1;
@@ -192,7 +194,7 @@ interface AtomicGBTable {
   STATE_SIZE: 25;
   /** Out, QUERY: size of the platform context in this build. */
   CTX_SIZE: 26;
-  /** Out, QUERY: table length in words (74). */
+  /** Out, QUERY: table length in words (77). */
   TABLE_WORDS: 27;
   /** Out: detail of the last error (Peanut-GB's code for EMU, else 0). */
   ERR_CODE: 28;
@@ -285,6 +287,14 @@ interface AtomicGBTable {
    * from the ROM but not put in the cache. The core copies it into the slot
    * it asked for, which is ROM_LOADED, and clears this. */
   FILL: 73;
+  /** In: a bit for each buffer the firmware can move, and bit 16 when their
+   * addresses have just been looked up. A call answers -37 and does nothing
+   * if one has moved since. */
+  PIN: 74;
+  /** The core's own note for that check. */
+  PIN_SUM: 75;
+  /** Out: how often it has answered -37. */
+  MOVES: 76;
 }
 
 /** Joypad bits in T.JOY. A clear bit is a pressed button. */
@@ -313,7 +323,7 @@ interface AtomicGBJoypad {
  *
  * @param op What to do, see AtomicGBOps.
  * @param table Address of the Int32Array table.
- * @param words Length of that table in words (74).
+ * @param words Length of that table in words (77).
  * @returns Zero or more for a status (AtomicGBStatus), negative for an error
  * (AtomicGBErrors).
  */
@@ -325,7 +335,7 @@ type AtomicGBNative = (op: AtomicGBOp, table: number, words: number) => number;
 
 /** One ROM picked in the browser, already validated against its header. */
 interface AtomicGBRom {
-  /** File name inside ROMS. */
+  /** File name inside ROMS/GB. */
   f: string;
   /** File length in bytes. */
   n: number;
@@ -441,8 +451,8 @@ interface AtomicGBSettings {
 }
 
 /**
- * One game's button map, as it sits next to the ROM in ROMS, in a .json file
- * with the ROM's name. There's no file until the buttons are changed.
+ * One game's button map, as it sits in ROMS/SETTINGS/GB, in a .json file with
+ * the ROM's name. There's no file until the buttons are changed.
  */
 interface AtomicGBButtons {
   /**

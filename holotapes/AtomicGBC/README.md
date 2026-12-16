@@ -17,9 +17,17 @@ from the SD card, in full color, on a native build of
 [Peanut-GB](https://github.com/deltabeard/Peanut-GB) with Game Boy Color support
 added.
 
-Copy your `.gbc` files to `ROMS/` on the SD card, then pick PLAY GAME. No game
-yet? The optional install offers a free one, listed under
+Copy your `.gbc` files to `ROMS/GBC/` on the SD card, then pick PLAY GAME. No
+game yet? The optional install offers a free one, listed under
 [Free game](#free-game).
+
+Keep `ROMS/GBC/` under about 400 files. The Pip-Boy loads all of their names at
+once, and with too many it runs out of memory when you open the game list. Long
+names take more room.
+
+Games in `ROMS/` itself are moved to `ROMS/GBC/` when you open the game list. If
+a game with the same name is already there, the one in `ROMS/` stays where it
+is.
 
 Sound is off until you turn it on in SETTINGS.
 
@@ -70,10 +78,10 @@ input with the left wheel and change it with the right one:
 - One input always has to be MENU. To move it, set another one to MENU first.
 - RESET TO DEFAULTS puts the table above back.
 
-A changed mapping is saved in `ROMS/`, next to the game and under the same name:
-`ROMS/My Game.gbc` gets `ROMS/My Game.json`. It's loaded every time that game
-starts. If you rename the ROM, rename the `.json` too. Delete it to go back to
-the defaults.
+Button mappings are saved in `ROMS/SETTINGS/GBC/`, under the same name as the
+game: `ROMS/GBC/My Game.gbc` gets `ROMS/SETTINGS/GBC/My Game.json`. It's loaded
+every time that game starts. If you rename the ROM, rename the `.json` too.
+Delete it to go back to the defaults.
 
 ### Sound and volume
 
@@ -120,9 +128,9 @@ texts.
 This is an optional install. It's its author's work, installed unmodified, and
 is not part of Atomic GBC or covered by Atomic GBC's license.
 
-| Game                                                            | By              | Installs to       | License |
-| --------------------------------------------------------------- | --------------- | ----------------- | ------- |
-| [Archer's Arcade](https://github.com/boyuchengz/archers-arcade) | Boyucheng Zhang | `ROMS/ARCHER.GBC` | MIT     |
+| Game                                                            | By              | Installs to           | License |
+| --------------------------------------------------------------- | --------------- | --------------------- | ------- |
+| [Archer's Arcade](https://github.com/boyuchengz/archers-arcade) | Boyucheng Zhang | `ROMS/GBC/ARCHER.GBC` | MIT     |
 
 - Archer's Arcade: Copyright (c) 2026 Boyucheng Zhang. Three games on one
   cartridge: Arrow Tower, Gomoku and 2048. The file is `ArchersArcade-v3.2.gbc`

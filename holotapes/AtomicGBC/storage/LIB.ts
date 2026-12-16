@@ -32,9 +32,9 @@
   // The main menu's animation, and how far the console is in switching on.
   let ai: number | undefined;
   let fr = 0;
-  // .gbc file names in ROMS and their sizes in bytes.
+  // .gbc file names in ROMS/GBC, and the sizes in bytes of the ones len() has seen.
   let ls: string[] = [];
-  let zs: number[] = [];
+  let zs: Array<number | undefined> = [];
   // Browser row (0 is BACK, then the files) and the first row on screen.
   let sel = 0;
   let top = 0;
@@ -61,11 +61,53 @@
     if (!fs.statSync(p)) fs.mkdir(p);
   }
 
-  // Lists the .gbc files. Makes the ROMS and SAVES folders if they're missing.
-  function scan(): void {
-    let d!: string[];
-    let s: { size: number; dir: boolean } | undefined;
+  // True for the name of a .gbc file.
+  function mine(f: string): boolean {
+    return f.slice(f.lastIndexOf('.')).toLowerCase() == '.gbc';
+  }
+
+  // Games used to go straight into ROMS, with their button maps next to them.
+  // Any that are still there are moved to ROMS/GBC and ROMS/SETTINGS/GBC. A map
+  // goes before its game, so a move that's cut short is finished the next time.
+  // One whose name is taken stays where it is.
+  function move(): void {
+    const d = fs.readdir('ROMS');
+    const g = d.filter(mine);
+    const b = d.filter((f: string): boolean => f.slice(-5) == '.json');
     let i = 0;
+    // Set once the message is up.
+    let k = 0;
+    let n = '';
+    for (i = 0; i < g.length; i++)
+      try {
+        n = g[i].slice(0, g[i].lastIndexOf('.')) + '.json';
+        if (b.indexOf(n) >= 0 && !fs.statSync('ROMS/SETTINGS/GBC/' + n))
+          fs.rename('ROMS/' + n, 'ROMS/SETTINGS/GBC/' + n);
+        if (!fs.statSync('ROMS/GBC/' + g[i])) {
+          if (!k) {
+            // Nothing else is sent to the display until this is done.
+            k = 1;
+            h.clear()
+              .setColor(3)
+              .setFontMonofonto23()
+              .setFontAlign(0, 0)
+              .drawString('MOVING YOUR GAMES TO ROMS/GBC/', 240, 140)
+              .setColor(2)
+              .setFontMonofonto16()
+              .drawString('KEEP THE POWER ON.', 240, 170);
+            Pip.blitScreen(h, Pip.blitOptions);
+          }
+          fs.rename('ROMS/' + g[i], 'ROMS/GBC/' + g[i]);
+        }
+      } catch (e) {
+        print('ATOMIC GBC MOVE: ' + e);
+      }
+  }
+
+  // Lists the .gbc files. Makes the folders that are missing.
+  // It only takes the names: a size means finding the file in the folder again,
+  // and for hundreds of them that takes a while.
+  function scan(): void {
     ls = [];
     zs = [];
     bad = 0;
@@ -73,21 +115,28 @@
       mk('HOLO');
       mk('HOLO/ATOMICGBC');
       mk('ROMS');
+      mk('ROMS/GBC');
       mk('HOLO/ATOMICGBC/SAVES');
-      d = fs.readdir('ROMS').sort();
-      for (i = 0; i < d.length; i++)
-        if (d[i].slice(d[i].lastIndexOf('.')).toLowerCase() == '.gbc') {
-          s = fs.statSync('ROMS/' + d[i]);
-          if (s && !s.dir) {
-            ls.push(d[i]);
-            zs.push(s.size);
-          }
-        }
+      mk('ROMS/SETTINGS');
+      mk('ROMS/SETTINGS/GBC');
+      move();
+      ls = fs.readdir('ROMS/GBC').filter(mine).sort();
     } catch (e) {
       bad = 1;
     }
     sel = E.clip(app.i, 0, ls.length);
     top = E.clip(sel - 3, 0, Math.max(0, ls.length - 6));
+  }
+
+  // Size of file i in the list, looked up the first time it's needed. It's 0
+  // for a folder and for one that can't be read.
+  function len(i: number): number {
+    let s: { size: number; dir: boolean } | undefined;
+    if (zs[i] === undefined) {
+      s = fs.statSync('ROMS/GBC/' + ls[i]);
+      zs[i] = s && !s.dir ? s.size : 0;
+    }
+    return zs[i]!;
   }
 
   // Bottom panel: details of the selected game, or why it can't run, or what
@@ -113,7 +162,7 @@
           16,
           230,
         )
-        .drawString('ROMS/', 16, 250)
+        .drawString('ROMS/GBC/', 16, 250)
         .drawString('THEN OPEN THIS SCREEN AGAIN.', 16, 270);
     else if (cur)
       h.setColor(3)
@@ -131,7 +180,7 @@
   // Reads the first 0x150 bytes of the selected file and checks them the same
   // way the native core will. Only the header is read, never the whole ROM.
   function head(): void {
-    const n = zs[sel - 1];
+    const n = sel ? len(sel - 1) : 0;
     let f: EspruinoFile | undefined;
     let s!: string;
     let m = '';
@@ -144,10 +193,11 @@
     cur = undefined;
     why = [];
     if (!sel) return panel();
-    if (n < 336) m = "IT'S TOO SHORT TO HOLD A CARTRIDGE HEADER.";
+    if (!n) m = "THERE'S NOTHING IN IT THAT I CAN READ.";
+    else if (n < 336) m = "IT'S TOO SHORT TO HOLD A CARTRIDGE HEADER.";
     else {
       try {
-        f = E.openFile('ROMS/' + ls[sel - 1], 'r');
+        f = E.openFile('ROMS/GBC/' + ls[sel - 1], 'r');
         s = f.read(336) as string;
         f.close();
       } catch (e) {
@@ -236,7 +286,7 @@
           42 + r * 22,
         );
       if (i)
-        h.setFontAlign(1, -1).drawString(size(zs[i - 1]), 467, 42 + r * 22);
+        h.setFontAlign(1, -1).drawString(size(len(i - 1)), 467, 42 + r * 22);
     }
   }
 
@@ -343,19 +393,12 @@
       .setColor(3)
       .setFontMonofonto16()
       .drawString(
-        mi
-          ? [
-              'SPEED, SOUND AND VOLUME',
-              'CONTROLS, CREDITS AND VERSION',
-              'BACK TO THE PIP-BOY',
-            ][mi - 1]
-          : bad
-            ? "I CAN'T READ THE SD CARD"
-            : ls.length
-              ? ls.length +
-                (ls.length > 1 ? ' GAMES' : ' GAME') +
-                ' ON YOUR SD CARD'
-              : 'COPY .GBC FILES TO ROMS/ FIRST',
+        [
+          'GAMES ON YOUR SD CARD',
+          'SPEED, SOUND AND VOLUME',
+          'CONTROLS, CREDITS AND VERSION',
+          'BACK TO THE PIP-BOY',
+        ][mi],
         212,
         266,
       );
@@ -411,10 +454,11 @@
   }
 
   // The game's buttons. Every game starts with the ones the README lists, and
-  // a map in its own file next to the ROM takes their place: nine digits, and
-  // one of them has to open the menu. Anything else is the same as no file.
+  // a map in its own file in ROMS/SETTINGS/GBC takes their place: nine digits,
+  // and one of them has to open the menu. Anything else is the same as no file.
   function keys(): void {
-    const p = 'ROMS/' + cur!.f.slice(0, cur!.f.lastIndexOf('.')) + '.json';
+    const p =
+      'ROMS/SETTINGS/GBC/' + cur!.f.slice(0, cur!.f.lastIndexOf('.')) + '.json';
     let b!: AtomicGBCButtons;
     app.bm = '670354128';
     try {
@@ -681,9 +725,12 @@
   ].map((v: string): Uint8Array => E.toUint8Array(atob(v)));
   Pip.onExclusive('knob1', onKnob);
   Pip.onExclusive('knob2', onKnob);
-  // Coming back from a game opens the browser on that game.
-  if (app.i) md = 1;
-  scan();
+  // Coming back from a game opens the browser on that game. The main menu
+  // doesn't read the folder: with hundreds of games in it that takes a while.
+  if (app.i) {
+    md = 1;
+    scan();
+  }
   draw();
   if (md) tm = setTimeout(head, 0);
 
