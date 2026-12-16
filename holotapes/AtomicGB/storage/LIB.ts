@@ -260,6 +260,221 @@
       );
   }
 
+  // The game's buttons. Every game starts with the ones the README lists, and
+  // a map in its own file next to the ROM takes their place: nine digits, and
+  // one of them has to open the menu. Anything else is the same as no file.
+  function keys(): void {
+    const p = 'ROMS/' + cur!.f.slice(0, cur!.f.length - 3) + '.json';
+    let b!: AtomicGBButtons;
+    app.bm = '670354128';
+    try {
+      if (fs.statSync(p)) {
+        b = JSON.parse(fs.readFileSync(p)) as AtomicGBButtons;
+        if (
+          /^\d\d\d\d\d\d\d\d\d$/.test(b.buttons) &&
+          b.buttons.indexOf('8') >= 0
+        )
+          app.bm = b.buttons;
+      }
+    } catch (e) {
+      print('ATOMIC GB BUTTONS: ' + e);
+    }
+  }
+
+  // The selected file's name without its extension or what comes after it in
+  // brackets, which is the region and the like.
+  function name(): string {
+    const f = cur!.f;
+    return (
+      f
+        .slice(0, f.length - 3)
+        .split('(')[0]
+        .split('[')[0]
+        .trim()
+        .toUpperCase() || cur!.t
+    );
+  }
+
+  // The cartridge on the loading screen with its top edge at row y, which is
+  // above the screen while it drops in, and the slot it drops into. The light
+  // comes from the top left.
+  function cart(y: number): void {
+    // The label has room for 16 letters, which a title from the header fits.
+    const n = cur!.t && name().length > 16 ? cur!.t : name();
+    let i = 0;
+    h.setClipRect(12, 28, 200, 241)
+      .clearRect(12, 28, 200, 241)
+      // The side that's in the shade, then the face and its lit edges.
+      .setColor(1)
+      .fillPoly([170, y, 190, y + 20, 190, y + 206, 28, y + 206])
+      .setColor(2)
+      .fillPoly([22, y, 170, y, 184, y + 14, 184, y + 206, 22, y + 206])
+      .setColor(3)
+      .drawLine(22, y, 170, y)
+      .drawLine(170, y, 184, y + 14)
+      .fillRect(22, y, 23, y + 206);
+    // The grip.
+    for (i = 8; i < 36; i += 5)
+      h.setColor(1)
+        .fillRect(30, y + i, 176, y + i + 1)
+        .setColor(3)
+        .fillRect(30, y + i + 2, 176, y + i + 2);
+    h.setColor(2)
+      .fillRect(49, y + 6, 157, y + 37)
+      .setColor(1)
+      .setBgColor(1)
+      .fillRect(62, y + 8, 144, y + 35)
+      .fillCircle(62, y + 21, 13)
+      .fillCircle(144, y + 21, 13)
+      .setColor(3)
+      .setFontMonofonto18()
+      .setFontAlign(0, 0)
+      .drawString('ATOMIC GB', 104, y + 23)
+      // The label, set into the face, with room for the atom.
+      .setColor(1)
+      .fillRect(36, y + 44, 171, y + 173)
+      .setColor(3)
+      .fillRect(38, y + 46, 171, y + 173)
+      .setColor(0)
+      .fillRect(38, y + 46, 169, y + 171)
+      .setColor(2)
+      .setBgColor(2)
+      .fillRect(38, y + 151, 169, y + 171)
+      .setColor(0)
+      .setFontMonofonto16()
+      .drawString(n.slice(0, 16), 104, y + 162)
+      .setBgColor(0)
+      // The arrow that says which way it goes in.
+      .setColor(1)
+      .fillPoly([92, y + 179, 116, y + 179, 104, y + 191])
+      // The slot, with a light that's on once the cartridge is in place.
+      .setColor(0)
+      .fillRect(12, 226, 200, 241)
+      .setColor(3)
+      .fillRect(12, 228, 200, 228)
+      .setColor(1)
+      .fillRect(12, 229, 200, 241)
+      .setColor(y == 34 ? 3 : 0)
+      .fillCircle(190, 235, 3)
+      .setClipRect(0, 0, 479, 319);
+  }
+
+  // The loading screen: the cartridge dropping into place, the game's name,
+  // its save, its buttons and a tip. It's drawn here, because this scene is
+  // gone before the game needs the memory. The shell only moves the atom and
+  // the bar (app.p), so what's here stays up until the game's first frame.
+  function card(): void {
+    const g = cur!;
+    const m = app.bm;
+    // What a digit of the button map does.
+    const a = [
+      'A',
+      'B',
+      'SELECT',
+      'START',
+      'RIGHT',
+      'LEFT',
+      'UP',
+      'DOWN',
+      'MENU',
+      'OFF',
+    ];
+    let w: string[] = [];
+    let i = 0;
+    // The name, as big as it fits on one line, or on two. Not every game has
+    // a title in its header, and the file's name is what was picked.
+    h.clear().setFontMonofonto36();
+    if (h.stringWidth(name()) > 256) h.setFontMonofonto28();
+    if (h.stringWidth(name()) > 256) h.setFontMonofonto23();
+    w = h.wrapString(name(), 256);
+    h.setColor(3).setFontAlign(-1, 0);
+    for (i = 0; i < w.length && i < 2; i++)
+      h.drawString(w[i], 212, (w.length > 1 ? 43 : 56) + i * 25);
+    // The save, if the cartridge keeps one.
+    h.setColor(2)
+      .setFontMonofonto16()
+      .setFontAlign(-1, -1)
+      .drawString(
+        !g.r || N[g.c]!.indexOf('BATTERY') < 0
+          ? 'THIS GAME HAS NO SAVES'
+          : fs.statSync('HOLO/ATOMICGB/SAVES/' + g.s + '.SAV')
+            ? 'YOUR SAVE IS ON THE SD CARD'
+            : 'NO SAVE YET',
+        212,
+        82,
+      )
+      // The buttons this game has.
+      .setColor(1)
+      .drawRect(212, 113, 467, 241)
+      .clearRect(221, 105, 294, 121)
+      .setColor(3)
+      .drawString('CONTROLS', 226, 105);
+    w = [
+      'LEFT WHEEL',
+      a[+m[0]] + ' / ' + a[+m[1]],
+      '  PRESS',
+      a[+m[2]],
+      '  HOLD',
+      a[+m[3]],
+      'RIGHT WHEEL',
+      a[+m[4]] + ' / ' + a[+m[5]],
+      'STATS',
+      a[+m[6]],
+      'ITEMS',
+      a[+m[7]],
+      'DATA',
+      a[+m[8]],
+    ];
+    for (i = 0; i < 14; i += 2)
+      h.setColor(2)
+        .setFontAlign(-1, -1)
+        .drawString(w[i], 226, 124 + i * 8)
+        .setColor(3)
+        .setFontAlign(1, -1)
+        .drawString(w[i + 1], 455, 124 + i * 8);
+    // The line across the top, the empty bar and the tip.
+    h.setColor(1)
+      .drawLine(12, 22, 467, 22)
+      .drawRect(12, 270, 467, 289)
+      .setColor(2)
+      .drawString(size(g.n) + ' CARTRIDGE', 467, 3)
+      .setFontAlign(-1, -1)
+      .drawString('NOW LOADING', 12, 3)
+      .setFontAlign(0, -1)
+      .drawString(
+        'TIP: ' +
+          [
+            'SAVE INSIDE THE GAME. THE SD CARD GETS IT BY ITSELF.',
+            'EVERY GAME CAN HAVE ITS OWN BUTTONS. SEE SETTINGS.',
+            'THE GAME MENU HAS SETTINGS, SAVE GAME AND EXIT.',
+            "THE PIP-BOY WON'T SLEEP IN A GAME. EXIT WHEN DONE.",
+            'POWER EXITS. YOUR IN-GAME SAVE IS WRITTEN FIRST.',
+          ][Math.randInt(5)],
+        240,
+        298,
+      );
+    // The atom's three orbits for the shell: ellipses of 47 by 16 pixels
+    // around 104, 132, turned 60 degrees from each other, as 32 points of x
+    // and y each. Working them out here took a good part of a second.
+    app.o = [
+      'aLNlsmKvX6tdpVueWZZYjViEWHtZcltqXWNfXWJZZVZoVWtWbllxXXNjdWp3cnh7eIR4jXeWdZ5zpXGrbq9rsg==',
+      'P5w/mD+UQpBGi0uGUYBYe2B2aHJwbnhrf2qFaYtpjmqRbZFwkXSOeIp9hYJ/iHiNcJJolmCaWJ1RnkufRZ9Cng==',
+      'P21CakVpS2lRalhrYG5ocnB2eHt/gIWGiouOkJGUkZiRnI6ei5+Fn3+eeJ1wmmiWYJJYjVGIS4JGfUJ4P3Q/cA==',
+    ].map((v: string): Uint8Array => E.toUint8Array(atob(v)));
+    // In it goes, a little past its place and back. The first time sends the
+    // whole screen, and after that only the cartridge's rows change.
+    for (i = 0; i < 7; i++) {
+      cart([-150, -70, -10, 24, 40, 38, 34][i]);
+      if (i) {
+        Pip.blitOptions.y1 = 28;
+        Pip.blitOptions.y2 = 241;
+      }
+      Pip.blitScreen(h, Pip.blitOptions);
+    }
+    delete Pip.blitOptions.y1;
+    delete Pip.blitOptions.y2;
+  }
+
   // Either wheel moves. Only the left one has a press.
   function onKnob(dir: KnobDirection): void {
     if (!md) {
@@ -300,6 +515,8 @@
       // A file that failed its checks stays in the browser with its reason.
       if (cur) {
         app.i = sel;
+        keys();
+        card();
         app.go('GAME', cur);
       }
     }

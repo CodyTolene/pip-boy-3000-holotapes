@@ -20,6 +20,10 @@
   let eb: number | undefined;
   let ec: number | undefined;
   let lp: number | undefined;
+  // How far the loading screen's bar is, in percent, and when its atom was
+  // last drawn.
+  let pc = 0;
+  let at = 0;
 
   // A scene's source. The game scene is the big one and it's loaded for as
   // long as a game runs, so it's kept in internal flash as 'atomicgb.js' and
@@ -113,17 +117,60 @@
     else if (was) Pip.emit('knob1', 0);
   }
 
-  // Where loading a game has got to, under the loading text, flushed on the
-  // spot so it shows even if the next step never comes back. 0 to 0.9 are
-  // the OS being shut down, and the game scene counts 1 to 5 after that: it
-  // has started, the native image, the buffers, the cartridge, the save.
-  function step(n: number): void {
-    h.clearRect(0, 190, 479, 212)
-      .setColor(2)
-      .setFontMonofonto16()
-      .setFontAlign(0, 0)
-      .drawString('STEP ' + n + (app.e ? '  ' + app.e : ''), 240, 200);
-    Pip.blitScreen(h, Pip.blitOptions);
+  // The loading screen's moving parts. The library drew the rest of it. p is
+  // how far the bar goes, and it never goes back. s is the line over it, which
+  // stays until the next one. With neither only the atom moves, so a long job
+  // calls this as it goes. It's on the display before this returns: if the
+  // device stops dead, the percentage says where. Only the rows that changed
+  // are sent, because a whole screen takes 30 ms.
+  function step(p?: number, s?: string): void {
+    const b = Pip.blitOptions;
+    const t = getTime();
+    let i = 0;
+    let k = 0;
+    p = Math.max(pc, p || 0) | 0;
+    if (s || p > pc) {
+      h.setFontMonofonto18().setColor(3);
+      if (s)
+        h.clearRect(12, 246, 410, 268)
+          .setFontAlign(-1, -1)
+          .drawString(s, 12, 248);
+      h.clearRect(411, 246, 467, 268)
+        .setFontAlign(1, -1)
+        .drawString(p + '%', 467, 248);
+      for (i = (pc * 0.28) | 0; i < ((p * 0.28) | 0); i++)
+        h.setColor(3)
+          .fillRect(16 + i * 16, 274, 29 + i * 16, 281)
+          .setColor(2)
+          .fillRect(16 + i * 16, 282, 29 + i * 16, 285);
+      pc = p;
+      b.y1 = 246;
+      b.y2 = 289;
+      Pip.blitScreen(h, b);
+    }
+    if (app.o && t - at > 0.05) {
+      at = t;
+      h.clearRect(54, 82, 154, 182);
+      for (i = 0; i < 3; i++) {
+        k = (((t * 24) | 0) + i * 11) & 31;
+        h.setColor(2)
+          .drawPolyAA(app.o[i], true)
+          // Each electron has a fainter one a step behind it.
+          .fillCircle(
+            app.o[i][((k + 31) & 31) * 2],
+            app.o[i][((k + 31) & 31) * 2 + 1],
+            2,
+          )
+          .setColor(3)
+          .fillCircle(app.o[i][k * 2], app.o[i][k * 2 + 1], 3);
+      }
+      h.setFontMonofonto23().setFontAlign(0, 0).drawString('GB', 105, 134);
+      b.y1 = 82;
+      b.y2 = 182;
+      Pip.blitScreen(h, b);
+    }
+    delete b.y1;
+    delete b.y2;
   }
 
   // Shuts the OS down so a game gets its memory and its processor time. It
@@ -138,13 +185,11 @@
   function take(): number {
     const P = Pip as never as AtomicGBBag;
     let k!: string[];
-    // What an earlier stage left in app.e, kept while the names go past.
-    let w = '';
     let i = 0;
     if (fl) return 0;
-    // Each stage puts its number on screen before the next one starts, so if
-    // the device stops dead in here the last number says which stage did it.
-    step(0.1);
+    // Each stage puts its percentage on screen before the next one starts, so
+    // if the device stops dead in here the last one says which stage did it.
+    step(2, 'SHUTTING DOWN PIP-OS');
     // Every timer there is, the way Piptris does it: the OS has ones it
     // keeps no id for, and each holds on to the code it would have run.
     // Nothing of mine is waiting at this point. The scene before this one
@@ -162,7 +207,7 @@
     fl = setInterval((): void => {
       if (!app.f) Pip.blitScreen(h, Pip.blitOptions);
     }, 50);
-    step(0.2);
+    step(4);
     // The OS's timers, one at a time by the ids it keeps. Not a bare
     // clearInterval(), which would take the game scene's own timers with
     // it. An entry can be undefined (the idle timer is, on USB power), and
@@ -175,22 +220,22 @@
     } catch (e) {
       app.e = 'T ' + e;
     }
-    step(0.3);
+    step(6);
     try {
       clearWatch();
-      step(0.4);
+      step(8);
       hold();
     } catch (e) {
       app.e = 'W ' + e;
     }
-    step(0.5);
+    step(10);
     // What's left is only there to free memory, and none of it is allowed
     // to stop the game starting. What went wrong ends up in app.e, which the
-    // loading screen and the pause menu show.
+    // pause menu shows.
     try {
       E.removeAllListeners('errorFlag');
       process.removeAllListeners('uncaughtException');
-      step(0.6);
+      step(12);
       // Every listener goes with the '#on...' keys. Scenes put theirs back.
       // Only names the OS's JavaScript could have made are touched: a
       // listener key, or one that starts like an identifier.
@@ -203,13 +248,12 @@
           (k[i][0] == '#' || /^[A-Za-z_$]/.test(k[i]))
         )
           delete P[k[i]];
-      step(0.7);
-      w = app.e;
+      step(14);
       // Only what the firmware's own script is known to declare at the top
       // level (sapling 1.1.6). The first version deleted every global with
       // an ordinary name, and something in that set stopped the device dead
-      // on real hardware. The name about to go is on screen as it goes, so
-      // if one of these is the cause it says which.
+      // on real hardware. Each one has its own percentage, 15 for the first,
+      // so if one of these is the cause it says which.
       k = [
         'player',
         'icons',
@@ -227,20 +271,18 @@
         'debug',
       ];
       for (i = 0; i < k.length; i++) {
-        app.e = k[i];
-        step(0.75);
+        step(15 + i);
         delete global[k[i]];
       }
       // The OS's flush, which is code in flash that's about to be moved.
       delete (h as never as AtomicGBBag).flip;
-      app.e = w;
-      step(0.8);
+      step(29);
     } catch (e) {
       app.e = 'D ' + e;
     }
     k = [];
     process.memory(true);
-    step(0.9);
+    step(30);
     // Last, so a flush that can't cope with it shows up as its own stage.
     // The moving scan line costs time on every flush.
     Pip.blitOptions.noScanEffect = 1;
@@ -341,6 +383,7 @@
         s != st.read(n, o, s.length)
       )
         o = -1e9;
+      if (!(o & 8191)) step(Math.min(pc + 5, 60));
     }
     f.close();
     return o >= 0;
@@ -385,8 +428,10 @@
     for (i = 0; z >= 0 && i < k.length; i++) {
       z = st.read(k[i])!.length;
       f = E.openFile('HOLO/ATOMICGB/F' + i, 'w');
-      for (o = 0; o < z; o += 2048)
+      for (o = 0; o < z; o += 2048) {
         f.write(st.read(k[i], o, Math.min(2048, z - o))!);
+        step();
+      }
       f.close();
       // A copy that isn't right on the card ends it before anything is
       // erased.
@@ -401,6 +446,7 @@
         s = undefined;
         s = f.read(2048);
         st.write(k[i], s as string, o, z);
+        step();
       }
       f.close();
       // One that didn't go back right stops it here, with VERSION still
@@ -424,6 +470,7 @@
     // Bytes about to be written, and the free bytes before.
     let n = 0;
     let o = 0;
+    step(31, 'PREPARING THE MEMORY');
     try {
       // A copy that's out of date is erased here, before the room is
       // measured.
@@ -437,8 +484,7 @@
       }
       if (n && st.getFree() < n + 4096) {
         o = st.getFree();
-        app.e = 'CLEANING FLASH. KEEP THE POWER ON.';
-        step(0.95);
+        step(0, 'MAKING ROOM. KEEP THE POWER ON.');
         // The firmware's own way first. It's harmless when it can't.
         try {
           st.compact();
@@ -447,7 +493,7 @@
           // again below.
         }
         if (st.getFree() < n + 4096) pack(st);
-        // Free bytes before and after, for the loading screen.
+        // Free bytes before and after, for the pause menu.
         app.e = 'C ' + o + '>' + st.getFree();
       }
     } catch (e) {
@@ -459,16 +505,18 @@
     tm = undefined;
     // The old scene's code is unreferenced by now. Collect it first.
     process.memory(true);
-    h.clear();
+    // The library left the loading screen up for a game.
+    if (nx != 'GAME') h.clear();
     try {
       // A game gets the device to itself, and it's loaded into memory that
       // has just been packed down. The scene's code can't be moved once it's
       // in, so doing this after it loaded left the free memory in pieces,
       // and the ROM cache has to be one piece.
       if (nx == 'GAME') {
-        step(0);
+        pc = 0;
         take();
         room();
+        step(61, 'STARTING THE EMULATOR');
         E.defrag();
       }
       sc = sub(nx, np);

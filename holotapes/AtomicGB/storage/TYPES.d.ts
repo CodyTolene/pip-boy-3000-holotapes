@@ -476,10 +476,16 @@ interface AtomicGBApp extends AtomicGBSettings {
    */
   quit: () => void;
   /**
-   * Shows 'STEP n' under the loading text and flushes it straight away. The
-   * shell counts 0 to 0.9 while it shuts the OS down, the game scene 1 to 5.
+   * Moves the loading screen on and sends it to the display straight away: the
+   * bar to p percent (never back) and s as the line over it. Without either
+   * only the atom moves. The shell goes up to 61, the game scene does the rest.
    */
-  p: (n: number) => void;
+  p: (p?: number, s?: string) => void;
+  /**
+   * The three orbits of the loading screen's atom, 32 x and y pairs each. The
+   * library makes them, and the game scene drops them once it's loaded.
+   */
+  o?: Uint8Array[];
   /**
    * 1 while a running game flushes its own frames to the screen, so the
    * shell's flush interval leaves the screen alone.

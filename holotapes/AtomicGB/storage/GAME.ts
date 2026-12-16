@@ -138,6 +138,7 @@
           c = f.read(2048);
           if (typeof c != 'string' || c != st.read('atomicgb.bin', o, c.length))
             o = -1e9;
+          if (!(o & 8191)) app.p(67 + (o * 13) / z);
         }
         f.close();
         f = undefined;
@@ -157,6 +158,7 @@
             f.close();
             return -2;
           }
+          app.p();
         }
         f.close();
         f = undefined;
@@ -478,11 +480,11 @@
     let s: string | Uint8Array | undefined;
     let k = 0;
     let n = 0;
-    // The step numbers in here are for a real device that stopped at 4.
+    // The percentages in here are for a real device that stopped at INIT.
     S!.z = T[34];
     S!.b = T[35] & 1;
     S!.p = T[35] & 16;
-    app.p(4.1);
+    app.p(88);
     if (!S!.z) {
       rdy = 1;
       return true;
@@ -518,13 +520,13 @@
       }
       // A new save starts as 0xFF, like an empty cartridge.
       if (!st) S!.k!.fill(255);
-      app.p(4.2);
+      app.p(90);
       if (S!.p) {
         o = E.openFile(sv + '.WRK', 'w');
         if (!st)
           for (k = 0; k < S!.z; k += 8192) if (o.write(S!.k!) != 8192) n = -1;
       }
-      app.p(4.3);
+      app.p(92, st ? 'LOADING YOUR SAVE' : undefined);
       if (st) {
         i = E.openFile(sv + '.SAV', 'r');
         for (k = 0; k < S!.z && n >= 0; k += 2048) {
@@ -538,7 +540,7 @@
         i.close();
         i = undefined;
       }
-      app.p(4.4);
+      app.p(96);
       if (o) {
         o.close();
         o = undefined;
@@ -566,23 +568,46 @@
     return true;
   }
 
-  // 1 while the game owns the screen: only the rows the picture is on get
-  // flushed, and only by tick(). 0 hands the whole screen back to the shell.
+  // A filled rectangle with round corners, for the border.
+  function slab(
+    x: number,
+    y: number,
+    u: number,
+    v: number,
+    r: number,
+    c: number,
+  ): void {
+    h.setColor(c)
+      .fillRect(x + r, y, u - r, v)
+      .fillRect(x, y + r, u, v - r)
+      .fillCircle(x + r, y + r, r)
+      .fillCircle(u - r, y + r, r)
+      .fillCircle(x + r, v - r, r)
+      .fillCircle(u - r, v - r, r);
+  }
+
+  // 1 while the game owns the screen: the core writes the picture to the
+  // display itself, over columns 80 to 399 and rows 16 to 303, and nothing
+  // else is flushed. 0 hands the screen back to the shell.
   function band(g: number): void {
     app.f = g;
+    delete Pip.blitOptions.y1;
+    delete Pip.blitOptions.y2;
+    h.clear();
     if (g) {
-      // The whole screen once, while it's still blank. After this only the
-      // picture's rows are flushed, and the rows above and below them would
-      // keep whatever was last sent: the pause menu's title and status lines.
+      // The border: a raised frame lit from the top left, with the picture
+      // set into it behind a thin black gap. The firmware softens the screen
+      // as it sends it and a line of one pixel fades, so the lit edges are two.
+      slab(65, 1, 412, 316, 13, 3);
+      slab(67, 3, 414, 318, 13, 1);
+      slab(67, 3, 412, 316, 12, 2);
+      slab(72, 8, 409, 313, 8, 1);
+      slab(76, 12, 405, 309, 5, 3);
+      slab(76, 12, 403, 307, 4, 0);
+      // All of it once. The core only ever draws the picture, so what's
+      // around it stays as it is here until the game is paused, and a row
+      // that isn't sent keeps the last screen's text.
       Pip.blitScreen(h, Pip.blitOptions);
-      Pip.blitOptions.y1 = 16;
-      Pip.blitOptions.y2 = 303;
-    } else {
-      // What's in the buffer is ROM pages. The shell flushes it again from
-      // here on.
-      h.clear();
-      delete Pip.blitOptions.y1;
-      delete Pip.blitOptions.y2;
     }
   }
 
@@ -722,7 +747,6 @@
 
   function resume(): void {
     pz = 0;
-    h.clear();
     // tick() reads the performance setting for every frame, and the two
     // hold lengths are read from app when a wheel or button is used, so a
     // change made in Settings is in effect from here.
@@ -1074,26 +1098,6 @@
     }
   }
 
-  // This game's buttons. Every game starts with the ones the README lists,
-  // and a map in its own file takes their place: nine digits, and one of
-  // them has to open the menu. Anything else is the same as no file.
-  function keys(): void {
-    let b!: AtomicGBButtons;
-    app.bm = '670354128';
-    try {
-      if (fs.statSync(bf)) {
-        b = JSON.parse(fs.readFileSync(bf)) as AtomicGBButtons;
-        if (
-          /^\d\d\d\d\d\d\d\d\d$/.test(b.buttons) &&
-          b.buttons.indexOf('8') >= 0
-        )
-          app.bm = b.buttons;
-      }
-    } catch (e) {
-      print('ATOMIC GB BUTTONS: ' + e);
-    }
-  }
-
   // Session setup. Runs once from a timeout so the scene is in place first.
   function start(): void {
     let n = 0;
@@ -1115,8 +1119,7 @@
       // The shell shut the OS down and packed memory before this scene was
       // loaded. Whatever loading it left lying around is collected here, so
       // the cache is sized from what's really free.
-      app.p(1);
-      keys();
+      app.p(66);
       fb = process.memory(true).free;
       if (typeof E.nativeCall != 'function') return fail(9);
       st = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
@@ -1136,7 +1139,7 @@
               fs.readFileSync('HOLO/ATOMICGB/ATOMICGB.BIN'),
             )
       ) as AtomicGBNative;
-      app.p(2);
+      app.p(81);
       T = new Int32Array(74);
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       // QUERY. The buffer sizes come from the core, not from constants.
@@ -1206,7 +1209,7 @@
       // by here on a real device, and the core answered -3. go() takes
       // every address again before the calls below.
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
-      app.p(3);
+      app.p(84, 'READING THE CARTRIDGE');
       try {
         rf = E.openFile('ROMS/' + rom.f, 'r');
       } catch (e) {
@@ -1251,14 +1254,24 @@
       while ((rc = go(10)) == -30) if (!fill()) return fail(4, rom.f);
       if (rc >= 0) rc = go(1);
       if (rc < 0) return fail(rc, 'AT 0x' + T[29].toString(16));
-      app.p(4);
+      app.p(86);
       if (!restore()) return;
-      app.p(5);
-      h.clear();
+      app.p(100, 'READY');
+      app.o = undefined;
+      // The loading screen closes like a shutter, from the top and the bottom.
+      // A flush of a few rows leaves one of them out, so each is sent with the
+      // row next to it, and band() sends the whole screen after this.
+      for (n = 0; n < 160; n += 8) {
+        h.clearRect(0, n, 479, n + 7).clearRect(0, 312 - n, 479, 319 - n);
+        Pip.blitOptions.y1 = n;
+        Pip.blitOptions.y2 = n + 8;
+        Pip.blitScreen(h, Pip.blitOptions);
+        Pip.blitOptions.y1 = 311 - n;
+        Pip.blitOptions.y2 = 319 - n;
+        Pip.blitScreen(h, Pip.blitOptions);
+      }
       ft = getTime();
       band(1);
-      // Still on the screen if the first frame never comes back.
-      app.p(6);
       // The loading screen was drawn over the pages read so far.
       if (!back()) return fail(4, rom.f);
       on = 1;
@@ -1278,11 +1291,6 @@
     if (stop() == 1) print('ATOMIC GB: SAVE NOT WRITTEN');
   }
 
-  h.clear()
-    .setColor(3)
-    .setFontMonofonto23()
-    .setFontAlign(0, 0)
-    .drawString('LOADING ' + rom.t, 240, 160);
   Pip.onExclusive('knob1', k1);
   Pip.onExclusive('knob2', k2);
   Pip.on('held', hd);
