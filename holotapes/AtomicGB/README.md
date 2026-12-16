@@ -136,6 +136,19 @@ ROM, game or artwork.
 I used AI assistance from Claude to help me integrate the initial emulator
 implementation. Please review it carefully before you rely on it or build on it.
 
+The following visuals were generated with AI assistance:
+
+- Main menu game console device.
+- Loading menu game cart.
+
+If you're a human artist and want to contribute a better version of these
+visuals, please submit your pull-request at the following GitHub repository:
+[https://github.com/CodyTolene/pip-boy-3000-holotapes](https://github.com/CodyTolene/pip-boy-3000-holotapes)
+
+#SupportHumanArtists
+
+Thank you for your contribution and for helping to make this project better!
+
 ### License
 
 Atomic GB's own code, icon and documentation are licensed under the Creative

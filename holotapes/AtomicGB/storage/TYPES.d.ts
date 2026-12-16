@@ -481,9 +481,11 @@ interface AtomicGBApp extends AtomicGBSettings {
    * only the atom moves. The shell goes up to 61, the game scene does the rest.
    */
   p: (p?: number, s?: string) => void;
+  /** Draws the atom as it is right now. The main menu calls it every frame. */
+  a: () => void;
   /**
-   * The three orbits of the loading screen's atom, 32 x and y pairs each. The
-   * library makes them, and the game scene drops them once it's loaded.
+   * The atom's three orbits, 32 x and y pairs each. The library makes them, and
+   * the game scene drops them once it's loaded.
    */
   o?: Uint8Array[];
   /**

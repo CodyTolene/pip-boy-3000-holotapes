@@ -117,6 +117,27 @@
     else if (was) Pip.emit('knob1', 0);
   }
 
+  // The atom, as it is right now, on the cartridge of the loading screen and on
+  // the console of the main menu. It only draws, over columns 54 to 154 and
+  // rows 82 to 182.
+  function atom(): void {
+    const o = app.o!;
+    const t = getTime();
+    let i = 0;
+    let k = 0;
+    h.clearRect(54, 82, 154, 182);
+    for (i = 0; i < 3; i++) {
+      k = (((t * 24) | 0) + i * 11) & 31;
+      h.setColor(2)
+        .drawPolyAA(o[i], true)
+        // Each electron has a fainter one a step behind it.
+        .fillCircle(o[i][((k + 31) & 31) * 2], o[i][((k + 31) & 31) * 2 + 1], 2)
+        .setColor(3)
+        .fillCircle(o[i][k * 2], o[i][k * 2 + 1], 3);
+    }
+    h.setFontMonofonto23().setFontAlign(0, 0).drawString('GB', 105, 134);
+  }
+
   // The loading screen's moving parts. The library drew the rest of it. p is
   // how far the bar goes, and it never goes back. s is the line over it, which
   // stays until the next one. With neither only the atom moves, so a long job
@@ -127,7 +148,6 @@
     const b = Pip.blitOptions;
     const t = getTime();
     let i = 0;
-    let k = 0;
     p = Math.max(pc, p || 0) | 0;
     if (s || p > pc) {
       h.setFontMonofonto18().setColor(3);
@@ -150,21 +170,7 @@
     }
     if (app.o && t - at > 0.05) {
       at = t;
-      h.clearRect(54, 82, 154, 182);
-      for (i = 0; i < 3; i++) {
-        k = (((t * 24) | 0) + i * 11) & 31;
-        h.setColor(2)
-          .drawPolyAA(app.o[i], true)
-          // Each electron has a fainter one a step behind it.
-          .fillCircle(
-            app.o[i][((k + 31) & 31) * 2],
-            app.o[i][((k + 31) & 31) * 2 + 1],
-            2,
-          )
-          .setColor(3)
-          .fillCircle(app.o[i][k * 2], app.o[i][k * 2 + 1], 3);
-      }
-      h.setFontMonofonto23().setFontAlign(0, 0).drawString('GB', 105, 134);
+      atom();
       b.y1 = 82;
       b.y2 = 182;
       Pip.blitScreen(h, b);
@@ -583,6 +589,7 @@
     quit: quit,
     sub: sub,
     p: step,
+    a: atom,
     f: 0,
     e: '',
     w: '',
