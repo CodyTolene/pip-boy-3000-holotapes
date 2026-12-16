@@ -176,6 +176,46 @@
     }
   }
 
+  // The 20 KiB buffer the firmware reads videos and sound files into, if
+  // this is the place in the firmware's code with its pointers to it. After
+  // the buffer come the 88 bytes of a sound file's header and the 548 of an
+  // open file, in that order until firmware 1.2.0 swapped them. The pointers
+  // are different in every firmware, but those distances aren't. 0 when this
+  // isn't the place.
+  function at(a: number): number {
+    const v = peek32(a);
+    const w = peek32(a + 8) - v;
+    return (w == 20484 || w == 21032) &&
+      peek32(a + 20) - v == w + 16 &&
+      peek32(a - 12) - v == (w == 20484 ? 20572 : 20484) &&
+      v > 0x20000000 &&
+      v < 0x2001ad80 &&
+      !(v & 3)
+      ? v + 4
+      : 0;
+  }
+
+  // The address of that buffer, or 0. It used to be looked for in one place,
+  // which is only right for firmware 2v29.402. Every other Pip-Boy had 20
+  // KiB less for a game, and one couldn't start any (error -16). These are
+  // the places in 2v29.421 (1.2.0), 2v29.402, 2v29.361 (1.1.6) and 2v29.350
+  // (1.1.5). Any other firmware is searched, and all four of those have just
+  // the one match.
+  function buf(): number {
+    let a = 0x08028000;
+    let v =
+      at(0x08022a68) || at(0x08023280) || at(0x08022340) || at(0x08022134);
+    // Searching takes up to 4 seconds. The watchdog restarts the Pip-Boy when
+    // one piece of code runs for about 11, and the rest of start() is in the
+    // same piece.
+    if (!v) E.kickWatchdog();
+    while (!v && a > 0x0801e000) {
+      a -= 4;
+      if (peek32(a + 20) - peek32(a + 8) == 16) v = at(a);
+    }
+    return v;
+  }
+
   // Every address in the table, as it is now. On a real device the firmware
   // has moved these buffers under a running game: the core found nothing at
   // the old address of its context and answered -9.
@@ -1147,8 +1187,8 @@
     // The native image's address in flash (negative when it isn't there).
     let ia = 0;
     let st: { size: number; dir: boolean } | undefined;
-    // For the Game Boy's memory: the next free byte of the firmware's file
-    // buffer (0 when it can't be used), and a piece of the memory.
+    // For the Game Boy's memory: the firmware's file buffer (0 when it wasn't
+    // found), and a piece of the memory.
     let x = 0;
     let w: Uint8Array | undefined;
     // The smallest cart RAM buffer that works: one bank of a big save.
@@ -1231,24 +1271,18 @@
       // 4 KiB of Work RAM. The first 20 KiB of it go in the buffer the
       // firmware reads videos and sound files into, which nothing uses while
       // a game runs: I filled it with a pattern on a real device, and reading
-      // and writing the card and playing a game's sound left it alone. It's
-      // only used when three of the firmware's own pointers to it are where
-      // they are in the firmware I looked at.
-      if (
-        peek32(0x0801d5a0) == 0x20015468 &&
-        peek32(0x08022f4c) == 0x20015468 &&
-        peek32(0x08023288) == 0x2001a46c
-      )
-        x = 0x2001546c;
+      // and writing the card and playing a game's sound left it alone.
+      x = buf();
       for (rc = 0; rc < 9; rc++) {
         w = undefined;
-        if (x && x < 0x2001a46c) {
-          S.w.push(x);
-          x += rc ? 4096 : 16384;
-        } else {
+        if (x && rc < 2) S.w.push(x + rc * 16384);
+        else {
           // Then variable blocks, as long as about 880 stay free, and what's
-          // left goes at the end of the ROM cache.
+          // left goes at the end of the ROM cache. The core won't start with
+          // less than T[51] pages of that, so once it's down to them the
+          // blocks are used for as long as flat() allows it.
           if (rc) w = flat(4096, 4940);
+          if (rc && !w && (S.o - 4096) >> q < T[51]) w = flat(4096, 0);
           if (!w) S.o -= rc ? 4096 : 16384;
           S.w.push(w || E.getAddressOf(h.buffer, true) + S.o);
         }
@@ -1260,7 +1294,7 @@
       S.n = n = Math.min(254, S.j + (24576 >> q));
       // The whole save in place of the one bank, if there's still room.
       if (k < rom.r) S.k = flat(rom.r, 6500) || S.k;
-      if (!S.s || !S.c || !S.g || !S.m || (k && !S.k))
+      if (!S.s || !S.c || !S.g || !S.m || (k && !S.k) || S.j < T[51])
         // The first buffer that didn't fit, the free blocks before and now
         // (with the ones that fit still held), the size of a block, and
         // where the native image is.
@@ -1268,7 +1302,13 @@
           // -5 is no room in flash for the native core. It's in memory then,
           // where the buffers were meant to go, and a real device got here.
           ia == -5 ? 11 : 3,
-          (!S.s ? 'STATE' : !S.c || !S.g || !S.m ? 'TABLES' : 'RAM') +
+          (!S.s
+            ? 'STATE'
+            : !S.c || !S.g || !S.m
+              ? 'TABLES'
+              : k && !S.k
+                ? 'RAM'
+                : 'WORK RAM') +
             '  FREE ' +
             fb +
             '>' +

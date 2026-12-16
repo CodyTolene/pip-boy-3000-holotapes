@@ -13,12 +13,15 @@
   // What SETTINGS.JSON held, while it's being checked.
   let st!: AtomicGBCSettings;
   // Once the OS has been shut down: the screen flush interval, my own button
-  // watches, the last state of each wheel's B line and the timeout that
-  // turns a held left wheel press into a long one.
+  // watches, the last state of each wheel's B line, when its A line last
+  // changed, and the timeout that turns a held left wheel press into a long
+  // one.
   let fl: number | undefined;
   let wt: number[] = [];
   let eb: number | undefined;
   let ec: number | undefined;
+  let tb = 0;
+  let tc = 0;
   let lp: number | undefined;
   // How far the loading screen's bar is, in percent, and when its atom was
   // last drawn.
@@ -308,11 +311,14 @@
     wt = [
       setWatch(
         (e: WatchEvent): void => {
-          // The B line has to change between steps, which drops a bounce.
-          if (eb !== e.data) {
+          // The B line changes between steps, so an edge with the same B is a
+          // bounce. It's also what the first click after a change of direction
+          // looks like, but that one doesn't come within 20 ms.
+          if (eb !== e.data || e.time - tb > 0.02) {
             eb = e.data;
             if (e.state) Pip.emit('knob1', e.data ? -1 : 1);
           }
+          tb = e.time;
         },
         ENC1_A,
         { data: ENC1_B, edge: 'both', repeat: true, debounce: 0 },
@@ -321,10 +327,11 @@
         (e: WatchEvent): void => {
           // Read like the left wheel. The OS takes every rising edge here,
           // so a bounce in a fast spin was a click the wrong way.
-          if (ec !== e.data) {
+          if (ec !== e.data || e.time - tc > 0.02) {
             ec = e.data;
             if (e.state) Pip.emit('knob2', e.data ? -1 : 1);
           }
+          tc = e.time;
         },
         ENC2_A,
         { data: ENC2_B, edge: 'both', repeat: true, debounce: 0 },

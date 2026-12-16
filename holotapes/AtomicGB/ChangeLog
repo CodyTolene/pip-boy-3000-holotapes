@@ -1,3 +1,6 @@
+1.2.2 (2026-12-16)
+- Fixed the scroll wheels ignoring the first click after a change of direction.
+
 1.2.1 (2026-12-16)
 - The game list now opens faster with a lot of games on the SD card (400 max).
 - Games now go in ROMS/GB/ on the SD card. 
