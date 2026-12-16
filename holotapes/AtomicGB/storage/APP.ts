@@ -81,10 +81,9 @@
   }
 
   // Asking for the current mode page makes the OS close a notDefault app.
-  // The scene goes first. The game scene writes its save and gives the mode
-  // buttons back to the OS in there, and until it has, the emit would only
-  // reach the game's own listener. Once a game has shut the OS down there's
-  // nothing to hand back to, so the firmware is loaded again from scratch.
+  // The scene goes first, and the game scene writes its save in there. Once a
+  // game has shut the OS down there's nothing to hand back to, so the firmware
+  // is loaded again from scratch, which also puts its own volume back.
   function quit(): void {
     const old = sc;
     sc = undefined;
@@ -98,10 +97,12 @@
   }
 
   // The left wheel's press, once the watches are mine. A release inside 0.8
-  // seconds is a press, and holding it that long is a long press.
+  // seconds is a press, and holding it that long is a long press. A game
+  // can ask for neither and take the two edges instead.
   function press(e: WatchEvent): void {
     // Still set on a release means the long press hasn't fired.
     const was = lp;
+    Pip.emit('held', 2, e.state);
     if (lp) clearTimeout(lp);
     lp = undefined;
     if (e.state)
@@ -281,29 +282,35 @@
         { data: ENC2_B, edge: 'both', repeat: true, debounce: 0 },
       ),
       setWatch(press, ENC1_PRESS, { edge: 'both', repeat: true, debounce: 20 }),
-      // STATS and ITEMS are B and SELECT in a game, which wants to know
-      // when they come up as well: 'held' has the joypad bit and the state.
+      // The three mode buttons only send their edges, with the place each
+      // one has in app.bm. What they do is up to the game scene.
       setWatch(
-        (e: WatchEvent): void => {
-          if (e.state) Pip.emit('mode', 0);
-          Pip.emit('held', 2, e.state);
-        },
+        (e: WatchEvent): void => Pip.emit('held', 6, e.state),
         BTN_STATS,
-        { edge: 'both', repeat: true, debounce: 20 },
+        {
+          edge: 'both',
+          repeat: true,
+          debounce: 20,
+        },
       ),
       setWatch(
-        (e: WatchEvent): void => {
-          if (e.state) Pip.emit('mode', 1);
-          Pip.emit('held', 4, e.state);
-        },
+        (e: WatchEvent): void => Pip.emit('held', 7, e.state),
         BTN_ITEMS,
-        { edge: 'both', repeat: true, debounce: 20 },
+        {
+          edge: 'both',
+          repeat: true,
+          debounce: 20,
+        },
       ),
-      setWatch((): void => Pip.emit('mode', 2), BTN_DATA, {
-        edge: 'rising',
-        repeat: true,
-        debounce: 20,
-      }),
+      setWatch(
+        (e: WatchEvent): void => Pip.emit('held', 8, e.state),
+        BTN_DATA,
+        {
+          edge: 'both',
+          repeat: true,
+          debounce: 20,
+        },
+      ),
       setWatch(quit, BTN_POWER, {
         edge: 'rising',
         repeat: false,
@@ -515,11 +522,14 @@
     }
     sc = undefined;
     Pip.removeListener('knob1', onKnob);
+    // The Settings screen may have tried a volume out.
+    if (app.vo) Pip.setVol(Pip.settings.volume!);
     h.clear();
   }
 
   // The object every scene gets. The defaults are BALANCED, 8 frames for a
-  // wheel click and 6 for a button.
+  // wheel click and 6 for a button, and the Pip-Boy's own volume. Every game
+  // has its own button map, so the game scene sets that.
   const app: AtomicGBApp = {
     go: go,
     quit: quit,
@@ -532,11 +542,15 @@
     hf: 8,
     bh: 6,
     sn: 0,
+    vo: 0,
+    bm: '',
     i: 0,
   };
 
-  // Saved settings. All three values have to be ones the Settings screen
-  // offers, or the file is ignored and the defaults stay.
+  // Saved settings. The first three values have to be ones the Settings
+  // screen offers, or the file is ignored and the defaults stay. The ones
+  // that came later are checked one by one, because an older file doesn't
+  // have them.
   try {
     if (fs.statSync('HOLO/ATOMICGB/SETTINGS.JSON')) {
       st = JSON.parse(
@@ -552,6 +566,7 @@
         app.bh = st.bh;
         // Not in a file saved before sound existed, and off then.
         app.sn = st.sn == 1 ? 1 : 0;
+        if ([1, 2, 3, 4, 5, 6, 7, 8, 9].indexOf(st.vo) >= 0) app.vo = st.vo;
       }
     }
   } catch (e) {
