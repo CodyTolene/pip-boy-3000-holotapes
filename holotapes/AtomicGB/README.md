@@ -16,10 +16,18 @@ A Game Boy emulator for the Pip-Boy 3000. It runs your own `.gb` files from the
 SD card on a native build of
 [Peanut-GB](https://github.com/deltabeard/Peanut-GB).
 
-Copy your `.gb` files to `ROMS/` on the SD card, then pick PLAY GAME.
+Copy your `.gb` files to `ROMS/GB/` on the SD card, then pick PLAY GAME.
 
 No game yet? The optional install offers five free ones, listed under
 [Free games](#free-games).
+
+Keep `ROMS/GB/` under about 400 files. The Pip-Boy loads all of their names at
+once, and with too many it runs out of memory when you open the game list. Long
+names take more room.
+
+Games in `ROMS/` itself are moved to `ROMS/GB/` when you open the game list. If
+a game with the same name is already there, the one in `ROMS/` stays where it
+is.
 
 Sound is off until you turn it on in SETTINGS. Games run at full speed with it
 on or off.
@@ -59,10 +67,10 @@ input with the left wheel and change it with the right one:
 - One input always has to be MENU. To move it, set another one to MENU first.
 - RESET TO DEFAULTS puts the table above back.
 
-A changed mapping is saved in `ROMS/`, next to the game and under the same name:
-`ROMS/My Game.gb` gets `ROMS/My Game.json`. It's loaded every time that game
-starts. If you rename the ROM, rename the `.json` too. Delete it to go back to
-the defaults.
+Button mappings are saved in `ROMS/SETTINGS/GB/`, under the same name as the
+game: `ROMS/GB/My Game.gb` gets `ROMS/SETTINGS/GB/My Game.json`. It's loaded
+every time that game starts. If you rename the ROM, rename the `.json` too.
+Delete it to go back to the defaults.
 
 ### Sound and volume
 
@@ -105,13 +113,13 @@ texts.
 These are optional installs. Each one is its author's work, installed
 unmodified, and is not part of Atomic GB or covered by Atomic GB's license.
 
-| Game                                                              | By                 | Installs to    | License                           |
-| ----------------------------------------------------------------- | ------------------ | -------------- | --------------------------------- |
-| [Tobu Tobu Girl](https://github.com/SimonLarsen/tobutobugirl)     | Tangram Games      | `ROMS/TOBU.GB` | Code MIT, assets CC BY 4.0        |
-| [2048 GB](https://github.com/wyattferguson/2048-gb)               | Wyatt Ferguson     | `ROMS/2048.GB` | MIT                               |
-| [Snek GB](https://github.com/gb-archive/snek-gbc)                 | zlago              | `ROMS/SNEK.GB` | MIT                               |
-| [Game of Life GB](https://github.com/wyattferguson/gameoflife-gb) | Wyatt Ferguson     | `ROMS/LIFE.GB` | MIT                               |
-| [Dawn Will Come](https://eishiya.itch.io/dawn-will-come)          | eishiya and others | `ROMS/DAWN.GB` | Code MIT, art and music CC BY 4.0 |
+| Game                                                              | By                 | Installs to       | License                           |
+| ----------------------------------------------------------------- | ------------------ | ----------------- | --------------------------------- |
+| [Tobu Tobu Girl](https://github.com/SimonLarsen/tobutobugirl)     | Tangram Games      | `ROMS/GB/TOBU.GB` | Code MIT, assets CC BY 4.0        |
+| [2048 GB](https://github.com/wyattferguson/2048-gb)               | Wyatt Ferguson     | `ROMS/GB/2048.GB` | MIT                               |
+| [Snek GB](https://github.com/gb-archive/snek-gbc)                 | zlago              | `ROMS/GB/SNEK.GB` | MIT                               |
+| [Game of Life GB](https://github.com/wyattferguson/gameoflife-gb) | Wyatt Ferguson     | `ROMS/GB/LIFE.GB` | MIT                               |
+| [Dawn Will Come](https://eishiya.itch.io/dawn-will-come)          | eishiya and others | `ROMS/GB/DAWN.GB` | Code MIT, art and music CC BY 4.0 |
 
 - Tobu Tobu Girl: Copyright (c) 2017 Tangram Games. The file is `tobu.gb` from
   the

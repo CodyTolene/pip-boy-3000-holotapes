@@ -1,15 +1,15 @@
 (function (app: AtomicGBApp, p?: AtomicGBSceneParam): AtomicGBScene {
   // One game session: the native core, its buffers, the run loop, input, the
   // pause menu and the save file. Settings opens on top of the pause menu. The numbers passed to nat() and the T[]
-  // indexes are ABI 7 of ATOMICGB.c, named in TYPES.d.ts.
+  // indexes are ABI 8 of ATOMICGB.c, named in TYPES.d.ts.
 
   const rom = p as AtomicGBRom;
   // Save path without an extension. .SAV is the save, .TMP is a whole new
   // save on its way in, .BAK is the old save while the new one moves into
   // place, .WRK is the working copy cart RAM banks page through.
   const sv = 'HOLO/ATOMICGB/SAVES/' + rom.s;
-  // This game's button map, next to the ROM and under the same name.
-  const bf = 'ROMS/' + rom.f.slice(0, rom.f.length - 3) + '.json';
+  // This game's button map, under the same name as the ROM.
+  const bf = 'ROMS/SETTINGS/GB/' + rom.f.slice(0, rom.f.length - 3) + '.json';
   // Native entry point, the session's buffers, the table and its address.
   let nat: AtomicGBNative | undefined;
   let S: AtomicGBSession | undefined;
@@ -194,20 +194,27 @@
       T[68] = ab ? E.getAddressOf(ab, true) : 0;
       T[69] = ab ? E.getAddressOf(S.y!, true) : 0;
       T[70] = ab ? E.getAddressOf(S.x!, true) : 0;
+      // All of them but the table, the context and the screen buffer (T[5]),
+      // for the core to keep an eye on: a bit each, and bit 16 for addresses
+      // that are new.
+      T[74] = 65791;
     }
   }
 
   // One call into the core. Every address is taken again first when
   // something has run that can move a buffer, or when the table or the
-  // context isn't where it was. tick() does the same for PLAY.
+  // context isn't where it was. The core answers -37 when one of the others
+  // isn't. tick() does the same for PLAY.
   function go(o: AtomicGBOp): number {
+    let rc = 0;
     if (
       mv ||
       E.getAddressOf(T, true) != ta ||
       (S && E.getAddressOf(S.c, true) != T[3])
     )
       ref();
-    return nat!(o, ta, 74);
+    while ((rc = nat!(o, ta, 77)) == -37) ref();
+    return rc;
   }
 
   // Makes a whole .TMP the save. The old save waits in .BAK and is only
@@ -330,6 +337,9 @@
           sd = 1;
         }
         if (!sd || !S.b) return 1;
+        // Opening a file can make the firmware pack its memory, and that
+        // moves buffers.
+        mv = 1;
         so = E.openFile(sv + '.TMP', 'w');
         sk = 0;
         sd = 1;
@@ -980,7 +990,7 @@
     // use than the cache holds misses fifty times a second. page() is
     // still the way when the read didn't come back whole and flat.
     for (;;) {
-      rc = nat!(13, ta, 74);
+      rc = nat!(13, ta, 77);
       if (rc == -30) {
         i = 1 << T[10];
         try {
@@ -996,6 +1006,10 @@
           return fail(4, 'ROM PAGE ' + T[30]);
       } else if (rc == -34) {
         if (!swap()) return fail(5, 'RAM BANK ' + T[45]);
+      } else if (rc == -37) {
+        // A buffer has moved. The page that's waiting may have as well.
+        ref();
+        if (T[73]) T[73] = E.getAddressOf(pg!, true);
       } else break;
     }
     if (rc > 0) {
@@ -1140,14 +1154,14 @@
             )
       ) as AtomicGBNative;
       app.p(81);
-      T = new Int32Array(74);
+      T = new Int32Array(77);
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       // QUERY. The buffer sizes come from the core, not from constants.
       rc = go(0);
       if (rc < 0) return fail(rc);
       // An older ATOMICGB.BIN left on the card answers a lower number. One
       // ran on a real device with no sound and nothing to say why.
-      if (T[24] != 7 || T[27] != 74) return fail(2, 'ABI ' + T[24]);
+      if (T[24] != 8 || T[27] != 77) return fail(2, 'ABI ' + T[24]);
       while (rom.n >> q > 4096) q++;
       // ROM cache: the firmware's screen buffer, all 38,400 bytes of it. The
       // core writes the picture to the display itself and the buffer is only
@@ -1211,13 +1225,13 @@
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       app.p(84, 'READING THE CARTRIDGE');
       try {
-        rf = E.openFile('ROMS/' + rom.f, 'r');
+        rf = E.openFile('ROMS/GB/' + rom.f, 'r');
       } catch (e) {
         rf = undefined;
       }
       if (!rf) return fail(7, rom.f);
       T.set([
-        7,
+        8,
         E.getAddressOf(S.s, true),
         S.s.length,
         E.getAddressOf(S.c, true),

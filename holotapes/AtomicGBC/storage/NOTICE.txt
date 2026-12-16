@@ -1,0 +1,154 @@
+Atomic GBC third-party notices
+==============================
+
+Atomic GBC is a Game Boy Color emulator holotape for the Pip-Boy 3000. Its native
+core, ATOMICGBC.BIN, is built from Peanut-GB.
+
+Peanut-GB
+---------
+
+Project: https://github.com/deltabeard/Peanut-GB
+Release: v1.3.0
+Commit:  44d85f64352171f38b7d6a91f7d1842a39757e45 (2025-06-08)
+
+This is Peanut-GB's licence file, unchanged. It includes the SameBoy notice.
+
+------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2018-2023 Mahyar Koshkouei
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+
+Please note that at least two parts of source code within this project was
+taken from the SameBoy project at https://github.com/LIJI32/SameBoy/ which at
+the time of this writing is released under the MIT License. Occurrences of
+this code is marked as being taken from SameBoy with a comment.
+SameBoy, and code marked as being taken from SameBoy,
+is Copyright (c) 2015-2019 Lior Halphon.
+------------------------------------------------------------------------
+
+Changes made for Atomic GBC
+---------------------------
+
+ATOMICGBC.BIN is built from Peanut-GB's peanut_gb.h. The
+Game Boy Color is added on top of it. Each change is marked ATOMICGBC in the
+source.
+
+1. A block of six #if !defined(...) defaults for the hooks below.
+2. halt_cycles starts at PEANUT_GB_HALT_MAX_CYCLES instead of
+   INT_FAST16_MAX. With nothing to wake the CPU, a halt used to add about
+   two billion cycles in one go. Atomic GBC caps it at 4096.
+3. PEANUT_GB_TICK(gb, inst_cycles) at the top of the timing loop. This is
+   how Atomic GBC counts cycles for its cycle budget.
+4. && PEANUT_GB_HALT_CONTINUE(gb) on the halt loop's condition, so a halt
+   that can never end gives up after a budget and the CPU step returns.
+5. PEANUT_GB_FETCH(gb, opcode) where the CPU step reads its opcode, so
+   Atomic GBC can read it straight from the ROM page, and can come back
+   here for the next instruction without leaving the step.
+6. PEANUT_GB_IO(gb, addr) in four places: before an I/O register is read
+   or written, before an RTC register is written, and before the CPU
+   halts. Atomic GBC puts off the timer, serial and LCD counters between
+   events and catches them up here.
+7. PEANUT_GB_WRITE(gb, addr) at the top of __gb_write, so Atomic GBC knows
+   when the cartridge's bank registers are written.
+8. The Game Boy Color: Work RAM and Video RAM in banks, in memory the
+   caller owns, the color palettes, VRAM DMA, double speed, and the
+   registers for all of them.
+9. __gb_draw_line is rewritten. It draws the background and the window a
+   whole tile at a time (a new helper, __gb_draw_tiles), then the objects,
+   by the rules of either console, and gives each pixel as the index of
+   one of 64 colors.
+10. The MBC5 cartridges with a rumble motor. The bit that switches the
+   motor isn't taken for a part of the RAM bank number.
+11. An interrupt takes five machine cycles.
+12. A 64 KiB cartridge RAM (size code 5).
+
+The rest is done in Atomic GBC's own platform layer, ATOMICGBC.c, without
+touching the header:
+
+- PGB_UNREACHABLE() is a no-op, so an emulator error is recorded and
+  returned instead of never returning.
+- memset, memcpy and __aeabi_memclr4 are local, so there's no libc.
+- gb_run_frame isn't used. The platform layer steps the CPU in its own
+  loop.
+
+PipStream
+---------
+
+The way ATOMICGBC.BIN is loaded and called (one raw Thumb image, one entry
+point at offset zero, run with E.nativeCall) follows PipStream by Aidan
+Lee-Calamera (@AidansLab).
+
+Atomic GBC
+----------
+
+Atomic GBC is by Cody Tolene (@CodyTolene). Its own code, icon and
+documentation are licensed under the Creative Commons
+Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+
+The third-party code and the optional free game keep their own licenses,
+which are listed in this file.
+
+Atomic GBC comes from:
+https://github.com/CodyTolene/pip-boy-3000-holotapes
+
+The C source, the build script and the unchanged upstream licence are in
+holotapes/AtomicGBC/ there.
+
+Game Boy and Pokemon are trademarks of their owners. Atomic GBC includes no
+Nintendo code, boot ROM, game or artwork.
+
+Optional free game
+------------------
+
+This is installed unmodified, and only if you choose it. It's its author's
+work and is not part of Atomic GBC.
+
+Archer's Arcade (ROMS/GBC/ARCHER.GBC)
+  https://github.com/boyuchengz/archers-arcade
+  Release v3.2
+  Copyright (c) 2026 Boyucheng Zhang
+  MIT License.
+  Made with GB Studio, whose engine is part of it:
+  https://github.com/chrismaltby/gb-studio
+  Copyright (c) 2019-2026 Chris Maltby
+  MIT License.
+
+MIT License, as it applies to both of the above under their own copyright
+notices:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to
+deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.

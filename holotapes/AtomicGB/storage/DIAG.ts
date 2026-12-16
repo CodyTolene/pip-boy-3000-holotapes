@@ -288,12 +288,12 @@
       } else if (st == 4) {
         // 5a. Pick the SD test file: the first .gb ROM, or this app.
         p = 'HOLO/ATOMICGB/APP.JS';
-        s = fs.statSync('ROMS');
+        s = fs.statSync('ROMS/GB');
         if (s && s.dir) {
-          d = fs.readdir('ROMS');
+          d = fs.readdir('ROMS/GB');
           for (i = 0; i < d.length; i++)
             if (d[i].slice(d[i].length - 3).toLowerCase() == '.gb') {
-              p = 'ROMS/' + d[i];
+              p = 'ROMS/GB/' + d[i];
               break;
             }
         }

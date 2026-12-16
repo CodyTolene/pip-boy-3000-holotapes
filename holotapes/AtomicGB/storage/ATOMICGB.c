@@ -34,7 +34,8 @@
  * Return value: >= 0 is a status, < 0 is an error. Details for errors are in
  * the table (T_ERR_CODE, T_ERR_ADDR, T_WANT_PAGE, T_SLOT, T_RAM_WANT, ...).
  *
- * ABI 7 (ABI 6 had no PLAY and a table of 57 words: the caller ran the
+ * ABI 8 (ABI 7 had a table of 74 words and no check for moved buffers.
+ * ABI 6 had no PLAY and a table of 57 words: the caller ran the
  * frame loop itself, with RUN. ABI 2 had no sound: table words 52 to 54
  * were reserved, and a caller asking it for sound got silence and no error.
  * ABI 1 had a ROM miss that poisoned the state and a caller-managed cache
@@ -102,6 +103,9 @@
  *                      exactly what it was before the instruction. Save the
  *                      resident bank if dirty and ACK_SAVE, load the wanted
  *                      bank into the buffer, call RAM_LOADED, run again
+ *  -37 ERR_MOVED       a buffer isn't where the table says any more (see
+ *                      T_PIN). Nothing was done. Look the addresses up and
+ *                      call the same op again
  *
  * Ops
  *   0 OP_QUERY     Writes T_ABI_OUT, T_STATE_SIZE, T_CTX_SIZE, T_TABLE_WORDS,
@@ -278,6 +282,16 @@
  *   72 T_DRAWN        OUT PLAY: frames drawn since INIT
  *   73 T_FILL         IN  PLAY: 0, or the address of the page the last PLAY
  *                         missed, read from the card. PLAY clears it
+ *   74 T_PIN          I/O which buffers are in the interpreter's own memory, a
+ *                         bit each in the order of pin[], and bit 16 when the
+ *                         caller has just looked their addresses up. The
+ *                         interpreter moves them when it runs short of room,
+ *                         and the memory they were in is then someone else's.
+ *                         Any call answers ERR_MOVED (-37) and does nothing
+ *                         when that has happened since bit 16 was last set. 0
+ *                         checks nothing
+ *   75 T_PIN_SUM      --- kept for that check
+ *   76 T_MOVES        OUT how many times it has answered ERR_MOVED
  *
  * Sound. The four Game Boy channels are emulated in the platform layer (no
  * external library). Register writes take effect at once, and the samples for
@@ -365,8 +379,8 @@
  * and every step's cycles are counted for T_MAX_CYCLES.
  */
 
-#define ATOMICGB_ABI 7
-#define ATOMICGB_TABLE_WORDS 74
+#define ATOMICGB_ABI 8
+#define ATOMICGB_TABLE_WORDS 77
 #define ATOMICGB_HALT_DEFAULT 4096
 #define ATOMICGB_HALT_STEP 4096
 #define ATOMICGB_MIN_SLOTS 4
@@ -480,6 +494,9 @@ struct tm {
 #define T_AUD_Q 71
 #define T_DRAWN 72
 #define T_FILL 73
+#define T_PIN 74
+#define T_PIN_SUM 75
+#define T_MOVES 76
 
 /* Ops. */
 #define OP_QUERY 0
@@ -533,6 +550,7 @@ struct tm {
 #define ERR_RAM_RANGE (-32)
 #define ERR_EMU (-33)
 #define ERR_RAM_MISS (-34)
+#define ERR_MOVED (-37)
 
 #define CTX_MAGIC 0x32424741u   /* "AGB2" */
 #define CACHE_MAGIC 0x43424741u /* "AGBC" */
@@ -3109,6 +3127,32 @@ static int op_status(int32_t *t, struct geom *g) {
   return ST_OK;
 }
 
+/*
+ * Have the caller's buffers moved? The interpreter keeps a 13 byte header right
+ * in front of each one, and takes it apart when it moves the buffer. So the
+ * headers are summed when the addresses are fresh and again on every call. A
+ * header can also change with the buffer still in place, and then the caller
+ * has only looked its addresses up once more than it had to. The ROM cache
+ * isn't here: it's the screen buffer, which has no header and never moves.
+ */
+static int moved(int32_t *t) {
+  static const uint8_t pin[8] = {T_STATE, T_TAGS, T_RAM,  T_MAP,
+                                 T_PAL,   T_AUD1, T_AUD2, T_AUD3};
+  uint32_t i, k, a, sum = 0;
+  for (i = 0; i < 8; i++) {
+    a = W(pin[i]);
+    if (!a || !(W(T_PIN) & (1u << i))) continue;
+    for (k = 13; k; k--) sum = sum * 33u + *(const uint8_t *)(uintptr_t)(a - k);
+  }
+  if (W(T_PIN) & 0x10000u) {
+    t[T_PIN] &= 0xFFFF;
+    t[T_PIN_SUM] = (int32_t)sum;
+  }
+  if (W(T_PIN_SUM) == sum) return 0;
+  t[T_MOVES]++;
+  return 1;
+}
+
 /* The only public symbol. The linker script places it at offset 0. */
 AGB_ENTRY_ATTR
 int atomicgb(int op, int table, int arg) {
@@ -3129,6 +3173,7 @@ int atomicgb(int op, int table, int arg) {
     return ST_OK;
   }
   if (t[T_ABI_IN] != ATOMICGB_ABI) return ERR_ABI;
+  if (W(T_PIN) && moved(t)) return ERR_MOVED;
 
   needs = (op == OP_INIT || op == OP_RUN || op == OP_PLAY || op == OP_RESET ||
            op == OP_CACHE_RESET || op == OP_ROM_REQUEST ||

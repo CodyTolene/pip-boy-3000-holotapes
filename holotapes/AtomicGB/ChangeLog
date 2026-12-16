@@ -1,3 +1,8 @@
+1.2.1 (2026-12-16)
+- The game list now opens faster with a lot of games on the SD card (400 max).
+- Games now go in ROMS/GB/ on the SD card. 
+- Button mappings are now saved in ROMS/SETTINGS/GB/.
+
 1.2.0 (2026-12-16)
 - Added ability to set a button mapping per game under the SETTINGS > BUTTON MAPPING menu.
 - Added a volume setting for the game's sound (SETTINGS > VOLUME).
