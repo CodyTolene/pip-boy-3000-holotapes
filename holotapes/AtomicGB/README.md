@@ -37,6 +37,41 @@ on or off.
 | DATA                    | Open or close the menu |
 | POWER                   | Exit                   |
 
+These are the defaults. Everything but POWER can be changed, see
+[Button mapping](#button-mapping). In the menus the wheels always move and the
+left wheel always selects.
+
+### Button mapping
+
+Every game has its own buttons and starts with the defaults above. To change
+them, press DATA in the game, then pick SETTINGS and BUTTON MAPPING. The row is
+off in the main menu's SETTINGS, because no game is loaded there. Select an
+input with the left wheel and change it with the right one:
+
+- Each input can be A, B, SELECT, START, RIGHT, LEFT, UP, DOWN, MENU (opens the
+  menu) or OFF (does nothing in a game). More than one can do the same thing.
+- STATS, ITEMS and DATA stay down for as long as you hold them, directions
+  included. Every click of a wheel is one press.
+- LEFT WHEEL HOLD is the long press. Set it to OFF and LEFT WHEEL PRESS stays
+  down for as long as you hold the wheel in, which is useful for a game where
+  holding A jumps higher, like Metroid II. START is on the long press by
+  default, so give it to another input, or use PRESS START in the menu.
+- One input always has to be MENU. To move it, set another one to MENU first.
+- RESET TO DEFAULTS puts the table above back.
+
+A changed mapping is saved in `ROMS/`, next to the game and under the same name:
+`ROMS/My Game.gb` gets `ROMS/My Game.json`. It's loaded every time that game
+starts. If you rename the ROM, rename the `.json` too. Delete it to go back to
+the defaults.
+
+### Sound and volume
+
+SOUND in SETTINGS turns the game's sound on or off. VOLUME is the Pip-Boy's own
+volume until you pick a level from 1 to 9. It only changes the sound of Atomic
+GB, and the Pip-Boy's volume is back when you leave. 9 is as loud as the
+Pip-Boy's own setting goes, so start low. With SOUND on, each change plays a
+short beep at the new level.
+
 ### Saving and loading
 
 Atomic GB keeps a game's "battery save", the same one a real cartridge keeps. It
@@ -100,6 +135,19 @@ ROM, game or artwork.
 
 I used AI assistance from Claude to help me integrate the initial emulator
 implementation. Please review it carefully before you rely on it or build on it.
+
+The following visuals were generated with AI assistance:
+
+- Main menu game console device.
+- Loading menu game cart.
+
+If you're a human artist and want to contribute a better version of these
+visuals, please submit your pull-request at the following GitHub repository:
+[https://github.com/CodyTolene/pip-boy-3000-holotapes](https://github.com/CodyTolene/pip-boy-3000-holotapes)
+
+#SupportHumanArtists
+
+Thank you for your contribution and for helping to make this project better!
 
 ### License
 

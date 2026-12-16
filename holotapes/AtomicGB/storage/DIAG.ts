@@ -1,32 +1,44 @@
 (function (app: AtomicGBApp): AtomicGBScene {
-  // Device diagnostic. No emulation runs in here. It measures the memory and
-  // SD card numbers the emulator's buffers get sized from, and it's the same
-  // run the first build of this holotape did, moved into its own scene.
+  // Device diagnostic. No emulation runs in here. It measures what a game
+  // needs from this Pip-Boy: the memory its buffers go in, the two copies in
+  // internal flash, the audio queue and SD card reads. The sizes and limits
+  // are the ones GAME.ts uses, so a change there has to be made here too.
 
   // Report lines, shown 13 to a page and saved to DIAG.TXT at the end.
   const L: string[] = [];
-  // The buffers the emulator plans to hold at the same time.
+  // The buffers a game holds at the same time, in the order it makes them.
+  // The first two are what the core's QUERY answers. The page map is the one
+  // for a 2 MiB ROM, the longest there is, and the last two are only made
+  // with sound on. The native core runs from flash and the ROM cache is the
+  // screen buffer, so neither is in here.
   const PLAN: AtomicGBPlanItem[] = [
     { n: 'STATE', b: 16908 },
-    { n: 'NATIVE', b: 12288 },
-    { n: 'ROM CACHE', b: 8192 },
+    { n: 'CONTEXT', b: 3180 },
+    { n: 'SLOT TABLE', b: 600 },
+    { n: 'PAGE MAP', b: 4096 },
     { n: 'CART RAM', b: 8192 },
-    { n: 'SD STAGING', b: 1024 },
+    { n: 'SOUND', b: 546 },
+    { n: 'SILENCE', b: 546 },
+    { n: 'SOUND X2', b: 1092 },
+    { n: 'SOUND X3', b: 1638 },
   ];
-  // Read sizes for the SD timing test.
-  const SZ = [512, 1024, 2048, 4096, 16384];
+  // Read sizes for the SD timing test: the ROM page of a game up to 2 MiB,
+  // of 4 MiB and of 8 MiB. Saves are read 2048 bytes at a time too.
+  const SZ = [512, 1024, 2048];
   // Page on screen.
   let pg = 0;
-  // Current step, 8 when the run is finished.
+  // Current step, 7 when the run is finished.
   let st = 0;
   // Timeout for the next step.
   let tm: number | undefined;
+  // Timeout that packs memory down.
+  let df: number | undefined;
   // Size of the next single allocation probe.
   let n = 49152;
-  // Index and failure count for the planned set, then the extra page count.
+  // Index and failure count for the game's buffers.
   let k = 0;
   let bad = 0;
-  // Buffers held during the planned set test.
+  // Buffers held while the game's set is tested.
   let held: Uint8Array[] = [];
   // Open test file and timing state for the SD test.
   let f: EspruinoFile | undefined;
@@ -43,7 +55,7 @@
         298,
       )
       .setFontAlign(1, -1)
-      .drawString(st > 7 ? 'DONE' : 'STEP ' + (st + 1) + '/8', 468, 298);
+      .drawString(st > 6 ? 'DONE' : 'STEP ' + (st + 1) + '/7', 468, 298);
   }
 
   function draw(): void {
@@ -74,16 +86,15 @@
         .drawString(s, 12, 44 + (r % 13) * 19);
   }
 
-  // Allocates b bytes and returns the array only if it's one flat block.
-  // It never asks for a chained array. On a real device one of those used
+  // Allocates b bytes and returns the array only if it's one flat block. The
+  // game's own rule: 500 blocks stay free. It never asks for a chained array. On a real device one of those used
   // up the last free blocks, and the firmware answers that with LOW_MEMORY
   // and a reload.
   function flat(b: number): Uint8Array | undefined {
     const m = process.memory(false);
     let a: Uint8Array | undefined;
     let s: string | undefined;
-    // Don't bother when it can't fit with 300 blocks to spare.
-    if (b > (m.free - 300) * m.blocksize) return a;
+    if (b > (m.free - 500) * m.blocksize) return a;
     try {
       // Nothing comes back when there's no single run of blocks long enough.
       s = E.toFlatString({ data: 0, count: b } as never);
@@ -119,36 +130,55 @@
         add('FIRMWARE ' + process.env.VERSION);
         add('MEM TOTAL ' + m.total + ' USED ' + m.usage + ' FREE ' + m.free);
         add('BLOCK ' + m.blocksize + ' B, FREE ' + m.free * m.blocksize + ' B');
+        // Packs memory down before the buffers are tried. The timer calls it
+        // with none of this code running: called from in here it moved the
+        // code it was called from on a real device, and the rest of the step
+        // was a syntax error.
+        df = setTimeout(E.defrag, 1);
         st = 1;
       } else if (st == 1) {
-        // 2. Screen buffer.
+        // It has fired by now.
+        df = undefined;
+        // 2. Screen buffer, which is the ROM cache while a game runs.
         a = E.getAddressOf(h.buffer, true);
         add(
           'SCREEN ' +
             h.buffer.byteLength +
             ' B ' +
-            (a ? '@ 0x' + a.toString(16) : 'NOT FLAT'),
+            (a ? '@ 0x' + a.toString(16) : 'NOT FLAT') +
+            ', ' +
+            (h.buffer.byteLength >> 9) +
+            ' ROM PAGES',
         );
-        E.defrag();
-        // Internal flash, where the game scene keeps the native image so it
-        // takes no variable blocks. The address is 0 when flash isn't memory
-        // mapped, and NONE until a game has been started once.
-        p = require('Storage').read('atomicgb.bin') || '';
         // 0x1FFF7A22 is the STM32F4's flash size register, in KiB. There
         // are 512 and 1024 KiB Pip-Boys.
         add(
           'FLASH ' +
             peek16(0x1fff7a22) +
             ' K FREE ' +
-            require('Storage').getFree() +
-            ' IMAGE ' +
-            (p
-              ? p.length + ' @ 0x' + E.getAddressOf(p, true).toString(16)
-              : 'NONE'),
+            require('Storage').getFree(),
         );
+        // The native core and the game scene run from internal flash, so
+        // they take no variable blocks. The sizes are the same once this
+        // version has started a game. NONE is before the first one, and a
+        // core with no address can't run from there.
+        for (i = 0; i < 2; i++) {
+          p = require('Storage').read(i ? 'atomicgb.js' : 'atomicgb.bin') || '';
+          s = fs.statSync('HOLO/ATOMICGB/' + (i ? 'GAME.JS' : 'ATOMICGB.BIN'));
+          a = p ? E.getAddressOf(p, true) : 0;
+          add(
+            (i ? 'GAME SCENE' : 'CORE') +
+              ': CARD ' +
+              (s ? s.size : 'MISSING') +
+              ' FLASH ' +
+              (p
+                ? p.length + (a ? ' @ 0x' + a.toString(16) : ' NO ADDRESS')
+                : 'NONE'),
+          );
+        }
         // How the storage area is used, and what's in it. TRASH is space
-        // held by old copies of the native image and the game scene, which
-        // a write can't use until the area is compacted or erased.
+        // held by old copies of those two, which a write can't use. When
+        // they don't fit, the next game to start clears it.
         try {
           gs = require('Storage').getStats();
           add(
@@ -163,59 +193,46 @@
         } catch (e) {
           add('STORAGE STATS: ' + e);
         }
-        // The audio queue, for game sound later. Lots of 268 samples of
-        // silence (one Game Boy frame at 16 kHz) go in: four plain, then one
-        // with overlap. The free space after each says whether a lot is
-        // added after the one before, replaces it or is mixed over it, and
-        // the time says what a frame of sound would cost. The first run of
-        // this sent two plain lots and read 13568>13568>13300, which fits
-        // both adding and replacing, because the first lot of all doesn't
-        // take queue space. Four settle it. It has its own catch so the
-        // steps after it still run.
+        // The audio queue, filled the way a game does when it has run dry:
+        // five frames of silence (273 samples each), then one of sound,
+        // which is silent here. Each goes on the end, so the free space
+        // drops by up to 1638. It has its own catch so the steps after it
+        // still run.
         try {
-          b = new Uint8Array(536);
-          p = 'AUDIO ' + Pip.audioGetFree();
-          for (i = 0; i < 4; i++) {
-            t = getTime();
+          b = flat(546);
+          a = Pip.audioGetFree();
+          t = getTime();
+          for (i = 0; b && i < 6; i++)
             Pip.audioStartVar(b, { encoding: 16, sampleRate: 16000 });
-            t = (getTime() - t) * 1000;
-            p += '>' + Pip.audioGetFree();
-          }
-          Pip.audioStartVar(b, {
-            encoding: 16,
-            sampleRate: 16000,
-            overlap: true,
-          });
-          add(p + ' OV ' + Pip.audioGetFree() + ' IN ' + t.toFixed(1));
+          t = (getTime() - t) * 1000;
+          add(
+            b
+              ? 'AUDIO QUEUE ' +
+                  a +
+                  ' AFTER 6 FRAMES ' +
+                  Pip.audioGetFree() +
+                  ', ' +
+                  (t / 6).toFixed(1) +
+                  ' MS EACH'
+              : 'AUDIO SKIPPED, NO MEMORY',
+          );
           Pip.audioStop();
-        } catch (e) {
-          add('AUDIO FAILED: ' + e);
-        }
-        // What playing sound costs everything else. The same empty loop is
-        // timed with the speaker idle, then with 16 kHz sound playing, then
-        // with 8 kHz. A game's core took 5 ms a frame with sound off and
-        // 24 ms with it on, on a screen where making the sound is a tenth
-        // of that under the ARM emulator, so I think the firmware's own
-        // playback is taking the time.
-        try {
-          b = flat(536);
+          // What the firmware's playback takes from everything else: the
+          // same empty loop with the speaker idle, then with sound playing.
           p = 'CPU';
-          for (n = 0; b && n < 3; n++) {
-            for (i = 0; n && i < 40; i++)
-              Pip.audioStartVar(b, {
-                encoding: 16,
-                sampleRate: 24000 - n * 8000,
-              });
+          for (k = 0; b && k < 2; k++) {
+            for (i = 0; k && i < 40; i++)
+              Pip.audioStartVar(b, { encoding: 16, sampleRate: 16000 });
             t = getTime();
             for (i = 0; i < 6000; i++);
             p += ' ' + ((getTime() - t) * 1000).toFixed(0);
-            Pip.audioStop();
           }
-          add(p + ' MS IDLE/16K/8K');
+          Pip.audioStop();
+          if (b) add(p + ' MS IDLE/SOUND');
         } catch (e) {
-          add('CPU FAILED: ' + e);
+          add('AUDIO FAILED: ' + e);
         }
-        n = 49152;
+        k = 0;
         b = undefined;
         p = '';
         st = 2;
@@ -240,7 +257,7 @@
         }
         b = undefined;
       } else if (st == 3) {
-        // 4a. The planned set, held together.
+        // 4. A game's buffers, held together.
         b = flat(PLAN[k].b);
         add(
           PLAN[k].n +
@@ -252,36 +269,23 @@
         if (b) held.push(b);
         else bad++;
         k++;
-        if (k == 5) {
+        if (k == PLAN.length) {
           add(
             (bad
-              ? 'PLANNED SET: ' + bad + ' OF 5 FAILED'
-              : 'PLANNED SET FITS') +
+              ? 'GAME BUFFERS: ' + bad + ' OF ' + k + ' FAILED'
+              : 'GAME BUFFERS FIT') +
               ', FREE ' +
               process.memory(false).free,
           );
+          // The OS is still loaded in here, so this is the worst case.
+          add('A GAME UNLOADS THE OS FIRST AND HAS MORE FREE.');
           k = 0;
+          held = [];
+          b = undefined;
+          add('RELEASED, FREE ' + process.memory(true).free);
           st = 4;
         }
       } else if (st == 4) {
-        // 4b. Extra 2048 byte ROM cache pages while 300 blocks stay free.
-        m = process.memory(false);
-        a = m.free - Math.ceil(2048 / m.blocksize) - 1;
-        b = a >= 300 ? flat(2048) : undefined;
-        if (b) {
-          held.push(b);
-          k++;
-        } else {
-          add(
-            'EXTRA 2048 B PAGES: ' +
-              k +
-              (a >= 300 ? ' (NEXT NOT FLAT)' : ' (300 BLOCK FLOOR)'),
-          );
-          held = [];
-          add('RELEASED, FREE ' + process.memory(true).free);
-          st = 5;
-        }
-      } else if (st == 5) {
         // 5a. Pick the SD test file: the first .gb ROM, or this app.
         p = 'HOLO/ATOMICGB/APP.JS';
         s = fs.statSync('ROMS');
@@ -296,27 +300,29 @@
         s = fs.statSync(p);
         if (!s) {
           add('SD: NOT FOUND ' + p);
-          st = 7;
+          st = 6;
         } else {
           f = E.openFile(p, 'r');
           if (!f) {
             add('SD: COULD NOT OPEN ' + p);
-            st = 7;
+            st = 6;
           } else {
             add('SD ' + p);
             add('SD FILE SIZE ' + s.size + ' B');
             sd = { s: s.size, k: 0, i: 0, bad: 0, t: [] };
-            st = 6;
+            st = 5;
           }
         }
-      } else if (st == 6) {
+      } else if (st == 5) {
         // 5b. One timed seek and read per timeout, 16 per size.
         a = SZ[sd.k];
         if (sd.s < a) {
           add('SD ' + a + ' B: SKIPPED, FILE TOO SMALL');
           sd.k++;
         } else {
-          o = Math.randInt(sd.s - a + 1);
+          // On a page boundary, where a game's reads always are. Anywhere
+          // else takes in one more of the card's sectors.
+          o = Math.randInt((sd.s / a) | 0) * a;
           t = getTime();
           f!.seek(o);
           x = f!.read(a);
@@ -349,16 +355,16 @@
             sd.k++;
           }
         }
-        if (sd.k == 5) {
+        if (sd.k == SZ.length) {
           f!.close();
           f = undefined;
-          st = 7;
+          st = 6;
         }
       } else {
         // Save the report. fs.mkdir doesn't make parents, so I walk the path.
         if (!fs.statSync('HOLO')) fs.mkdir('HOLO');
         if (!fs.statSync('HOLO/ATOMICGB')) fs.mkdir('HOLO/ATOMICGB');
-        st = 8;
+        st = 7;
         add(
           fs.writeFileSync('HOLO/ATOMICGB/DIAG.TXT', L.join('\n') + '\n')
             ? 'SAVED HOLO/ATOMICGB/DIAG.TXT'
@@ -373,11 +379,11 @@
         f.close();
         f = undefined;
       }
-      st = st == 5 ? 7 : st + 1;
+      st = st == 4 ? 6 : st + 1;
       add('STEP ' + (was + 1) + ' FAILED: ' + e);
     }
     if (st != was) foot();
-    if (st < 8) tm = setTimeout(run, 20);
+    if (st < 7) tm = setTimeout(run, 20);
   }
 
   // Either wheel turns the page. A press goes back to Settings.
@@ -392,8 +398,9 @@
 
   function remove(): void {
     if (tm) clearTimeout(tm);
-    tm = undefined;
-    st = 8;
+    if (df) clearTimeout(df);
+    tm = df = undefined;
+    st = 7;
     if (f) f.close();
     f = undefined;
     held = [];

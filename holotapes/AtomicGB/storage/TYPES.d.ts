@@ -366,9 +366,64 @@ interface AtomicGBSetParam {
    * main menu, so BACK loads the library and DIAGNOSTIC is in the list.
    */
   x: () => void;
+  /** Path of the game's button map, written when it changed. */
+  f: string;
 }
 
-/** The three saved settings, as they sit in HOLO/ATOMICGB/SETTINGS.JSON. */
+/**
+ * What an input can be mapped to, one digit of AtomicGBButtons.buttons. 0 to 7 are
+ * the bit numbers of AtomicGBJoypad.
+ */
+interface AtomicGBActions {
+  /** A button. */
+  A: 0;
+  /** B button. */
+  B: 1;
+  /** Select. */
+  SELECT: 2;
+  /** Start. */
+  START: 3;
+  /** D-pad right. */
+  RIGHT: 4;
+  /** D-pad left. */
+  LEFT: 5;
+  /** D-pad up. */
+  UP: 6;
+  /** D-pad down. */
+  DOWN: 7;
+  /** Opens the pause menu. */
+  MENU: 8;
+  /** The input does nothing in a game. */
+  OFF: 9;
+}
+
+/**
+ * The inputs, by their place in AtomicGBButtons.buttons. The shell sends the ones
+ * with two edges as `Pip.emit('held', input, down)`: PRESS, STATS, ITEMS and
+ * DATA.
+ */
+interface AtomicGBInputs {
+  /** Left wheel, one click up. */
+  WHEEL1_UP: 0;
+  /** Left wheel, one click down. */
+  WHEEL1_DOWN: 1;
+  /** Left wheel, pressed in. */
+  PRESS: 2;
+  /** Left wheel, held in for 0.8 seconds. */
+  LONG_PRESS: 3;
+  /** Right wheel, one click left. */
+  WHEEL2_LEFT: 4;
+  /** Right wheel, one click right. */
+  WHEEL2_RIGHT: 5;
+  /** STATS button. */
+  STATS: 6;
+  /** ITEMS button. */
+  ITEMS: 7;
+  /** DATA button. */
+  DATA: 8;
+}
+
+/** The saved settings, as they sit in HOLO/ATOMICGB/SETTINGS.JSON. */
 interface AtomicGBSettings {
   /** Performance mode: 0 FULL, 1 BALANCED, 2 LOW POWER. */
   pm: number;
@@ -378,6 +433,23 @@ interface AtomicGBSettings {
   bh: number;
   /** Sound: 0 off (the default), 1 on. */
   sn: number;
+  /**
+   * Volume: 0 for the Pip-Boy's own (the default), or 1 to 9, which is a third
+   * of what Pip.setVol() is given.
+   */
+  vo: number;
+}
+
+/**
+ * One game's button map, as it sits next to the ROM in ROMS, in a .json file
+ * with the ROM's name. There's no file until the buttons are changed.
+ */
+interface AtomicGBButtons {
+  /**
+   * One digit (AtomicGBActions) for each input, in the order of
+   * AtomicGBInputs. At least one is an 8, so the pause menu can be opened.
+   */
+  buttons: string;
 }
 
 /** The optional second argument a scene is started with. */
@@ -404,10 +476,18 @@ interface AtomicGBApp extends AtomicGBSettings {
    */
   quit: () => void;
   /**
-   * Shows 'STEP n' under the loading text and flushes it straight away. The
-   * shell counts 0 to 0.9 while it shuts the OS down, the game scene 1 to 5.
+   * Moves the loading screen on and sends it to the display straight away: the
+   * bar to p percent (never back) and s as the line over it. Without either
+   * only the atom moves. The shell goes up to 61, the game scene does the rest.
    */
-  p: (n: number) => void;
+  p: (p?: number, s?: string) => void;
+  /** Draws the atom as it is right now. The main menu calls it every frame. */
+  a: () => void;
+  /**
+   * The atom's three orbits, 32 x and y pairs each. The library makes them, and
+   * the game scene drops them once it's loaded.
+   */
+  o?: Uint8Array[];
   /**
    * 1 while a running game flushes its own frames to the screen, so the
    * shell's flush interval leaves the screen alone.
@@ -424,16 +504,14 @@ interface AtomicGBApp extends AtomicGBSettings {
    * the flash copy didn't read back the same, 'M3' reading or writing threw.
    */
   w: string;
+  /**
+   * The button map of the game that's loaded, as in AtomicGBButtons. Nothing
+   * reads it without a game.
+   */
+  bm: string;
   /** Row the ROM browser was on, so it comes back to the same game. */
   i: number;
 }
-
-/**
- * One of the OS's 'mode' listeners, as held in Pip['#onmode']. The game scene
- * keeps them while its own listener has the mode buttons and puts them back
- * when it's removed.
- */
-type AtomicGBModeListener = (...args: PipValue[]) => void;
 
 /**
  * Pip or the global scope as a plain bag of named values, for deleting what
@@ -445,8 +523,7 @@ type AtomicGBBag = Record<string, PipValue>;
 interface AtomicGBScene {
   /**
    * Tears down everything the scene made: listeners, timers, open files and
-   * buffers. The game scene writes a dirty save first and gives the mode
-   * buttons back to the OS.
+   * buffers. The game scene writes a dirty save first.
    */
   remove: () => void;
 }
@@ -502,7 +579,7 @@ interface AtomicGBSession {
 /* Diagnostic                                                         */
 /* ------------------------------------------------------------------ */
 
-/** One buffer from the planned emulator memory set. */
+/** One of the buffers a game holds, as the diagnostic tries them. */
 interface AtomicGBPlanItem {
   /** Short label printed on the report line. */
   n: string;

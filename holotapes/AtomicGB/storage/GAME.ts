@@ -8,6 +8,8 @@
   // save on its way in, .BAK is the old save while the new one moves into
   // place, .WRK is the working copy cart RAM banks page through.
   const sv = 'HOLO/ATOMICGB/SAVES/' + rom.s;
+  // This game's button map, next to the ROM and under the same name.
+  const bf = 'ROMS/' + rom.f.slice(0, rom.f.length - 3) + '.json';
   // Native entry point, the session's buffers, the table and its address.
   let nat: AtomicGBNative | undefined;
   let S: AtomicGBSession | undefined;
@@ -36,8 +38,16 @@
   let tm: number | undefined;
   let iv: number | undefined;
   let si: number | undefined;
-  // The OS's own 'mode' listeners, kept while mine is in their place.
-  let om: AtomicGBModeListener[] | undefined;
+  // Buttons that are down, a bit each by their place in app.bm, and the
+  // joypad bits they hold. Then 1 when the left wheel's press can be held
+  // down, which is when its long press has nothing else to do.
+  let dn = 0;
+  let hj = 0;
+  let di = 0;
+  // Presses of A, B, SELECT and START waiting for the one before them to be
+  // over, and the interval that hands them out.
+  let wq = [0, 0, 0, 0];
+  let wi: number | undefined;
   // The table's frame count and drawn frame count at the last one second
   // mark, its time, and that second's frames and drawn frames a second, for
   // the pause menu. Then the seconds since the save was last looked at.
@@ -128,6 +138,7 @@
           c = f.read(2048);
           if (typeof c != 'string' || c != st.read('atomicgb.bin', o, c.length))
             o = -1e9;
+          if (!(o & 8191)) app.p(67 + (o * 13) / z);
         }
         f.close();
         f = undefined;
@@ -147,6 +158,7 @@
             f.close();
             return -2;
           }
+          app.p();
         }
         f.close();
         f = undefined;
@@ -230,7 +242,6 @@
   // save. Returns 0 when the .SAV was already up to date, 1 when changes
   // were lost and 2 when the working file became the save.
   function stop(): number {
-    let k = 0;
     // 1 with changes the .SAV doesn't have, 2 when the working file has all
     // of them (the core's dirty flag is clear). Read before T goes.
     let u = rdy && S && S.b && (sd || T[47]) ? (wf && !T[47] ? 2 : 1) : 0;
@@ -241,18 +252,11 @@
     if (iv) clearInterval(iv);
     if (si) clearInterval(si);
     if (sj) clearInterval(sj);
-    tm = iv = si = sj = undefined;
+    if (wi) clearInterval(wi);
+    tm = iv = si = sj = wi = undefined;
     Pip.removeListener('knob1', k1);
     Pip.removeListener('knob2', k2);
     Pip.removeListener('held', hd);
-    // The mode buttons go back to the OS, once. EXIT comes through here
-    // before it asks the OS to close the app. This comes before anything
-    // that can throw, or the buttons would be dead until a reboot.
-    if (om) {
-      Pip.removeListener('mode', md);
-      for (k = 0; k < om.length; k++) Pip.on('mode', om[k]);
-      om = undefined;
-    }
     // Settings writes its file in here if a value changed. It has its own
     // catch so the core and the files below are closed either way.
     try {
@@ -476,11 +480,11 @@
     let s: string | Uint8Array | undefined;
     let k = 0;
     let n = 0;
-    // The step numbers in here are for a real device that stopped at 4.
+    // The percentages in here are for a real device that stopped at INIT.
     S!.z = T[34];
     S!.b = T[35] & 1;
     S!.p = T[35] & 16;
-    app.p(4.1);
+    app.p(88);
     if (!S!.z) {
       rdy = 1;
       return true;
@@ -516,13 +520,13 @@
       }
       // A new save starts as 0xFF, like an empty cartridge.
       if (!st) S!.k!.fill(255);
-      app.p(4.2);
+      app.p(90);
       if (S!.p) {
         o = E.openFile(sv + '.WRK', 'w');
         if (!st)
           for (k = 0; k < S!.z; k += 8192) if (o.write(S!.k!) != 8192) n = -1;
       }
-      app.p(4.3);
+      app.p(92, st ? 'LOADING YOUR SAVE' : undefined);
       if (st) {
         i = E.openFile(sv + '.SAV', 'r');
         for (k = 0; k < S!.z && n >= 0; k += 2048) {
@@ -536,7 +540,7 @@
         i.close();
         i = undefined;
       }
-      app.p(4.4);
+      app.p(96);
       if (o) {
         o.close();
         o = undefined;
@@ -564,23 +568,46 @@
     return true;
   }
 
-  // 1 while the game owns the screen: only the rows the picture is on get
-  // flushed, and only by tick(). 0 hands the whole screen back to the shell.
+  // A filled rectangle with round corners, for the border.
+  function slab(
+    x: number,
+    y: number,
+    u: number,
+    v: number,
+    r: number,
+    c: number,
+  ): void {
+    h.setColor(c)
+      .fillRect(x + r, y, u - r, v)
+      .fillRect(x, y + r, u, v - r)
+      .fillCircle(x + r, y + r, r)
+      .fillCircle(u - r, y + r, r)
+      .fillCircle(x + r, v - r, r)
+      .fillCircle(u - r, v - r, r);
+  }
+
+  // 1 while the game owns the screen: the core writes the picture to the
+  // display itself, over columns 80 to 399 and rows 16 to 303, and nothing
+  // else is flushed. 0 hands the screen back to the shell.
   function band(g: number): void {
     app.f = g;
+    delete Pip.blitOptions.y1;
+    delete Pip.blitOptions.y2;
+    h.clear();
     if (g) {
-      // The whole screen once, while it's still blank. After this only the
-      // picture's rows are flushed, and the rows above and below them would
-      // keep whatever was last sent: the pause menu's title and status lines.
+      // The border: a raised frame lit from the top left, with the picture
+      // set into it behind a thin black gap. The firmware softens the screen
+      // as it sends it and a line of one pixel fades, so the lit edges are two.
+      slab(65, 1, 412, 316, 13, 3);
+      slab(67, 3, 414, 318, 13, 1);
+      slab(67, 3, 412, 316, 12, 2);
+      slab(72, 8, 409, 313, 8, 1);
+      slab(76, 12, 405, 309, 5, 3);
+      slab(76, 12, 403, 307, 4, 0);
+      // All of it once. The core only ever draws the picture, so what's
+      // around it stays as it is here until the game is paused, and a row
+      // that isn't sent keeps the last screen's text.
       Pip.blitScreen(h, Pip.blitOptions);
-      Pip.blitOptions.y1 = 16;
-      Pip.blitOptions.y2 = 303;
-    } else {
-      // What's in the buffer is ROM pages. The shell flushes it again from
-      // here on.
-      h.clear();
-      delete Pip.blitOptions.y1;
-      delete Pip.blitOptions.y2;
     }
   }
 
@@ -607,8 +634,12 @@
       if (!S!.y) S!.y = flat(1092, 6578);
       if (S!.y && !S!.x) S!.x = flat(1638, 4940);
     }
+    // The long press is OFF, or the same thing as the press.
+    di = app.bm[3] == '9' || app.bm[3] == app.bm[2] ? 1 : 0;
     if (app.sn && S!.a && S!.e && S!.y && S!.x) {
       Pip.audioStop();
+      // 0 is the Pip-Boy's own volume.
+      Pip.setVol(app.vo ? app.vo * 3 : Pip.settings.volume!);
       // The queue can still be emptying: the biggest figure seen is kept.
       aq = Math.max(aq, Pip.audioGetFree());
       ab = S!.a;
@@ -660,7 +691,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R22' +
+          ' R24' +
           app.w,
         240,
         260,
@@ -696,7 +727,7 @@
       );
   }
 
-  // DATA. All input is dropped and the core isn't called again until the
+  // MENU. All input is dropped and the core isn't called again until the
   // game resumes.
   function pause(): void {
     on = 0;
@@ -705,14 +736,17 @@
     band(0);
     mi = 0;
     ms = '';
-    // The wheels, the button pulses and what's held.
+    // The wheels, the button pulses, what's held and what's waiting.
     T.fill(0, 57, 66);
+    dn = hj = 0;
+    wq = [0, 0, 0, 0];
+    if (wi) clearInterval(wi);
+    wi = undefined;
     menu();
   }
 
   function resume(): void {
     pz = 0;
-    h.clear();
     // tick() reads the performance setting for every frame, and the two
     // hold lengths are read from app when a wheel or button is used, so a
     // change made in Settings is in effect from here.
@@ -764,7 +798,7 @@
       // Settings loads on top of the paused game and takes both wheels until
       // it calls shut().
       try {
-        ss = app.sub('SET', { x: shut });
+        ss = app.sub('SET', { x: shut, f: bf });
       } catch (e) {
         Pip.onExclusive('knob1', k1);
         Pip.onExclusive('knob2', k2);
@@ -808,8 +842,63 @@
     }
   }
 
-  // Left wheel: up and down, a press is A, a long press is START. T[61] to
-  // T[64] are the frames left on A, B, SELECT and START.
+  // Hands out the waiting presses. T[61] to T[64] are the frames left on A, B,
+  // SELECT and START. The next press goes in once the game has been given the
+  // button released, which T[19] says, and it's a short one if more wait.
+  function next(): void {
+    let k = 0;
+    let n = 0;
+    for (; k < 4; k++)
+      if (wq[k]) {
+        n = 1;
+        if (!T[61 + k] && T[19] & (1 << k)) T[61 + k] = --wq[k] ? 2 : app.bh;
+      }
+    if (!n) {
+      clearInterval(wi!);
+      wi = undefined;
+    }
+  }
+
+  // One press of whatever an input is mapped to: a is its digit in app.bm.
+  // 0 to 7 are the joypad bits, 8 is the pause menu and 9 is OFF. It does
+  // nothing to a button, or a direction's wheel axis, that a button holds.
+  function tap(a: number): void {
+    if (a == 8) pause();
+    else if (a > 3) {
+      if (a < 8 && !(hj & (a < 6 ? 48 : 192)))
+        turn(a < 6 ? 2 : 0, a == 4 || a == 7 ? 1 : -1);
+    } else if (!((hj >> a) & 1)) {
+      if (T[61 + a] || !(T[19] & (1 << a))) {
+        // Still down. That press is cut to two frames and this one waits.
+        wq[a] = Math.min(8, wq[a] + 1);
+        if (T[61 + a] > 2) T[61 + a] = 2;
+        if (!wi) wi = setInterval(next, 25);
+      } else T[61 + a] = app.bh;
+    }
+  }
+
+  // Works out what the buttons that are down hold, from dn and the button
+  // map. A, B, SELECT and START have their own word for it (T[65]). A held
+  // direction is a wheel press that's too long to run out, and it's cut to
+  // two frames when it's let go, so a quick tap is still seen.
+  function held(): void {
+    let j = 0;
+    let k = 2;
+    let m = 0;
+    for (; k < 9; k++)
+      if ((dn >> k) & 1 && +app.bm[k] < 8) j |= 1 << +app.bm[k];
+    T[65] = j & 15;
+    for (k = 0; k < 4; k += 2) {
+      m = k ? 48 : 192;
+      if (j & m) {
+        T[57 + k] = j & (k ? 32 : 64) ? -1e6 : 1e6;
+        T[58 + k] = 0;
+      } else if (hj & m) T[57 + k] = E.clip(T[57 + k], -2, 2);
+    }
+    hj = j;
+  }
+
+  // Left wheel. In the pause menu a press picks the row.
   function k1(d: KnobDirection, lg?: boolean): void {
     if (pz) {
       if (d) {
@@ -818,36 +907,38 @@
         menu();
       } else act();
     } else if (on) {
-      if (d) turn(0, d);
-      else T[lg ? 64 : 61] = app.bh;
+      if (d) tap(+app.bm[d < 0 ? 0 : 1]);
+      else if (lg) tap(+app.bm[3]);
+      // hd() has already pressed it when it can be held. The menu waits
+      // for the release, which would pick its first row otherwise.
+      else if (!di || app.bm[2] == '8') tap(+app.bm[2]);
     }
   }
 
-  // Right wheel: left and right. A press is B on firmware that sends one.
+  // Right wheel. The Pip-Boy's has no press.
   function k2(d: KnobDirection): void {
-    if (pz) {
-      if (d) k1(d);
-    } else if (on) {
-      if (d) turn(2, d);
-      else T[62] = app.bh;
+    if (d) {
+      if (pz) k1(d);
+      else if (on) tap(+app.bm[d < 0 ? 4 : 5]);
     }
   }
 
-  // The mode buttons, while this scene is loaded. STATS is B, ITEMS is SELECT
-  // and DATA opens or closes the pause menu. None of them leave the app, and
-  // none of them do anything while Settings is open.
-  function md(m: number): void {
-    if (ss) return;
-    if (m == 2) {
-      if (pz) resume();
-      else if (on) pause();
-    } else if (on) T[m ? 63 : 62] = app.bh;
-  }
-
-  // STATS or ITEMS went down or came up, from the shell: b is its joypad
-  // bit. B and SELECT stay down for as long as their button is held.
-  function hd(b: number, s: boolean): void {
-    if (on) T[65] = s ? T[65] | b : T[65] & ~b;
+  // A button went down or came up, from the shell: i is its place in app.bm,
+  // 2 for the left wheel's press, then 6, 7 and 8 for STATS, ITEMS and DATA.
+  // In the pause menu DATA closes it, and so does the button that opens it.
+  // None of them do anything while Settings is open.
+  function hd(i: number, s: boolean): void {
+    const a = +app.bm[i];
+    if (pz) {
+      if (s && !ss && i > 2 && (i > 7 || a == 8)) resume();
+    } else if (on && (i > 2 || di)) {
+      if (s) {
+        if (a < 4) T[61 + a] = app.bh;
+        dn |= 1 << i;
+      } else dn &= ~(1 << i);
+      held();
+      if (s && i > 2 && a == 8) pause();
+    }
   }
 
   // PLAY: the core runs the frames that are due by its own clock, draws the
@@ -945,13 +1036,22 @@
   // Every 30 seconds an autosave is started if cart RAM changed.
   function sec(): void {
     const t = getTime();
+    let n = 0;
     if (on) {
       fps = (T[31] - f0) / (t - ft);
       mb = (T[72] - d0) / (t - ft);
       f0 = T[31];
       d0 = T[72];
       ft = t;
-      T[65] = (BTN_STATS.read() ? 2 : 0) | (BTN_ITEMS.read() ? 4 : 0);
+      n =
+        (di && ENC1_PRESS.read() ? 4 : 0) |
+        (BTN_STATS.read() ? 64 : 0) |
+        (BTN_ITEMS.read() ? 128 : 0) |
+        (BTN_DATA.read() ? 256 : 0);
+      if (n != dn) {
+        dn = n;
+        held();
+      }
       if (++sc > 29) {
         sc = 0;
         if ((T[47] || sd) && !sj) sj = setInterval(part, 50);
@@ -1019,7 +1119,7 @@
       // The shell shut the OS down and packed memory before this scene was
       // loaded. Whatever loading it left lying around is collected here, so
       // the cache is sized from what's really free.
-      app.p(1);
+      app.p(66);
       fb = process.memory(true).free;
       if (typeof E.nativeCall != 'function') return fail(9);
       st = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
@@ -1039,7 +1139,7 @@
               fs.readFileSync('HOLO/ATOMICGB/ATOMICGB.BIN'),
             )
       ) as AtomicGBNative;
-      app.p(2);
+      app.p(81);
       T = new Int32Array(74);
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       // QUERY. The buffer sizes come from the core, not from constants.
@@ -1109,7 +1209,7 @@
       // by here on a real device, and the core answered -3. go() takes
       // every address again before the calls below.
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
-      app.p(3);
+      app.p(84, 'READING THE CARTRIDGE');
       try {
         rf = E.openFile('ROMS/' + rom.f, 'r');
       } catch (e) {
@@ -1154,14 +1254,24 @@
       while ((rc = go(10)) == -30) if (!fill()) return fail(4, rom.f);
       if (rc >= 0) rc = go(1);
       if (rc < 0) return fail(rc, 'AT 0x' + T[29].toString(16));
-      app.p(4);
+      app.p(86);
       if (!restore()) return;
-      app.p(5);
-      h.clear();
+      app.p(100, 'READY');
+      app.o = undefined;
+      // The loading screen closes like a shutter, from the top and the bottom.
+      // A flush of a few rows leaves one of them out, so each is sent with the
+      // row next to it, and band() sends the whole screen after this.
+      for (n = 0; n < 160; n += 8) {
+        h.clearRect(0, n, 479, n + 7).clearRect(0, 312 - n, 479, 319 - n);
+        Pip.blitOptions.y1 = n;
+        Pip.blitOptions.y2 = n + 8;
+        Pip.blitScreen(h, Pip.blitOptions);
+        Pip.blitOptions.y1 = 311 - n;
+        Pip.blitOptions.y2 = 319 - n;
+        Pip.blitScreen(h, Pip.blitOptions);
+      }
       ft = getTime();
       band(1);
-      // Still on the screen if the first frame never comes back.
-      app.p(6);
       // The loading screen was drawn over the pages read so far.
       if (!back()) return fail(4, rom.f);
       on = 1;
@@ -1181,18 +1291,8 @@
     if (stop() == 1) print('ATOMIC GB: SAVE NOT WRITTEN');
   }
 
-  h.clear()
-    .setColor(3)
-    .setFontMonofonto23()
-    .setFontAlign(0, 0)
-    .drawString('LOADING ' + rom.t, 240, 160);
   Pip.onExclusive('knob1', k1);
   Pip.onExclusive('knob2', k2);
-  // Take the mode buttons from the OS. One listener is kept as a bare
-  // function and several as an array, and concat copes with both.
-  om = ([] as AtomicGBModeListener[]).concat(Pip['#onmode'] || []);
-  Pip.removeAllListeners('mode');
-  Pip.on('mode', md);
   Pip.on('held', hd);
   tm = setTimeout(start, 60);
 
