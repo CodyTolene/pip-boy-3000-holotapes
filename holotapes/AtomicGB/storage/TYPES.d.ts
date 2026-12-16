@@ -571,7 +571,7 @@ interface AtomicGBSession {
 /* Diagnostic                                                         */
 /* ------------------------------------------------------------------ */
 
-/** One buffer from the planned emulator memory set. */
+/** One of the buffers a game holds, as the diagnostic tries them. */
 interface AtomicGBPlanItem {
   /** Short label printed on the report line. */
   n: string;

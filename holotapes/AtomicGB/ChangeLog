@@ -1,6 +1,7 @@
 1.2.0 (2026-12-16)
 - Added ability to set a button mapping per game under the SETTINGS > BUTTON MAPPING menu.
 - Added a volume setting for the game's sound (SETTINGS > VOLUME).
+- Updated SETTINGS > DIAGNOSTIC to measure the memory, flash, sound and SD card reads a game uses now.
 
 1.1.0 (2026-12-07)
 - Games now run at full speed (about 59.7 frames a second) with sound on or off.
