@@ -189,6 +189,9 @@ declare function changeInterval(id: number, interval: number): void;
 /** Returns the current system time in seconds, as a float. */
 declare function getTime(): number;
 
+/** Reads the 32-bit word at a memory address, which has to be a multiple of 4. */
+declare function peek32(address: number): number;
+
 /**
  * Decodes a base64 string into a binary "flat string".
  *
@@ -639,7 +642,10 @@ declare function save(): void;
 declare function peek8(address: number, count?: number): number | Uint8Array;
 
 /** Writes 8 bits of memory at the given address (firmware/driver use). */
-declare function poke8(address: number, value: number | number[]): void;
+declare function poke8(
+  address: number,
+  value: number | number[] | Uint8Array,
+): void;
 
 /** A serial port (USB CDC, hardware UART, etc.). */
 interface SerialPort {

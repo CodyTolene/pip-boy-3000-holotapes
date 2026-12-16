@@ -96,8 +96,15 @@ Lee-Calamera (@AidansLab).
 Atomic GB
 ---------
 
-Atomic GB is by Cody Tolene (@CodyTolene) and is MIT licensed, like the
-rest of the repository it comes from:
+Atomic GB is by Cody Tolene (@CodyTolene). Its own code, icon and
+documentation are licensed under the Creative Commons
+Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+
+The third-party code and the optional free games keep their own licenses,
+which are listed in this file.
+
+Atomic GB comes from:
 https://github.com/CodyTolene/pip-boy-3000-holotapes
 
 The C source, the build script and the unchanged upstream licence are in

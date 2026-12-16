@@ -1,0 +1,65 @@
+{
+  "id": "atomicgbc",
+  "name": "Atomic GBC",
+  "author": "@CodyTolene",
+  "version": "1.0.0",
+  "description": "A Game Boy Color emulator that runs your own .gbc files from the SD card, in full color.",
+  "icon": "storage/ATOMICGBC.img",
+  "previews": [
+    "previews/MENU.png",
+    "previews/LOADING.png",
+    "previews/GAME.png",
+    "previews/PAUSE.png",
+    "previews/SETTINGS.png",
+    "previews/MAPPING.png",
+    "previews/ABOUT.png"
+  ],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/ATOMICGBC/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/LIB.JS",
+      "source": "storage/LIB.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/GAME.JS",
+      "source": "storage/GAME.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/SET.JS",
+      "source": "storage/SET.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/ABOUT.JS",
+      "source": "storage/ABOUT.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/ERR.JS",
+      "source": "storage/ERR.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/DIAG.JS",
+      "source": "storage/DIAG.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/ATOMICGBC.BIN",
+      "source": "storage/ATOMICGBC.c"
+    },
+    {
+      "pipboy": "HOLO/ATOMICGBC/NOTICE.TXT",
+      "source": "storage/NOTICE.txt"
+    }
+  ],
+  "storageOptional": [
+    {
+      "label": "Archer's Arcade (free game)",
+      "sizeKB": 256,
+      "pipboy": "ROMS/ARCHER.GBC",
+      "source": "optional/ARCHER.gbc"
+    }
+  ]
+}
