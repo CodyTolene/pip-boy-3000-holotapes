@@ -7,17 +7,16 @@
   // Report lines, shown 13 to a page and saved to DIAG.TXT at the end.
   const L: string[] = [];
   // The buffers a game holds at the same time, in the order it makes them.
-  // The first two are what the core's QUERY answers. The page map is the one
-  // for a 2 MiB ROM, the longest there is, and SOUND X2 and X3 are only made
-  // with sound on. Video RAM and the first bank of Work RAM are in the
+  // The first two are what the core's QUERY answers. SOUND X2 and X3 are only
+  // made with sound on. Video RAM and the first bank of Work RAM are in the
   // firmware's file buffer (if step 2 found it), and a bank that fails here
-  // takes 8 pages off the end of the ROM cache in a game. The native core runs from flash and the ROM cache is the
+  // takes 16 pages off the end of the ROM cache in a game. The native core runs from flash and the ROM cache is the
   // screen buffer, so neither is in here.
   const PLAN: AtomicGBCPlanItem[] = [
     { n: 'STATE', b: 828 },
-    { n: 'CONTEXT', b: 3168 },
-    { n: 'SLOT TABLE', b: 600 },
-    { n: 'PAGE MAP', b: 4096 },
+    { n: 'CONTEXT', b: 3592 },
+    { n: 'SLOT TABLE', b: 1968 },
+    { n: 'PAGE MAP', b: 1024 },
     { n: 'CART RAM', b: 8192 },
     { n: 'SOUND', b: 546 },
     { n: 'SILENCE', b: 546 },
@@ -31,8 +30,8 @@
     { n: 'WORK RAM 6', b: 4096 },
     { n: 'WORK RAM 7', b: 4096 },
   ];
-  // Read sizes for the SD timing test: the ROM page of a game up to 2 MiB,
-  // of 4 MiB and of 8 MiB. Saves are read 2048 bytes at a time too.
+  // Read sizes for the SD timing test. A game's ROM is read 512 bytes at a
+  // time and its save 2048.
   const SZ = [512, 1024, 2048];
   // Page on screen.
   let pg = 0;

@@ -7,23 +7,23 @@
   // Report lines, shown 13 to a page and saved to DIAG.TXT at the end.
   const L: string[] = [];
   // The buffers a game holds at the same time, in the order it makes them.
-  // The first two are what the core's QUERY answers. The page map is the one
-  // for a 2 MiB ROM, the longest there is, and the last two are only made
-  // with sound on. The native core runs from flash and the ROM cache is the
-  // screen buffer, so neither is in here.
+  // The first two are what the core's QUERY answers. The last two are only
+  // made with sound on. The native core runs from flash and the ROM cache is
+  // in the screen buffer and the firmware's file buffer (if step 2 found it),
+  // so neither is in here.
   const PLAN: AtomicGBPlanItem[] = [
-    { n: 'STATE', b: 16908 },
-    { n: 'CONTEXT', b: 3180 },
-    { n: 'SLOT TABLE', b: 600 },
-    { n: 'PAGE MAP', b: 4096 },
+    { n: 'STATE', b: 16912 },
+    { n: 'CONTEXT', b: 3580 },
+    { n: 'SLOT TABLE', b: 1840 },
+    { n: 'PAGE MAP', b: 1024 },
     { n: 'CART RAM', b: 8192 },
     { n: 'SOUND', b: 546 },
     { n: 'SILENCE', b: 546 },
     { n: 'SOUND X2', b: 1092 },
     { n: 'SOUND X3', b: 1638 },
   ];
-  // Read sizes for the SD timing test: the ROM page of a game up to 2 MiB,
-  // of 4 MiB and of 8 MiB. Saves are read 2048 bytes at a time too.
+  // Read sizes for the SD timing test. A game's ROM is read 512 bytes at a
+  // time and its save 2048.
   const SZ = [512, 1024, 2048];
   // Page on screen.
   let pg = 0;
@@ -106,6 +106,21 @@
     return a;
   }
 
+  // The firmware's 20 KiB file buffer, if this is the place in its code with
+  // its pointers to it. at() and buf() in GAME.ts say how it's found.
+  function at(a: number): number {
+    const v = peek32(a);
+    const w = peek32(a + 8) - v;
+    return (w == 20484 || w == 21032) &&
+      peek32(a + 20) - v == w + 16 &&
+      peek32(a - 12) - v == (w == 20484 ? 20572 : 20484) &&
+      v > 0x20000000 &&
+      v < 0x2001ad80 &&
+      !(v & 3)
+      ? v + 4
+      : 0;
+  }
+
   // One small piece of work per timeout so the firmware keeps running.
   function run(): void {
     const was = st;
@@ -147,8 +162,25 @@
             ' B ' +
             (a ? '@ 0x' + a.toString(16) : 'NOT FLAT') +
             ', ' +
-            (h.buffer.byteLength >> 9) +
+            (h.buffer.byteLength >> 8) +
             ' ROM PAGES',
+        );
+        // The other 80 pages of the ROM cache. A game without it starts all
+        // the same and reads the card more often.
+        t = getTime();
+        o = 0x08028000;
+        a =
+          at(0x08022a68) || at(0x08023280) || at(0x08022340) || at(0x08022134);
+        while (!a && o > 0x0801e000) {
+          o -= 4;
+          if (peek32(o + 20) - peek32(o + 8) == 16) a = at(o);
+        }
+        add(
+          'FILE BUFFER ' +
+            (a ? '@ 0x' + a.toString(16) : 'NOT FOUND') +
+            ', ' +
+            ((getTime() - t) * 1000).toFixed(0) +
+            ' MS',
         );
         // 0x1FFF7A22 is the STM32F4's flash size register, in KiB. There
         // are 512 and 1024 KiB Pip-Boys.

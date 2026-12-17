@@ -47,9 +47,8 @@ is Copyright (c) 2015-2019 Lior Halphon.
 Changes made for Atomic GB
 --------------------------
 
-ATOMICGB.BIN is built from Peanut-GB's peanut_gb.h with ten lines changed
-from upstream and one function, __gb_draw_line, partly rewritten. Each
-change is marked ATOMICGB in the source.
+ATOMICGB.BIN is built from Peanut-GB's peanut_gb.h. Each change is marked
+ATOMICGB in the source.
 
 1. A block of six #if !defined(...) defaults for the hooks below.
 2. halt_cycles starts at PEANUT_GB_HALT_MAX_CYCLES instead of
@@ -68,18 +67,20 @@ change is marked ATOMICGB in the source.
    events and catches them up here.
 7. PEANUT_GB_WRITE(gb, addr) at the top of __gb_write, so Atomic GB knows
    when the cartridge's bank registers are written.
-8. __gb_draw_line draws the background and the window a whole tile at a
-   time (a new helper, __gb_draw_tiles) into a line with eight spare
-   pixels at each end, instead of a pixel at a time, and reads the line
-   number and sprite height once for its scan of the 40 sprites. The
-   pixels it makes are the same as upstream's.
-
-A build that doesn't define the hooks behaves like upstream.
+8. __gb_draw_line is rewritten. It draws the background and the window a
+   whole tile at a time (a new helper, __gb_draw_tiles), then the objects:
+   the first ten on a line in the order they're in, and one behind the
+   background still covers the objects behind it. PEANUT_GB_PUT4 is how it
+   writes four pixels at once.
+9. The MBC5 cartridges with a rumble motor. The bit that switches the
+   motor isn't taken for a part of the RAM bank number.
+10. An interrupt takes five machine cycles.
+11. A 64 KiB cartridge RAM (size code 5).
+12. The registers that only a Game Boy Color has read as 0xFF.
 
 The rest is done in Atomic GB's own platform layer, ATOMICGB.c, without
 touching the header:
 
-- qsort is replaced with a bounded insertion sort.
 - PGB_UNREACHABLE() is a no-op, so an emulator error is recorded and
   returned instead of never returning.
 - memset, memcpy and __aeabi_memclr4 are local, so there's no libc.

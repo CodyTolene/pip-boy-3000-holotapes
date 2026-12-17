@@ -1,5 +1,10 @@
 1.2.2 (2026-12-16)
-- Fixed the scroll wheels ignoring the first click after a change of direction.
+- Big games run a lot faster now. One 4 MB game went from about 15 FPS to 60. Other games are a little smoother too.
+- Fixed the scroll wheels ignoring the first click when you change direction.
+- Sprites that overlap or crowd together now look the way they do on a real Game Boy.
+- Fixed some screen effects being slightly out of place.
+- Games with rumble now work. The Pip-Boy can't vibrate, but you can play them.
+- Added support for games with 64 KB saves.
 
 1.2.1 (2026-12-16)
 - The game list now opens faster with a lot of games on the SD card (400 max).

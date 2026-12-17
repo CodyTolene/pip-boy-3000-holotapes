@@ -1,7 +1,10 @@
 1.0.1 (2026-12-16)
-- Fixed games not starting with "THE ROM CACHE HAS FEWER THAN 10 SLOTS" (code -16) on Pip-Boys with firmware 1.1.5, 1.1.6 and others.
-- Updated for firmware 1.2.0, which changed the memory pointers used in 1.1.7. Games get back 20 KB of memory, so big games should load from the SD card less often.
-- Fixed the scroll wheels ignoring the first click after a change of direction.
+- Big games run a lot faster now. One 4 MB game went from about 18 FPS to 60.
+- Fixed slow menus in some games. One of them went from about 30 FPS to almost 60.
+- Fixed games not starting on some Pip-Boy OS versions, like 1.1.5 and 1.1.6 (error code -16).
+- Updated for Pip-Boy OS 1.2.0.
+- Fixed the scroll wheels ignoring the first click when you change direction.
+- Fixed a small timing bug in games that change the picture while the screen is being drawn.
 
 1.0.0 (2026-12-16)
 - Initial release.
