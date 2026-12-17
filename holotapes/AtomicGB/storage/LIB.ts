@@ -20,6 +20,9 @@
     25: 'MBC5',
     26: 'MBC5+RAM',
     27: 'MBC5+RAM+BATTERY',
+    28: 'MBC5+RUMBLE',
+    29: 'MBC5+RUMBLE+RAM',
+    30: 'MBC5+RUMBLE+RAM+BATTERY',
   };
   // 0 is the main menu, 1 is the browser.
   let md = 0;
@@ -235,7 +238,7 @@
         x = 0;
         if (c == 5 || c == 6) x = 512;
         else if (N[c]!.indexOf('RAM') > 0) {
-          x = [0, 2048, 8192, 32768, 131072][i] || 0;
+          x = [0, 2048, 8192, 32768, 131072, 65536][i] || 0;
           if (!x) m = 'RAM SIZE CODE 0x' + i.toString(16) + " ISN'T SUPPORTED.";
         }
       }

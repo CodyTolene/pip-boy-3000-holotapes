@@ -176,6 +176,46 @@
     }
   }
 
+  // The 20 KiB buffer the firmware reads videos and sound files into, if
+  // this is the place in the firmware's code with its pointers to it. After
+  // the buffer come the 88 bytes of a sound file's header and the 548 of an
+  // open file, in that order until firmware 1.2.0 swapped them. The pointers
+  // are different in every firmware, but those distances aren't. 0 when this
+  // isn't the place.
+  function at(a: number): number {
+    const v = peek32(a);
+    const w = peek32(a + 8) - v;
+    return (w == 20484 || w == 21032) &&
+      peek32(a + 20) - v == w + 16 &&
+      peek32(a - 12) - v == (w == 20484 ? 20572 : 20484) &&
+      v > 0x20000000 &&
+      v < 0x2001ad80 &&
+      !(v & 3)
+      ? v + 4
+      : 0;
+  }
+
+  // The address of that buffer, or 0. It used to be looked for in one place,
+  // which is only right for firmware 2v29.402. Every other Pip-Boy had 20
+  // KiB less for a game, and one couldn't start any (error -16). These are
+  // the places in 2v29.421 (1.2.0), 2v29.402, 2v29.361 (1.1.6) and 2v29.350
+  // (1.1.5). Any other firmware is searched, and all four of those have just
+  // the one match.
+  function buf(): number {
+    let a = 0x08028000;
+    let v =
+      at(0x08022a68) || at(0x08023280) || at(0x08022340) || at(0x08022134);
+    // Searching takes up to 4 seconds. The watchdog restarts the Pip-Boy when
+    // one piece of code runs for about 11, and the rest of start() is in the
+    // same piece.
+    if (!v) E.kickWatchdog();
+    while (!v && a > 0x0801e000) {
+      a -= 4;
+      if (peek32(a + 20) - peek32(a + 8) == 16) v = at(a);
+    }
+    return v;
+  }
+
   // Every address in the table, as it is now. On a real device the firmware
   // has moved these buffers under a running game: the core found nothing at
   // the old address of its context and answered -9.
@@ -459,36 +499,35 @@
     app.go('ERR', { c: c, d: d });
   }
 
-  // Reads ROM page p into cache slot k. A short read is a failure. With k
-  // under 0 it is the page PLAY missed: the core is given the address it was
-  // read to (T[73]) and copies it into the slot itself when it's next
-  // called, which is ROM_LOADED as well. Copying a page in here took 1.3 ms
-  // on a real device, more than reading it did.
+  // Reads ROM page p (256 bytes) into cache slot k. A short read is a
+  // failure. With k under 0 it is the page PLAY missed: the core is given the
+  // address its 512 byte sector was read to (T[73]) and puts both halves in
+  // the cache itself when it's next called, which is ROM_LOADED as well.
+  // Copying a page in here took 1.3 ms on a real device, more than reading it
+  // did.
   function page(p: number, k: number): boolean {
-    let n = 0;
+    const n = k < 0 ? 512 : 256;
     pg = undefined;
     try {
-      rf!.seek(p << S!.q);
-      pg = rf!.read(1 << S!.q);
+      rf!.seek(k < 0 ? (p >> 1) * 512 : p * 256);
+      pg = rf!.read(n);
     } catch (e) {
       return false;
     }
-    if (!pg || pg.length != 1 << S!.q) return false;
+    if (!pg || pg.length != n) return false;
     if (k < 0) {
       T[73] = E.getAddressOf(pg, true);
-      if (T[73]) return true;
-      // Not one flat block: the long way.
-      k = T[41];
-      n = 1;
+      // 0 is not one flat block: the long way.
+      return T[73] > 0 || (page(p, T[41]) && go(11) >= 0);
     }
-    if (k < S!.j) S!.r.set(pg, k << S!.q);
+    if (k < S!.j) S!.r.set(pg, k << 8);
     else {
       // A slot in Work RAM that isn't in use.
-      k = (k - S!.j) << S!.q;
+      k = (k - S!.j) << 8;
       ref();
       poke8(T[77 + (k >> 12)] + (k & 4095), E.toUint8Array(pg));
     }
-    return !n || go(11) >= 0;
+    return true;
   }
 
   // ERR_ROM_MISS: reads the page the core asked for into the slot it picked,
@@ -500,11 +539,15 @@
   // The ROM cache is the screen buffer, which nothing draws in while the
   // core puts the picture on the display itself. Anything drawn there (the
   // loading screen, the pause menu, Settings) went over the pages, so every
-  // page the core's map says is in there is read again before it runs.
+  // page the core's slot table says is in there is read again before it runs.
+  // A slot with none has -1 or -2, which peek32 gives as a huge number.
   function back(): boolean {
+    let k = 0;
     let p = 0;
-    for (; p < (rom.n + (1 << S!.q) - 1) >> S!.q; p++)
-      if (S!.m[p] < S!.j && !page(p, S!.m[p])) return false;
+    for (; k < S!.j; k++) {
+      p = peek32(E.getAddressOf(S!.g, true) + k * 4);
+      if (p < rom.n >> 8 && !page(p, k)) return false;
+    }
     return true;
   }
 
@@ -745,9 +788,7 @@
         fps.toFixed(1) +
           ' FPS CACHE ' +
           S!.n +
-          'x' +
-          (1 << S!.q) +
-          ' ROM MISS ' +
+          'x256 ROM MISS ' +
           T[43] +
           ' RAM MISS ' +
           T[50] +
@@ -755,7 +796,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R1' +
+          ' R3' +
           app.w,
         240,
         260,
@@ -1046,20 +1087,20 @@
     // A miss is served and the call made again at once. The page is read
     // here: going through page() for it took 2.3 ms a miss on a real
     // device and this takes 1.4, and a game that keeps more of itself in
-    // use than the cache holds misses fifty times a second. page() is
-    // still the way when the read didn't come back whole and flat.
+    // use than the cache holds misses fifty times a second. It's the whole
+    // sector the page is in, because half of one takes the card as long.
+    // page() is still the way when the read didn't come back whole and flat.
     for (;;) {
       rc = nat!(13, ta, 87);
       if (rc == -30) {
-        i = 1 << T[10];
         try {
-          rf!.seek(T[30] << T[10]);
-          pg = rf!.read(i);
+          rf!.seek((T[30] >> 1) * 512);
+          pg = rf!.read(512);
         } catch (e) {
           pg = undefined;
         }
         if (
-          (!pg || pg.length != i || !(T[73] = E.getAddressOf(pg, true))) &&
+          (!pg || pg.length != 512 || !(T[73] = E.getAddressOf(pg, true))) &&
           !page(T[30], -1)
         )
           return fail(4, 'ROM PAGE ' + T[30]);
@@ -1136,19 +1177,12 @@
   // Session setup. Runs once from a timeout so the scene is in place first.
   function start(): void {
     let n = 0;
-    // log2 of the ROM page size. 512 byte pages miss far less often than
-    // 2 KiB ones in the same memory (a sixth as often over Pokemon Red's
-    // first 1500 frames). A ROM over 2 MiB gets bigger pages, so the page
-    // map stays at 4 KiB or under. The limit was 2 KiB, which gave a 2 MiB
-    // ROM 37 pages of 1 KiB, and one missed 29 times a second in its menus
-    // on a real device.
-    let q = 9;
     let rc = 0;
     // The native image's address in flash (negative when it isn't there).
     let ia = 0;
     let st: { size: number; dir: boolean } | undefined;
-    // For the Game Boy's memory: the next free byte of the firmware's file
-    // buffer (0 when it can't be used), and a piece of the memory.
+    // For the Game Boy's memory: the firmware's file buffer (0 when it wasn't
+    // found), and a piece of the memory.
     let x = 0;
     let w: Uint8Array | undefined;
     // The smallest cart RAM buffer that works: one bank of a big save.
@@ -1186,28 +1220,30 @@
       if (rc < 0) return fail(rc);
       // An older ATOMICGBC.BIN left on the card answers a lower number. One
       // ran on a real device with no sound and nothing to say why.
-      if (T[24] != 9 || T[27] != 87) return fail(2, 'ABI ' + T[24]);
-      while (rom.n >> q > 4096) q++;
+      if (T[24] != 10 || T[27] != 87) return fail(2, 'ABI ' + T[24]);
       // ROM cache: the firmware's screen buffer, all 38,400 bytes of it. The
       // core writes the picture to the display itself and the buffer is only
-      // drawn in for the menus, so it's 75 pages where the 14 KiB of
-      // variable blocks left over used to hold 28. On a real device those 28
-      // missed up to 25 times a second in Pokemon Red's intro, at about 7 ms
-      // a miss, and the game ran at 46 FPS there. With 75 it's 58. back()
-      // has what happens when a menu draws over it.
-      n = Math.min(254, h.buffer.byteLength >> q);
+      // drawn in for the menus, so it's 150 pages of 256 bytes where the
+      // 14 KiB of variable blocks left over used to hold 56. On a real device
+      // those missed up to 25 times a second in Pokemon Red's intro, at about
+      // 7 ms a miss, and the game ran at 46 FPS there. With the whole buffer
+      // it's 58. back() has what happens when a menu draws over it.
+      //
+      // The pages were 512 bytes, and 1 KiB for a game over 2 MiB. One of
+      // those missed 260 times a second in play on a real device and ran at
+      // 13 to 19 FPS: it reads a little from each of far more pages than
+      // there was room for. See "ROM cache" in ATOMICGBC.c.
       S = {
         s: flat((T[25] + 3) & ~3, 0)!,
         c: flat((T[26] + 3) & ~3, 0)!,
-        // 8 bytes a slot.
-        g: flat((n + (24576 >> q)) * 8, 0)!,
-        m: flat(Math.max(64, rom.n >> q), 0)!,
+        // 8 bytes a slot: the buffer's 150 and the 96 in Work RAM.
+        g: flat(1968, 0)!,
+        m: flat(1024, 0)!,
         r: new Uint8Array(h.buffer),
         w: [],
         o: h.buffer.byteLength,
-        n: n,
-        j: n,
-        q: q,
+        n: 0,
+        j: 0,
         z: 0,
         b: 0,
         p: 0,
@@ -1231,24 +1267,18 @@
       // 4 KiB of Work RAM. The first 20 KiB of it go in the buffer the
       // firmware reads videos and sound files into, which nothing uses while
       // a game runs: I filled it with a pattern on a real device, and reading
-      // and writing the card and playing a game's sound left it alone. It's
-      // only used when three of the firmware's own pointers to it are where
-      // they are in the firmware I looked at.
-      if (
-        peek32(0x0801d5a0) == 0x20015468 &&
-        peek32(0x08022f4c) == 0x20015468 &&
-        peek32(0x08023288) == 0x2001a46c
-      )
-        x = 0x2001546c;
+      // and writing the card and playing a game's sound left it alone.
+      x = buf();
       for (rc = 0; rc < 9; rc++) {
         w = undefined;
-        if (x && x < 0x2001a46c) {
-          S.w.push(x);
-          x += rc ? 4096 : 16384;
-        } else {
+        if (x && rc < 2) S.w.push(x + rc * 16384);
+        else {
           // Then variable blocks, as long as about 880 stay free, and what's
-          // left goes at the end of the ROM cache.
+          // left goes at the end of the ROM cache. The core won't start with
+          // less than T[51] pages of that, so once it's down to them the
+          // blocks are used for as long as flat() allows it.
           if (rc) w = flat(4096, 4940);
+          if (rc && !w && (S.o - 4096) >> 8 < T[51]) w = flat(4096, 0);
           if (!w) S.o -= rc ? 4096 : 16384;
           S.w.push(w || E.getAddressOf(h.buffer, true) + S.o);
         }
@@ -1256,11 +1286,11 @@
       w = undefined;
       // The banks of Work RAM a game hasn't used yet are ROM cache as well:
       // the last six of them. The core takes one back when it's needed.
-      S.j = S.o >> q;
-      S.n = n = Math.min(254, S.j + (24576 >> q));
+      S.j = S.o >> 8;
+      S.n = n = S.j + 96;
       // The whole save in place of the one bank, if there's still room.
       if (k < rom.r) S.k = flat(rom.r, 6500) || S.k;
-      if (!S.s || !S.c || !S.g || !S.m || (k && !S.k))
+      if (!S.s || !S.c || !S.g || !S.m || (k && !S.k) || S.j < T[51])
         // The first buffer that didn't fit, the free blocks before and now
         // (with the ones that fit still held), the size of a block, and
         // where the native image is.
@@ -1268,7 +1298,13 @@
           // -5 is no room in flash for the native core. It's in memory then,
           // where the buffers were meant to go, and a real device got here.
           ia == -5 ? 11 : 3,
-          (!S.s ? 'STATE' : !S.c || !S.g || !S.m ? 'TABLES' : 'RAM') +
+          (!S.s
+            ? 'STATE'
+            : !S.c || !S.g || !S.m
+              ? 'TABLES'
+              : k && !S.k
+                ? 'RAM'
+                : 'WORK RAM') +
             '  FREE ' +
             fb +
             '>' +
@@ -1290,17 +1326,17 @@
       }
       if (!rf) return fail(7, rom.f);
       T.set([
-        9,
+        10,
         E.getAddressOf(S.s, true),
         S.s.length,
         E.getAddressOf(S.c, true),
         S.c.length,
         E.getAddressOf(S.r, true),
-        S.j << q,
+        S.j << 8,
         E.getAddressOf(S.g, true),
         n * 8,
         rom.n,
-        q,
+        8,
         n,
         S.k ? E.getAddressOf(S.k, true) : 0,
         S.k ? S.k.length : 0,
@@ -1319,12 +1355,10 @@
       // A zero address means the buffer isn't one flat block after all.
       if (!T[1] || !T[3] || !T[5] || !T[7] || !T[48] || (S.k && !T[12]))
         return fail(3, 'ADDRESS');
-      // CACHE_RESET, then ROM_REQUEST for page 0 until it's in, then INIT.
+      // CACHE_RESET, then INIT until it has the two pages it needs.
       rc = go(9);
       if (rc < 0) return fail(rc);
-      T[30] = 0;
-      while ((rc = go(10)) == -30) if (!fill()) return fail(4, rom.f);
-      if (rc >= 0) rc = go(1);
+      while ((rc = go(1)) == -30) if (!fill()) return fail(4, rom.f);
       if (rc < 0) return fail(rc, 'AT 0x' + T[29].toString(16));
       app.p(86);
       if (!restore()) return;

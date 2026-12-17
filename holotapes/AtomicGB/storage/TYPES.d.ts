@@ -18,9 +18,10 @@
 
 /** Op numbers, the first argument of the native call. */
 interface AtomicGBOps {
-  /** Writes the ABI version, the state and context sizes, 77 and the minimum slot count. */
+  /** Writes the ABI version, the state and context sizes, 79 and the minimum slot count. */
   QUERY: 0;
-  /** Validates the buffers and the ROM header and starts Peanut-GB. Needs CACHE_RESET first. */
+  /** Validates the buffers and the ROM header and starts Peanut-GB. Needs CACHE_RESET first.
+   * Answers ROM_MISS for each of the first two pages until it has them. */
   INIT: 1;
   /** Runs until a frame completes, a budget runs out or an error. Resumable after a miss. */
   RUN: 2;
@@ -38,7 +39,7 @@ interface AtomicGBOps {
   ACK_SAVE: 8;
   /** Empties the ROM cache and records its shape. Before INIT and for every new ROM. */
   CACHE_RESET: 9;
-  /** Asks for the page in T.WANT_PAGE ahead of time. Used to load page 0 before INIT. */
+  /** Asks for the page in T.WANT_PAGE ahead of time. The app doesn't use it. */
   ROM_REQUEST: 10;
   /** Confirms that the page in T.WANT_PAGE is now in the data buffer at slot T.SLOT. */
   ROM_LOADED: 11;
@@ -139,7 +140,7 @@ interface AtomicGBErrors {
  * MAX_CYCLES, bits 2 to 5 of FLAGS, AUD, AUD_CAP and AUD_WANT itself.
  */
 interface AtomicGBTable {
-  /** In: the ABI the caller was written for (8). Every op but QUERY. */
+  /** In: the ABI the caller was written for (9). Every op but QUERY. */
   ABI_IN: 0;
   /** In: address of the struct gb_s buffer, 4-byte aligned. */
   STATE: 1;
@@ -151,7 +152,7 @@ interface AtomicGBTable {
   CTX_CAP: 4;
   /** In: address of the ROM page cache data buffer. */
   ROM: 5;
-  /** In: its capacity, at least slots times the page size. */
+  /** In: its capacity, at least 256 times the slots in it (SLOTS0). */
   ROM_CAP: 6;
   /** In: address of the slot table (tags, then use stamps). Native code owns the contents. */
   TAGS: 7;
@@ -159,9 +160,9 @@ interface AtomicGBTable {
   TAGS_CAP: 8;
   /** In: ROM length in bytes, at most 8 MiB. */
   ROM_LEN: 9;
-  /** In: log2 of the page size, 9 to 14. */
+  /** In: log2 of the page size. 8 is the only one there is. */
   PAGE_SHIFT: 10;
-  /** In: slot count, 4 to 254. */
+  /** In: slot count, 8 to 254. */
   SLOTS: 11;
   /** In: address of the cart RAM buffer, 0 if the cartridge has none. */
   RAM: 12;
@@ -194,7 +195,7 @@ interface AtomicGBTable {
   STATE_SIZE: 25;
   /** Out, QUERY: size of the platform context in this build. */
   CTX_SIZE: 26;
-  /** Out, QUERY: table length in words (77). */
+  /** Out, QUERY: table length in words (79). */
   TABLE_WORDS: 27;
   /** Out: detail of the last error (Peanut-GB's code for EMU, else 0). */
   ERR_CODE: 28;
@@ -236,13 +237,13 @@ interface AtomicGBTable {
   RAM_RES: 46;
   /** Out: 1 if cart RAM has changes not acknowledged yet. */
   RAM_DIRTY: 47;
-  /** In: address of the page to slot byte map, one byte per ROM page. Native code owns the contents. */
+  /** In: address of the page table, 1024 bytes. Native code owns the contents. */
   MAP: 48;
   /** In: its capacity in bytes. */
   MAP_CAP: 49;
   /** Out: RAM bank misses reported. */
   RAM_MISSES: 50;
-  /** Out, QUERY: the smallest slot count INIT accepts (4). */
+  /** Out, QUERY: the smallest slot count INIT accepts (8). */
   MIN_SLOTS: 51;
   /** In: sound buffer address, 2-byte aligned, or 0 for no sound. */
   AUD: 52;
@@ -283,9 +284,10 @@ interface AtomicGBTable {
   AUD_Q: 71;
   /** Out, PLAY: frames drawn since INIT. */
   DRAWN: 72;
-  /** In, PLAY: 0, or the address of the page the last call missed, read
-   * from the ROM but not put in the cache. The core copies it into the slot
-   * it asked for, which is ROM_LOADED, and clears this. */
+  /** In, PLAY: 0, or the address of the 512 bytes of the ROM that the page
+   * the last call missed is in, read but not put in the cache. The core
+   * copies that page into the slot it asked for, which is ROM_LOADED, the
+   * one it shares those bytes with into another, and clears this. */
   FILL: 73;
   /** In: a bit for each buffer the firmware can move, and bit 16 when their
    * addresses have just been looked up. A call answers -37 and does nothing
@@ -295,6 +297,10 @@ interface AtomicGBTable {
   PIN_SUM: 75;
   /** Out: how often it has answered -37. */
   MOVES: 76;
+  /** In: address of the slots that aren't in ROM: the firmware's file buffer. */
+  ROM2: 77;
+  /** In: how many of SLOTS are in ROM. The rest are in ROM2. */
+  SLOTS0: 78;
 }
 
 /** Joypad bits in T.JOY. A clear bit is a pressed button. */
@@ -553,11 +559,11 @@ interface AtomicGBSession {
   s: Uint8Array;
   /** Platform context. Size comes from QUERY. */
   c: Uint8Array;
-  /** ROM page cache data: `n` pages of `1 << q` bytes, in the screen buffer. */
+  /** ROM page cache data: `j` pages of 256 bytes, in the screen buffer. */
   r: Uint8Array;
   /** Slot table for the cache (tags and use stamps). */
   g: Uint8Array;
-  /** Page to slot map, one byte per ROM page. */
+  /** The cache's page table. */
   m: Uint8Array;
   /** Cart RAM: the whole save, or one 8192 byte bank when paged. */
   k?: Uint8Array;
@@ -573,10 +579,10 @@ interface AtomicGBSession {
   y?: Uint8Array;
   /** Three frames of sound, the same. */
   x?: Uint8Array;
-  /** ROM cache slot count, 4 to 254. */
+  /** ROM cache slot count, 150 or 230. */
   n: number;
-  /** log2 of the ROM page size: 9 up to a 1 MiB ROM, one more per doubling. */
-  q: number;
+  /** How many of them are in the screen buffer. See AtomicGBTable.SLOTS0. */
+  j: number;
   /** Cart RAM bytes the cartridge saves, from the native core. 0 for none. */
   z: number;
   /** Non-zero when the cartridge has a battery, so cart RAM goes to a file. */
