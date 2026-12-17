@@ -1,0 +1,64 @@
+{
+  "id": "atomicnes",
+  "name": "Atomic NES",
+  "author": "@CodyTolene",
+  "version": "1.0.0",
+  "description": "An NES emulator that runs your own .nes files from the SD card, in full color.",
+  "icon": "storage/ATOMICNES.img",
+  "previews": [
+    "previews/MENU.png",
+    "previews/LOADING.png",
+    "previews/GAME.png",
+    "previews/PAUSE.png",
+    "previews/SETTINGS.png",
+    "previews/MAPPING.png"
+  ],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/ATOMICNES/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/LIB.JS",
+      "source": "storage/LIB.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/GAME.JS",
+      "source": "storage/GAME.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/SET.JS",
+      "source": "storage/SET.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/ABOUT.JS",
+      "source": "storage/ABOUT.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/ERR.JS",
+      "source": "storage/ERR.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/DIAG.JS",
+      "source": "storage/DIAG.ts"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/ATOMICNES.BIN",
+      "source": "storage/ATOMICNES.c"
+    },
+    {
+      "pipboy": "HOLO/ATOMICNES/NOTICE.TXT",
+      "source": "storage/NOTICE.txt"
+    }
+  ],
+  "storageOptional": [
+    {
+      "label": "Falling (free game)",
+      "sizeKB": 40,
+      "pipboy": "ROMS/NES/FALLING.NES",
+      "source": "optional/FALLING.nes"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+Atomic NES third-party notices
+==============================
+
+Atomic NES is an NES emulator holotape for the Pip-Boy 3000. Its native core,
+ATOMICNES.BIN, is made from NESizm.
+
+NESizm
+------
+
+Project: https://github.com/tswilliamson/nesizm
+Commit:  a73142b
+
+This is NESizm's license file, unchanged.
+
+------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2017 tswilliamson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+------------------------------------------------------------------------
+
+Changes made for Atomic NES
+---------------------------
+
+NESizm is C++ for a Casio calculator. NESIZM.h is a rewrite of it in C, for
+the Pip-Boy's processor. It keeps NESizm's table of opcodes, the way the flags
+and the picture's lines are worked out, the sound channels and the cartridge
+boards. What's different:
+
+1. The cartridge is read from the SD card in pages of 1 KB. A page can be
+   missing at any read, and the instruction or line is started again once
+   it's there.
+2. The scroll registers work the way the console has them.
+3. The sound is in step with the processor, with the sample channel and its
+   interrupt.
+4. The opcodes that were never documented, NES 2.0 headers, and a few more
+   cartridge boards.
+5. The timing of sprites, interrupts and the vertical blank follows the test
+   programs written for emulators.
+6. The colors are Atomic NES's own, worked out from the console's video
+   signal. NESizm's color table isn't in here.
+7. NESizm's mapper 163, save states, menus and SH4 assembly aren't in here.
+
+The rest, ATOMICNES.c, is Atomic NES's own: the page cache, the picture on the
+Pip-Boy's display, the frame loop and the interface to JavaScript.
+
+PipStream
+---------
+
+The way ATOMICNES.BIN is loaded and called (one raw Thumb image, one entry
+point at offset zero, run with E.nativeCall) follows PipStream by Aidan
+Lee-Calamera (@AidansLab).
+
+Atomic NES
+----------
+
+Atomic NES is by Cody Tolene (@CodyTolene). Its own code, icon and
+documentation are licensed under the Creative Commons
+Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+
+The third-party code and the optional free game keep their own licenses,
+which are listed in this file.
+
+Atomic NES comes from:
+https://github.com/CodyTolene/pip-boy-3000-holotapes
+
+The C source and the build script are in holotapes/AtomicNES/ and .scripts/
+there.
+
+NES is a trademark of its owner. Atomic NES includes no Nintendo code, game or
+artwork.
+
+Optional free game
+------------------
+
+This is installed unmodified, and only if you choose it. It's its author's
+work and is not part of Atomic NES.
+
+Falling (ROMS/NES/FALLING.NES)
+  https://github.com/xram64/falling-nes
+  Version 1.1
+  Copyright (c) 2018 tragicmuffin
+  MIT License.
+
+MIT License, as it applies to the game above under its own copyright notice:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
