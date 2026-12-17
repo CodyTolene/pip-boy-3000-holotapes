@@ -138,7 +138,7 @@
         .setColor(3)
         .fillCircle(o[i][k * 2], o[i][k * 2 + 1], 3);
     }
-    h.setFontMonofonto23().setFontAlign(0, 0).drawString('GB', 105, 134);
+    h.setFontMonofonto16().setFontAlign(0, 0).drawString('GB', 105, 134);
   }
 
   // The loading screen's moving parts. The library drew the rest of it. p is

@@ -11,8 +11,7 @@
     "previews/GAME.png",
     "previews/PAUSE.png",
     "previews/SETTINGS.png",
-    "previews/MAPPING.png",
-    "previews/ABOUT.png"
+    "previews/MAPPING.png"
   ],
   "type": "game",
   "readme": "README.md",
