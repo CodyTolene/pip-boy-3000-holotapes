@@ -37,6 +37,16 @@
  * pixel, and anything drawn past h is wiped by the next OS flip unless
  * the app holds Pip.lastFlip and owns the whole screen.
  *
+ * LCD bus timing: The LCD sits on the FSMC bus (bank 1), and the speed of
+ * every LCD write is set by the FSMC timing registers: BTR1 at 0xA0000004
+ * and, for writes, BWTR1 at 0xA0000104 (ADDSET/DATAST fields, in HCLK
+ * cycles). PipStream does NOT change them; it runs at the firmware's
+ * default. Code elsewhere has tightened them for faster LCD writes, and
+ * whether that works depends on the individual Pip-Boy's LCD. If the
+ * picture corrupts (garbled, shifted or noisy pixels) on different
+ * timing, set it back to the default of 9/8 (about 113 ns at 168 MHz),
+ * and restore whatever was there before on exit.
+ *
  * Measured speeds (Pip-Boy 3000, Espruino 2v29, STM32F407 @168 MHz):
  *   USB, PC -> Pip-Boy:
  *     Espruino CDC, one 64-byte packet per 1 ms     ~64 KB/s
