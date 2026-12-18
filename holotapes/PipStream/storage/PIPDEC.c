@@ -51,7 +51,7 @@
  * default. Code elsewhere has tightened them for faster LCD writes, and
  * whether that works depends on the individual Pip-Boy's LCD. If the
  * picture corrupts (garbled, shifted or noisy pixels) on different
- * timing, set it back to the default of 9/8 (about 113 ns at 168 MHz),
+ * timing, set it back to the default of 9/8 (about 107 ns at 168 MHz),
  * and restore whatever was there before on exit.
  *
  * Measured speeds (Pip-Boy 3000, Espruino 2v29, STM32F407 @168 MHz):
