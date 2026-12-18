@@ -23,10 +23,11 @@
   let tb = 0;
   let tc = 0;
   let lp: number | undefined;
-  // How far the loading screen's bar is, in percent, and when its atom was
-  // last drawn.
+  // How far the loading screen's bar is, in percent, when its atom was last
+  // drawn, and the line over the bar.
   let pc = 0;
   let at = 0;
+  let ln = '';
 
   // A scene's source. The game scene is the big one and it's loaded for as
   // long as a game runs, so it's kept in internal flash as 'atomicgbnes.js' and
@@ -152,21 +153,28 @@
   // calls this as it goes. It's on the display before this returns: if the
   // device stops dead, the percentage says where. Only the rows that changed
   // are sent, because a whole screen takes 30 ms.
+  //
+  // Those rows are drawn again whole every time. While the game is read, the
+  // screen buffer is where its first pages go (the game scene stops the atom
+  // then), and anything in a row sent from there that isn't drawn over shows
+  // on the display as noise.
   function step(p?: number, s?: string): void {
     const b = Pip.blitOptions;
     const t = getTime();
     let i = 0;
     p = Math.max(pc, p || 0) | 0;
     if (s || p > pc) {
-      h.setFontMonofonto18().setColor(3);
-      if (s)
-        h.clearRect(12, 246, 410, 268)
-          .setFontAlign(-1, -1)
-          .drawString(s, 12, 248);
-      h.clearRect(411, 246, 467, 268)
+      if (s) ln = s;
+      h.clearRect(0, 246, 479, 289)
+        .setColor(1)
+        .drawRect(12, 270, 467, 289)
+        .setFontMonofonto18()
+        .setColor(3)
+        .setFontAlign(-1, -1)
+        .drawString(ln, 12, 248)
         .setFontAlign(1, -1)
         .drawString(p + '%', 467, 248);
-      for (i = (pc * 0.28) | 0; i < ((p * 0.28) | 0); i++)
+      for (i = 0; i < ((p * 0.28) | 0); i++)
         h.setColor(3)
           .fillRect(16 + i * 16, 274, 29 + i * 16, 281)
           .setColor(2)

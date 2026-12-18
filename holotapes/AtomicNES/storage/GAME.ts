@@ -1165,6 +1165,10 @@
       // below.
       if (!E.getAddressOf(T, true)) return fail(3, 'TABLE');
       app.p(84, 'READING THE CARTRIDGE');
+      // The atom stops here. From now on the game's pages go into the screen
+      // buffer, the first ones with sound on, and the rows the atom is sent
+      // with would show them as noise. The bar still moves.
+      app.o = undefined;
       try {
         rf = E.openFile('ROMS/NES/' + rom.f, 'r');
       } catch (e) {
@@ -1223,12 +1227,12 @@
       }
       if (!restore()) return;
       app.p(100, 'READY');
-      app.o = undefined;
       // The loading screen closes like a shutter, from the top and the bottom.
       // A flush of a few rows leaves one of them out, so each is sent with the
-      // row next to it, and band() sends the whole screen after this.
+      // row next to it, and band() sends the whole screen after this. That
+      // row is cleared too: it can still hold one of the game's pages.
       for (n = 0; n < 160; n += 8) {
-        h.clearRect(0, n, 479, n + 7).clearRect(0, 312 - n, 479, 319 - n);
+        h.clearRect(0, n, 479, n + 8).clearRect(0, 311 - n, 479, 319 - n);
         Pip.blitOptions.y1 = n;
         Pip.blitOptions.y2 = n + 8;
         Pip.blitScreen(h, Pip.blitOptions);
