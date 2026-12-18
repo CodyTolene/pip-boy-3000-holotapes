@@ -93,8 +93,8 @@ PipStream
 ---------
 
 The way ATOMICGBC.BIN is loaded and called (one raw Thumb image, one entry
-point at offset zero, run with E.nativeCall) follows PipStream by Aidan
-Lee-Calamera (@AidansLab).
+point at offset zero, run with E.nativeCall), and the way it draws straight
+to the display, follow PipStream by Aidan Lee-Calamera (@AidansLab).
 
 Atomic GBC
 ----------

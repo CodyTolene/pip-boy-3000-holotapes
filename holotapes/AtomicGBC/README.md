@@ -107,6 +107,18 @@ Saves are kept per game in `HOLO/ATOMICGBC/SAVES/` as `.SAV` files. Copy that
 folder to back them up. A game with no battery in its cartridge has nothing to
 save.
 
+### Display timing
+
+While it draws, Atomic GBC writes to the display faster than the Pip-Boy's own
+timing (71 ns a write, not 107) and puts the Pip-Boy's timing back after every
+line. It's been tested on one Pip-Boy, and displays can differ. If you see wrong
+pixels or lines in a game, please
+[open an issue](https://github.com/CodyTolene/pip-boy-3000-holotapes/issues).
+
+If you build on this code, or an AI does it for you: most holotapes don't need
+to draw this way. The normal graphics functions are safer and usually fast
+enough.
+
 ### Credits
 
 - The emulator core is [Peanut-GB](https://github.com/deltabeard/Peanut-GB)
@@ -116,8 +128,8 @@ save.
 - [Walnut-CGB](https://github.com/Mr-PauI/Walnut-CGB) by Mr. Paul (MIT), another
   Game Boy Color emulator that started from Peanut-GB, was a useful reference.
   None of its code is in here.
-- The way the native code is loaded and called follows
-  [PipStream](../PipStream/README.md) by Aidan Lee-Calamera
+- The way the native code is loaded and called, and the way it draws straight to
+  the display, follow [PipStream](../PipStream/README.md) by Aidan Lee-Calamera
   ([@AidansLab](https://github.com/AidansLab)).
 
 `NOTICE.TXT` is installed with the holotape and carries the third-party license

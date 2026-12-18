@@ -1,3 +1,8 @@
+1.2.3 (2026-12-17)
+- Fixed a crash after changing settings in a game and going back to it with the DATA button.
+- Fixed the in-game SETTINGS screen showing only its title until you scrolled.
+- The screen is now drawn with the same signal length the Pip-Boy OS uses, and a little faster.
+
 1.2.2 (2026-12-16)
 - Big games run a lot faster now. One 4 MB game went from about 15 FPS to 60. Other games are a little smoother too.
 - Fixed the scroll wheels ignoring the first click when you change direction.
