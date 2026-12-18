@@ -214,8 +214,12 @@
         draw();
       }
     } else if (sel == n - 1) {
-      if (o) o.x();
-      else app.go('LIB');
+      // The game has its wheels back before anything goes to the card, so
+      // running out of memory in there can't leave nothing to press.
+      if (o) {
+        o.x();
+        remove();
+      } else app.go('LIB');
     } else app.go('DIAG');
   }
 

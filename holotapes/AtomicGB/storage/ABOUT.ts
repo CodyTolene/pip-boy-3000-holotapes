@@ -54,7 +54,7 @@
   }
 
   h.setFontMonofonto16();
-  add('ATOMIC GB 1.2.2');
+  add('ATOMIC GB 1.2.3');
   add('');
   add(
     'A GAME BOY EMULATOR FOR THE PIP-BOY 3000. IT RUNS YOUR OWN .GB FILES FROM THE SD CARD. SOUND IS OFF UNTIL YOU TURN IT ON IN SETTINGS.',
