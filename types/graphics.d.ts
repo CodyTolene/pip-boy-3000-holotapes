@@ -39,8 +39,13 @@ interface GraphicsImageObject {
   buffer: ArrayBuffer | Uint8Array | string;
   /** Palette color index treated as transparent. */
   transparent?: number;
-  /** Optional palette mapping image values to display colors. */
-  palette?: Uint16Array | number[];
+  /**
+   * Optional palette mapping image values to display colors (RGB565 on
+   * {@link g}). The firmware only takes a flat `Uint16Array` of 2, 4, 8, 16
+   * or 256 entries and refuses a plain array. A view onto data read from a
+   * file may not be flat: copy it into a new `Uint16Array`.
+   */
+  palette?: Uint16Array;
 }
 
 /** Options for {@link Graphics.drawImage}. */

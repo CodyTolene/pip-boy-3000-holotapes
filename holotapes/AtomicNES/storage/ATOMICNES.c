@@ -583,13 +583,13 @@ static uint8_t *nes_wram(struct nes *s, uint32_t i, int wr) {
  * shorter.
  *
  * Don't make it faster by the data sheet. The display is an ILI9488, and its
- * data sheet asks for 40 ns a write, but on a real device, with the display
- * read back (command 0x2E) against the picture it should hold, 48 ns a write
- * had wrong pixels, and 54 ns was right on a still picture and not always on
- * a moving one. That was measured with Atomic GB and Atomic GBC, which have
- * the same timing. On the same Pip-Boy, pictures of noise that Atomic NES drew
- * over their opposite read back right at 3 and 8 and still at 48 ns, but not
- * at 36. How much room there is depends on how the writes come.
+ * data sheet asks for 40 ns a write, but what fails is a short strobe. On a
+ * real device, with pictures of noise drawn over their opposite and the
+ * display read back (command 0x2E), Atomic NES was right with a strobe of
+ * 24 ns or more, down to 48 ns a write. A strobe of 18 ns had wrong pixels,
+ * at 48 ns a write in Atomic GB and at 36 ns in Atomic NES. The strobe isn't
+ * shortened here at all: the firmware's 48 ns is the shortest that passed
+ * the Pip-Boy's EMC certification.
  */
 #define LCD_CMD(v) (*(volatile uint16_t *)0x60000000u = (uint16_t)(v))
 #define LCD_DAT(v) (*(volatile uint16_t *)0x60020000u = (uint16_t)(v))
