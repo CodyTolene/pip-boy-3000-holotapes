@@ -570,19 +570,33 @@ static uint8_t *nes_wram(struct nes *s, uint32_t i, int wr) {
  * the columns and rows of a window and 0x2C starts a run of RGB565 pixels
  * that fills it. The bus makes two writes of a word, the low half first, and
  * the CPU goes on while it does. That's where the colors are worked out, so
- * they cost nothing: all it waits for is the display.
+ * they cost nothing: all it waits for is the display. Two 16-bit writes in
+ * place of each word made a whole picture 2.4 ms slower on a real device.
  *
  * How long a write takes is the bus's write timing (BWTR1, in use when BCR1
- * has EXTMOD set). The firmware has 107 ns. The ST7796's data sheet asks for
- * 66, and while a piece is written here it's 71. See Atomic GBC, where that
- * was measured: 54 ns still had every pixel right and 48 did not.
+ * has EXTMOD set): address setup and data setup, in clock cycles of 5.95 ns.
+ * The firmware has 9 and 8 there, 107 ns a write, and a whole picture is
+ * 115,200 of them. While a group is written here it's 3 and 8: 71 ns a write,
+ * with the strobe low for 48 ns as the firmware has it. Only the wait before
+ * it is shorter. The firmware's own value goes back after every group, and
+ * nothing is changed when its wait isn't longer than this or its strobe is
+ * shorter.
+ *
+ * Don't make it faster by the data sheet. The display is an ILI9488, and its
+ * data sheet asks for 40 ns a write, but on a real device, with the display
+ * read back (command 0x2E) against the picture it should hold, 48 ns a write
+ * had wrong pixels, and 54 ns was right on a still picture and not always on
+ * a moving one. That was measured with Atomic GB and Atomic GBC, which have
+ * the same timing. On the same Pip-Boy, pictures of noise that Atomic NES drew
+ * over their opposite read back right at 3 and 8 and still at 48 ns, but not
+ * at 36. How much room there is depends on how the writes come.
  */
 #define LCD_CMD(v) (*(volatile uint16_t *)0x60000000u = (uint16_t)(v))
 #define LCD_DAT(v) (*(volatile uint16_t *)0x60020000u = (uint16_t)(v))
 #define LCD_TWO(v) (*(volatile uint32_t *)0x60020000u = (v))
 #define BCR1 (*(volatile uint32_t *)0xA0000000u)
 #define BWTR1 (*(volatile uint32_t *)0xA0000104u)
-#define BUS_FAST 0x0605u
+#define BUS_FAST 0x0803u
 
 /*
  * The time, for PLAY: the Cortex-M4's cycle counter, which the firmware leaves
@@ -802,7 +816,7 @@ static NES_OUT void flush(struct nes_ctx *c, uint32_t g) {
   if (!d) return;
   bw = BWTR1;
   if ((BCR1 & 0x4000u) && (bw & 15u) > (BUS_FAST & 15u) &&
-      ((bw >> 8) & 255u) > (BUS_FAST >> 8))
+      ((bw >> 8) & 255u) >= (BUS_FAST >> 8))
     BWTR1 = (bw & ~0xFF0Fu) | BUS_FAST;
   while (d) {
     a = (uint32_t)__builtin_ctz(d);

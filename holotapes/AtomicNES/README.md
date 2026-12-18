@@ -110,14 +110,27 @@ game: `ROMS/NES/My Game.nes` gets `My Game.SAV`. If you rename the ROM, rename
 the `.SAV` too. Copy that folder to back them up. A game with no battery in its
 cartridge has nothing to save, and that's most of them.
 
+### Display timing
+
+While it draws, Atomic NES writes to the display faster than the Pip-Boy's own
+timing (71 ns a write, not 107) and puts the Pip-Boy's timing back after every
+four rows. It's been tested on one Pip-Boy, and displays can differ. If you see
+wrong pixels or lines in a game, please
+[open an issue](https://github.com/CodyTolene/pip-boy-3000-holotapes/issues) and
+say which game and where.
+
+If you build on this code, or an AI does it for you: most holotapes don't need
+to draw this way. The normal graphics functions are safer and usually fast
+enough.
+
 ### Credits
 
 - The emulator core is made from
   [NESizm](https://github.com/tswilliamson/nesizm) by tswilliamson (MIT), an NES
   emulator for Casio calculators. It's a rewrite in C for this chip, and
   `NOTICE.TXT` says what changed.
-- The way the native code is loaded and called follows
-  [PipStream](../PipStream/README.md) by Aidan Lee-Calamera
+- The way the native code is loaded and called, and the way it draws straight to
+  the display, follow [PipStream](../PipStream/README.md) by Aidan Lee-Calamera
   ([@AidansLab](https://github.com/AidansLab)).
 
 `NOTICE.TXT` is installed with the holotape and carries the third-party license

@@ -1,11 +1,11 @@
 /**
  * Espruino Graphics library, as exposed on the Pip-Boy 3000.
  *
- * The device provides a double-buffered 480x320 4bpp Graphics instance as
- * the global {@link h}. Draw methods are chainable
- * (`h.setColor(3).setFontMonofonto16().drawString("HI", 240, 160)`), and the
- * OS auto-flushes the buffer to the LCD every 50ms; apps that drive their
- * own rendering call {@link Graphics.flip} and then set
+ * The device provides an off-screen 480x320, 2bpp Graphics instance as the
+ * global {@link h}, and the LCD itself as {@link g}. Draw methods are
+ * chainable (`h.setColor(3).setFontMonofonto16().drawString("HI", 240, 160)`),
+ * and the OS auto-flushes the buffer to the LCD every 50ms; apps that drive
+ * their own rendering call {@link Graphics.flip} and then set
  * `Pip.lastFlip = getTime()` to skip the next auto-blit.
  *
  * @see https://www.espruino.com/Reference#Graphics
@@ -72,11 +72,12 @@ type PipBoyFontName =
   | 'Monofonto36';
 
 /**
- * A drawing surface. On the Pip-Boy the global {@link h} is the screen's
- * double-buffered Graphics instance; additional instances can be created
- * off-screen via {@link GraphicsConstructor.createArrayBuffer}.
+ * A drawing surface. On the Pip-Boy the global {@link h} is the OS's
+ * off-screen screen buffer and {@link g} is the LCD itself; additional
+ * instances can be created off-screen via
+ * {@link GraphicsConstructor.createArrayBuffer}.
  *
- * Color indices on the 4bpp display run 0 (black) through 3 (white), with
+ * Color indices on {@link h} (2bpp) run 0 (black) through 3 (white), with
  * 1 and 2 as intermediate greys; the visible tint comes from the device
  * palette (see `Pip.setPalette`). `setColor(-1)` acts as a no-op /
  * transparent in some contexts.
@@ -93,7 +94,8 @@ interface Graphics {
   /** Fills the given rectangle with the current background color. */
   clearRect(x1: number, y1: number, x2: number, y2: number): Graphics;
   /**
-   * Sets the foreground color index (0-3 on the 4bpp display).
+   * Sets the foreground color: an index 0-3 on {@link h}, an RGB565 value
+   * on {@link g}.
    *
    * NOTE: the color persists globally across all subsequent draw calls,
    * even in other functions. Always set the color explicitly before drawing
@@ -328,7 +330,9 @@ interface GraphicsConstructor {
 declare const Graphics: GraphicsConstructor;
 
 /**
- * The Pip-Boy screen's Graphics instance (480x320, 4bpp, double-buffered).
+ * The OS's screen buffer: 480x320 at 2 bits per pixel (color indices 0-3),
+ * held in RAM and sent to the LCD by `h.flip()` (`Pip.blitScreen`), which
+ * applies the theme's colors.
  *
  * Always draw through this global directly; never alias it to a local
  * variable (each alias wastes a scarce Espruino variable block).
@@ -336,8 +340,13 @@ declare const Graphics: GraphicsConstructor;
 declare const h: Graphics;
 
 /**
- * Secondary alias for the screen Graphics instance provided by the
- * firmware. Prefer {@link h} in holotape code; `g` appears in firmware
- * snippets (e.g. palette examples in the official docs).
+ * The LCD itself: 480x320 in RGB565, drawn straight to the display with no
+ * buffer and no flip. It is not the same object as {@link h} and is not
+ * limited to four colors; the firmware uses it for its boot messages.
+ *
+ * The OS's flip timer sends {@link h} to the LCD every 50ms and can draw
+ * over anything drawn with `g`, so an app that draws with `g` has to hold
+ * that off (for example with `Pip.blitOptions.disable`) and undo it in
+ * `remove()`. Prefer {@link h} in holotape code.
  */
 declare const g: Graphics;
