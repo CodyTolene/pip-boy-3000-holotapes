@@ -1159,11 +1159,12 @@ static int agb_copy16(struct gb_s *gb, uint8_t *d, uint32_t a) {
 /*
  * The display itself. The Pip-Boy's LCD is on the STM32's FSMC bus, 16 bits
  * wide: a write to 0x60000000 is a command and one to 0x60020000 is data
- * (Espruino's lcd_fsmc.c, with RS on PD11). Both controllers the firmware
- * knows, the ILI9341 and the ST7796, take the same three commands: 0x2A and
- * 0x2B set the columns and rows of a window and 0x2C starts a run of RGB565
- * pixels that fills it. PipStream's PIPDEC.c draws this way on a real device.
- * A host build has no display, so there the writes go nowhere.
+ * (Espruino's lcd_fsmc.c, with RS on PD11). The display's controller is an
+ * ILI9488, not the ILI9341 or ST7796 that file names, but it takes the same
+ * three commands: 0x2A and 0x2B set the columns and rows of a window and 0x2C
+ * starts a run of RGB565 pixels that fills it. PipStream's PIPDEC.c draws this
+ * way on a real device. A host build has no display, so there the writes go
+ * nowhere.
  */
 #if defined(HOST) || defined(_MSC_VER)
 static volatile uint16_t agb_host_lcd;
@@ -1183,17 +1184,21 @@ static volatile uint32_t agb_host_bus;
  * How long a write to the display takes is the bus's write timing (FSMC
  * BWTR1, in use when BCR1 has EXTMOD set): address setup and data setup, in
  * clock cycles of 5.95 ns. The firmware has 9 and 8 there, 107 ns a write,
- * and the picture is 92,160 of them. The ST7796's data sheet asks for a
- * write cycle of 66 ns with the strobe 15 ns low and 15 ns high, so while a
- * line is written here it's 5 and 6: 71 ns a write, strobe 36 ns low. The
- * firmware's own value goes back before the line is done, and nothing is
- * changed when it isn't slower than that to begin with. On a real device,
- * with every line of every frame written and the display read back (command
- * 0x2E) against the picture it should hold, 54 ns a write (any split of 9
- * cycles) still had every pixel right and 48 ns did not; a whole picture
- * went from 13.5 ms to 10 ms.
+ * and the picture is 92,160 of them. While a line is written here it's 3 and
+ * 8: 71 ns a write, with the strobe low for 48 ns as the firmware has it. Only
+ * the wait before it is shorter. 5 and 6 is as fast, but its strobe is 36 ns.
+ * The firmware's own value goes back before the line is done, and nothing is
+ * changed when its wait isn't longer than this or its strobe is shorter.
+ *
+ * Don't make it faster by the data sheet. The ILI9488's asks for 40 ns a
+ * write with the strobe 15 ns low and 15 ns high, but on a real device, with
+ * the display read back (command 0x2E) against the picture it should hold,
+ * 48 ns a write had wrong pixels, and 54 ns was right on a still picture and
+ * not always on a moving one. At 3 and 8, pictures of noise drawn over their
+ * opposite had every pixel right. A whole picture takes 8.0 ms, and 11.0 at
+ * the firmware's timing.
  */
-#define AGB_BUS_FAST 0x0605u
+#define AGB_BUS_FAST 0x0803u
 
 /*
  * The time, for PLAY: the Cortex-M4's cycle counter (DWT CYCCNT), which the
@@ -1216,7 +1221,7 @@ static uint32_t agb_host_now;
 /*
  * One Game Boy line straight to the display: a window of two screen rows,
  * then each pixel twice across, for the one row and again for the other. That
- * is 11 writes for the window and 640 pixels, 10 ms for a whole picture.
+ * is 11 writes for the window and 640 pixels, 8 ms for a whole picture.
  *
  * So only what changed is written. A line is four quarters of 40 pixels, a
  * hash of each is kept from the last time it went to the display, and the
@@ -1262,7 +1267,7 @@ static void cb_lcd_line(struct gb_s *gb, const uint8_t *px,
   y = c->ly + line * 2u;
   bw = AGB_BWTR1;
   if ((AGB_BCR1 & 0x4000u) && (bw & 15u) > (AGB_BUS_FAST & 15u) &&
-      ((bw >> 8) & 255u) > (AGB_BUS_FAST >> 8))
+      ((bw >> 8) & 255u) >= (AGB_BUS_FAST >> 8))
     AGB_BWTR1 = (bw & ~0xFF0Fu) | AGB_BUS_FAST;
   AGB_CMDW(0x2A);
   AGB_DATW(x >> 8); AGB_DATW(x & 255u);
@@ -1274,6 +1279,8 @@ static void cb_lcd_line(struct gb_s *gb, const uint8_t *px,
   AGB_CMDW(0x2C);
   for (r = 0; r < 2; r++) {
     const uint32_t *p = b + s0 * 20u, *const e = p + n;
+    /* A 32-bit write for each pixel, as Atomic GB has, was slower here: 8.5 ms
+     * a picture. There's next to nothing between these writes to save. */
     while (p < e) {
       uint32_t v = *p++;
       AGB_DATW(v);

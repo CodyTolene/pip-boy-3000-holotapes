@@ -39,8 +39,16 @@
   // copies needed: the scene ran from memory and took 700 blocks of ROM
   // cache with it. Anything that goes wrong gives the SD card's copy, as
   // every other scene gets, and app.w says which it was.
+  //
+  // Settings opens over a game, and from the card it needed about 810 free
+  // blocks on a real device to draw itself. A game with a 32 KiB save left
+  // it 1,400 here, but half of that in Atomic GBC, where it ran out. From
+  // flash it needs about 180, so once a game has been loaded it comes from
+  // the copy room() made there.
   function src(n: string): string {
-    let s = fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
+    let s =
+      (n == 'SET' && fl && require('Storage').read('atomicgb.set')) ||
+      fs.readFileSync('HOLO/ATOMICGB/' + n + '.JS');
     let st!: StorageModule;
     // The native core's size on the card and in flash.
     let b: { size: number; dir: boolean } | undefined;
@@ -409,7 +417,7 @@
   // 128 KiB block, and it would have to hold all of it in memory). So the
   // files that are still wanted (the OS's code and its VERSION) are copied
   // to the card and checked there, flash is erased, and they're written
-  // back and checked again. My own two copies aren't kept: they're about
+  // back and checked again. My own copies aren't kept: they're about
   // to be written anyway. Nor are the OS's log pieces, which it starts
   // again.
   //
@@ -470,19 +478,24 @@
     for (i = 0; i < k.length; i++) fs.unlink('HOLO/ATOMICGB/F' + i);
   }
 
-  // Makes room in internal flash for the two flash copies, if they're about
-  // to be written and won't fit. This is safe here and nowhere else: take()
+  // Makes room in internal flash for the flash copies, if they're about to
+  // be written and won't fit. This is safe here and nowhere else: take()
   // has just removed everything of the OS's that runs from flash, this
   // shell runs from memory, and the game scene isn't loaded yet. Leaving
   // the app loads the OS again from wherever it ended up. The Pip-Boy is
   // never restarted for it. If the room can't be made, the copies that
   // don't fit are run from memory.
+  //
+  // The copy of Settings is written here too. It comes last: room is never
+  // made for it alone, and it only goes into what the other two leave.
   function room(): void {
     const st = require('Storage');
     const b = fs.statSync('HOLO/ATOMICGB/ATOMICGB.BIN');
-    // Bytes about to be written, and the free bytes before.
+    // Bytes about to be written, the free bytes before, and the size of
+    // Settings when its copy is out of date.
     let n = 0;
     let o = 0;
+    let z = 0;
     step(31, 'PREPARING THE MEMORY');
     try {
       // A copy that's out of date is erased here, before the room is
@@ -495,7 +508,11 @@
         n += b.size;
         st.erase('atomicgb.bin');
       }
-      if (n && st.getFree() < n + 4096) {
+      if (!same(st, 'atomicgb.set', 'HOLO/ATOMICGB/SET.JS')) {
+        z = fs.statSync('HOLO/ATOMICGB/SET.JS')!.size;
+        st.erase('atomicgb.set');
+      }
+      if (n && st.getFree() < n + z + 4096) {
         o = st.getFree();
         step(0, 'MAKING ROOM. KEEP THE POWER ON.');
         // The firmware's own way first. It's harmless when it can't.
@@ -505,9 +522,18 @@
           // It can't, and that's all there is to say: the room is measured
           // again below.
         }
-        if (st.getFree() < n + 4096) pack(st);
+        if (st.getFree() < n + z + 4096) pack(st);
         // Free bytes before and after, for the pause menu.
         app.e = 'C ' + o + '>' + st.getFree();
+      }
+      // Making room can have erased any of the three.
+      if (!st.read('atomicgb.set')) {
+        z = st.getFree() - 4096;
+        if (!st.read('atomicgb.js'))
+          z -= fs.statSync('HOLO/ATOMICGB/GAME.JS')!.size;
+        if (b && !st.read('atomicgb.bin')) z -= b.size;
+        if (fs.statSync('HOLO/ATOMICGB/SET.JS')!.size <= z)
+          st.write('atomicgb.set', fs.readFileSync('HOLO/ATOMICGB/SET.JS'));
       }
     } catch (e) {
       app.e = 'C ' + e;

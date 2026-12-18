@@ -20,10 +20,11 @@
   let rf: EspruinoFile | undefined;
   let wf: EspruinoFile | undefined;
   let pg: string | Uint8Array | undefined;
-  // 1 while frames run, 1 while the pause menu is up, 1 once the save has
-  // loaded (nothing is written to the card before that), and 1 while the
-  // working file holds changes the .SAV doesn't (2 when it got some of
-  // them after the save that's being written was started).
+  // 1 while frames run, 1 while the pause menu is up (2 from when Settings is
+  // asked for until the menu is back), 1 once the save has loaded (nothing is
+  // written to the card before that), and 1 while the working file holds
+  // changes the .SAV doesn't (2 when it got some of them after the save that's
+  // being written was started).
   let on = 0;
   let pz = 0;
   let rdy = 0;
@@ -743,7 +744,7 @@
           // older one than the files I thought were on its card), and where
           // its code is: F is internal flash, M1 is memory because flash had
           // no room, M2 the flash copy didn't read back, M3 it threw.
-          ' R25' +
+          ' R26' +
           app.w,
         240,
         260,
@@ -817,18 +818,14 @@
     process.memory(true);
   }
 
-  // BACK in the Settings screen. The game stays paused the whole time.
+  // BACK in the Settings screen, which writes what changed and closes itself
+  // after this, or a Settings screen that didn't open. The game stays paused
+  // the whole time, and it can't be resumed before both wheels are back here.
   function shut(): void {
-    const s = ss;
     ss = undefined;
-    // The wheels and the pause menu come back even if Settings won't close.
-    try {
-      if (s) s.remove();
-    } catch (e) {
-      print('ATOMIC GB SET: ' + e);
-    }
     Pip.onExclusive('knob1', k1);
     Pip.onExclusive('knob2', k2);
+    pz = 1;
     menu();
     if (!tm) tm = setTimeout(gc, 0);
   }
@@ -848,14 +845,18 @@
       menu();
     } else if (mi == 3) {
       // Settings loads on top of the paused game and takes both wheels until
-      // it calls shut().
+      // it calls shut(). When memory runs out in there the firmware drops
+      // everything that's running, this included: no error is thrown and ss
+      // is never set. The screen can be up and working by then, so pz says
+      // it's open from before it loads. It went by ss once, and DATA resumed
+      // the game under an open Settings screen on a real device: the next
+      // click drew Settings over the ROM cache and the game ran into it.
+      pz = 2;
       try {
         ss = app.sub('SET', { x: shut, f: bf });
       } catch (e) {
-        Pip.onExclusive('knob1', k1);
-        Pip.onExclusive('knob2', k2);
         ms = "SETTINGS DIDN'T LOAD.";
-        menu();
+        shut();
       }
     } else if (mi > 5) {
       if (!flush()) return fail(5, rom.s + '.SAV');
@@ -952,7 +953,12 @@
 
   // Left wheel. In the pause menu a press picks the row.
   function k1(d: KnobDirection, lg?: boolean): void {
-    if (pz) {
+    if (pz > 1) {
+      // Settings is open and this wheel is still mine, so it never got as
+      // far as taking it.
+      ms = "SETTINGS DIDN'T LOAD.";
+      shut();
+    } else if (pz) {
       if (d) {
         mi = (mi + (d > 0 ? 1 : 7)) % 8;
         ms = '';
@@ -982,7 +988,7 @@
   function hd(i: number, s: boolean): void {
     const a = +app.bm[i];
     if (pz) {
-      if (s && !ss && i > 2 && (i > 7 || a == 8)) resume();
+      if (s && pz < 2 && i > 2 && (i > 7 || a == 8)) resume();
     } else if (on && (i > 2 || di)) {
       if (s) {
         if (a < 4) T[61 + a] = app.bh;

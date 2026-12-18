@@ -1,3 +1,8 @@
+1.0.2 (2026-12-17)
+- Fixed a crash (error code -33) after changing settings in a game and going back to it with the DATA button.
+- Fixed the in-game SETTINGS screen showing only its title until scrolled.
+- The screen is now drawn with the same signal length the Pip-Boy OS uses, at the same speed as before.
+
 1.0.1 (2026-12-16)
 - Big games run a lot faster now. One 4 MB game went from about 18 FPS to 60.
 - Fixed slow menus in some games. One of them went from about 30 FPS to almost 60.
