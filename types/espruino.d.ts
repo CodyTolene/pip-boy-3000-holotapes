@@ -522,6 +522,10 @@ interface EspruinoUtils {
   /**
    * Resets the hardware watchdog timer. The OS calls it from its encoder
    * watches.
+   *
+   * JavaScript that runs for about 10 to 11 seconds without returning gets
+   * the Pip-Boy restarted by the watchdog. A long synchronous job calls this
+   * inside its loop, or is split up with `setTimeout`.
    */
   kickWatchdog(): void;
   /**
@@ -612,7 +616,11 @@ interface EspruinoUtils {
    * and let the Pip-Boy OS restore its own state.
    */
   reboot(): void;
-  /** Enters the deepest sleep state available (firmware use only). */
+  /**
+   * Starts the hardware watchdog, which restarts the device when it isn't
+   * kicked for `timeout` seconds. With `isAuto` (the default) the idle loop
+   * kicks it. Firmware use only: the OS has already started it.
+   */
   enableWatchdog(timeout?: number, isAuto?: boolean): void;
   /** CRC32 of the given data. */
   CRC32(data: string | ArrayBuffer | Uint8Array): number;

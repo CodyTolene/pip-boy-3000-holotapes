@@ -28,8 +28,10 @@ rules - including notes that used to live in the README.
 
 - **Platform:** Pip-Boy 3000 replica running Espruino, a JavaScript interpreter
   for microcontrollers. Not the older Pip-Boy 3000 Mk V; some APIs differ.
-- **Display:** 480x320, 4bpp. Color indices 0 (black) to 3 (white), with 1 and 2
-  as intermediate greys.
+- **Display:** 480x320. Apps draw into `h`, the OS's 2bpp screen buffer: color
+  indices 0 (black) to 3 (white), with 1 and 2 as intermediate greys, tinted by
+  the theme. `g` is the LCD itself (RGB565), not another name for `h`; read its
+  declaration in `types/graphics.d.ts` before drawing with it.
 - **Input:** two scroll wheels (`knob1`, `knob2`), each of which also presses.
 - **Memory:** extremely constrained. Every variable allocation consumes a scarce
   block.
