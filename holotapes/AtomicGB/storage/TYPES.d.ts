@@ -377,9 +377,10 @@ interface AtomicGBFault {
 /** What the Settings screen is given when it's opened over a paused game. */
 interface AtomicGBSetParam {
   /**
-   * Called for BACK. The game scene removes the Settings screen in here and
-   * draws its pause menu again. Without this the screen was opened from the
-   * main menu, so BACK loads the library and DIAGNOSTIC is in the list.
+   * Called for BACK. The game scene takes the wheels back and draws its pause
+   * menu again, then the Settings screen removes itself. Without this the
+   * screen was opened from the main menu, so BACK loads the library and
+   * DIAGNOSTIC is in the list.
    */
   x: () => void;
   /** Path of the game's button map, written when it changed. */
