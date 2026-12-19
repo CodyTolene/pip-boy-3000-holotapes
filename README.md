@@ -301,6 +301,9 @@ card (replacing what is there), checks every file arrived intact, writes
 `APPINFO/<ID>.info`, and reboots the Pip-Boy so the Holotape shows under ITEMS >
 MISC. It uses the same serial commands as a pip-boy.com install.
 
+Every upload saves a log under `tmp/upload/`. If one fails, attach that file to
+your bug report. It does not contain the uploaded files.
+
 ### Build <a name="build"></a>
 
 ```sh

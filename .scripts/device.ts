@@ -181,7 +181,7 @@ async function serve(args: readonly string[]): Promise<void> {
       const answer = await device.evalJson<object | string | number | null>(
         body.code ?? '',
         body.timeoutMs ?? 10000,
-        { interruptBeforeEval: false },
+        { interruptIfStuck: false },
       );
       return answer.ok
         ? { ok: true, value: JSON.stringify(answer.value) }
