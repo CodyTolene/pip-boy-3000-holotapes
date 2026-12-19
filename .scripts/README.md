@@ -65,7 +65,6 @@ npm run upload                          # numbered list, pick by number or name
 npm run upload -- AtomicGB              # skip the list (folder name or id)
 npm run upload -- AtomicGB --port COM5  # choose the serial port
 npm run upload -- AtomicGB --dry-run    # print the plan, open no port
-npm run upload -- AtomicGB --log        # save the details to a file
 npm run upload -- --self-test           # offline protocol checks
 ```
 
@@ -104,12 +103,12 @@ Pip-Boy is running, and during startup that leaves the OS half loaded. Every
 write has a time limit, so a Pip-Boy that stops reading ends the upload with an
 error instead of freezing it.
 
-When an upload fails on someone else's computer or Pip-Boy, ask them to run it
-again with `--log` and send the file it names under `tmp/upload/`. It has every
-command with its timing and answer, what the Pip-Boy printed, its OS version,
-memory and state, and the end of its `LOGS/log.txt`. The contents of the
-uploaded files are left out. The file is written as the upload goes, so it is
-still there after the script is stopped by hand.
+Every upload writes a log to `tmp/upload/` (a dry run doesn't). When one fails
+on someone else's computer or Pip-Boy, ask them for the file it names. It has
+every command with its timing and answer, what the Pip-Boy printed, its OS
+version, memory and state, and the end of its `LOGS/log.txt`. The contents of
+the uploaded files are left out. The file is written as the upload goes, so it
+is still there after the script is stopped by hand.
 
 # AI-Assisted Changes
 
@@ -125,7 +124,7 @@ them carefully before you use or change them.
 | 09/19/2026 | Had AI help me update the `README.md` and `agents.md` files with all of my own personal notes and new project updates. | Reviewed and tested.                                                                                                                                              |
 | 12/06/2026 | Added `upload.ts`, `device.ts` and `upload/` (`npm run upload`, `npm run device`).                                     | Not created by AI: the install and serial code was copied over from Pip-Boy.com and reused here, with AI helping adapt it to this repo. Tested on a Pip-Boy 3000. |
 | 12/06/2026 | Added `build/native.ts` and `build/native.ld`, which compile a holotape's `.c` source to a `.bin` during the build.    | Written with AI assistance. Tested locally; CI step not yet run.                                                                                                  |
-| 12/18/2026 | Fixed `npm run upload` freezing after it connects and added `--log` (`upload.ts`, `upload/`).                          | Written with AI assistance. Tested on a Pip-Boy 3000 (OS 1.2.0).                                                                                                  |
+| 12/18/2026 | Fixed `npm run upload` freezing after it connects and added a log of every upload (`upload.ts`, `upload/`).            | Written with AI assistance. Tested on a Pip-Boy 3000 (OS 1.2.0).                                                                                                  |
 
 Personally reviewed and tested all AI-assisted changes, which were mostly
 converting JS to TS files, and building scripts that test the code thoroughly.

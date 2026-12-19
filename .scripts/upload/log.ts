@@ -7,7 +7,7 @@
  * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
  */
 /**
- * The file `npm run upload -- --log` writes, for someone to send along when an
+ * The file every `npm run upload` writes, for someone to send along when an
  * upload fails on a computer or a Pip-Boy that isn't at hand.
  *
  * It holds what the script did and what came back, never what is in the
@@ -62,13 +62,21 @@ export class UploadLog {
   public readonly filePath: string;
   private readonly started: number;
 
-  /** Adds text, each line with the seconds since the log was started. */
+  /**
+   * Adds text, each line with the seconds since the log was started. A line
+   * that can't be written is dropped: a full disk is no reason to stop an
+   * upload halfway.
+   */
   public write(text: string): void {
     const seconds = ((Date.now() - this.started) / 1000).toFixed(3).padStart(8);
     const lines = text
       .split(/\r?\n/)
       .filter((line) => line.trim())
       .map((line) => `${seconds}  ${line}\n`);
-    appendFileSync(this.filePath, lines.join(''));
+    try {
+      appendFileSync(this.filePath, lines.join(''));
+    } catch {
+      // Nothing useful to do about it here.
+    }
   }
 }

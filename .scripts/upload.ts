@@ -19,12 +19,13 @@
  * The serial protocol is the one pip-boy.com uses for its own installs; see
  * `upload/protocol.ts` for the commands.
  *
+ * Every upload writes a log to `tmp/upload/`; see `upload/log.ts`.
+ *
  * Usage:
  *   npm run upload                         choose from the list
  *   npm run upload -- <Name>               skip the list
  *   npm run upload -- <Name> --port COM5   choose the serial port
  *   npm run upload -- <Name> --dry-run     show the plan, open no port
- *   npm run upload -- <Name> --log         save the details to a file
  *   npm run upload -- --help               every option
  */
 import { spawn } from 'node:child_process';
@@ -66,18 +67,18 @@ const helpText = `Upload a holotape to a Pip-Boy 3000 over USB serial.
   --no-optional   Skip the storageOptional files without asking.
   --no-build      Use the existing dist/ instead of rebuilding.
   --no-reboot     Leave the device running instead of rebooting it afterwards.
-  --log           Save every step, its timing, and the Pip-Boy's answers to a
-                  file under tmp/upload/, to send along when an upload fails.
-                  The contents of the uploaded files are left out.
   --self-test     Run the offline protocol checks and exit.
   --help          Show this text.
+
+Every upload saves its steps, their timing, and the Pip-Boy's answers to a file
+under tmp/upload/, to send along when one fails. The contents of the uploaded
+files are left out.
 `;
 
 interface Options {
   build: boolean;
   dryRun: boolean;
   help: boolean;
-  log: boolean;
   name: string | undefined;
   /** `undefined` means ask (or skip them when there is no terminal). */
   optional: boolean | undefined;
@@ -92,7 +93,6 @@ function parseOptions(): Options {
     options: {
       'dry-run': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
-      log: { type: 'boolean', default: false },
       'no-build': { type: 'boolean', default: false },
       'no-optional': { type: 'boolean', default: false },
       'no-reboot': { type: 'boolean', default: false },
@@ -115,7 +115,6 @@ function parseOptions(): Options {
     build: !values['no-build'],
     dryRun: values['dry-run'],
     help: values.help,
-    log: values.log,
     name: positionals[0],
     optional: values.optional
       ? true
@@ -178,7 +177,7 @@ async function ask(question: string): Promise<string> {
   return answer.trim();
 }
 
-/** The `--log` file, when there is one. */
+/** This upload's log. A dry run has none, and an upload can do without. */
 let log: UploadLog | undefined;
 
 function print(text = ''): void {
@@ -186,9 +185,15 @@ function print(text = ''): void {
   log?.write(text);
 }
 
-/** Starts the `--log` file with what is worth knowing about this computer. */
+/** Starts the log with what is worth knowing about this computer. */
 function startLog(): void {
-  log = new UploadLog(path.join(rootDir, 'tmp', 'upload'));
+  try {
+    log = new UploadLog(path.join(rootDir, 'tmp', 'upload'));
+  } catch (error) {
+    print(`\nUploading without a log: ${String(error)}`);
+    return;
+  }
+
   log.write(
     `Upload log, ${new Date().toISOString()}\n` +
       `${os.type()} ${os.release()} ${os.arch()}, Node ${process.version}\n` +
@@ -455,10 +460,8 @@ async function upload(plan: UploadPlan, options: Options): Promise<void> {
   prompt = undefined;
 
   const activeLog = log;
-  if (activeLog) {
-    const ports = await listPorts();
-    activeLog.write(`Ports: ${ports.map(describePort).join('; ') || 'none'}`);
-  }
+  const ports = await listPorts().catch((): PortCandidate[] => []);
+  activeLog?.write(`Ports: ${ports.map(describePort).join('; ') || 'none'}`);
 
   print(`\nOpening ${portPath}...`);
   const device = new PipBoyDevice(
@@ -529,13 +532,7 @@ async function upload(plan: UploadPlan, options: Options): Promise<void> {
       // too, the first error is the one worth reporting.
       await device.endFileTransferMode().catch(() => undefined);
     }
-    if (log) throw error;
-
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `${message}\n\nTo save the details to a file, run it again with --log.`,
-      { cause: error },
-    );
+    throw error;
   } finally {
     try {
       await device.close();
@@ -557,8 +554,6 @@ async function main(): Promise<void> {
     await runSelfTest();
     return;
   }
-
-  if (options.log) startLog();
 
   const folder = await chooseHolotape(options.name);
   print(`\nSelected ${folder}.`);
@@ -582,6 +577,7 @@ async function main(): Promise<void> {
     folder,
     includeOptional,
   );
+  if (!options.dryRun) startLog();
   printPlan(plan);
 
   if (options.dryRun) {
@@ -603,6 +599,10 @@ main()
     prompt?.close();
     if (log) {
       const shown = path.relative(rootDir, log.filePath).replaceAll('\\', '/');
-      process.stdout.write(`\nLog saved to ${shown}\n`);
+      process.stdout.write(
+        process.exitCode
+          ? `\nEvery step is in ${shown}\nSend that file along if you report this.\n`
+          : `\nLog saved to ${shown}\n`,
+      );
     }
   });

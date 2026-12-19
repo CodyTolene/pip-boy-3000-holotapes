@@ -313,7 +313,7 @@ export function restartOsExpression(): string {
   );
 }
 
-/** What {@link deviceInfoExpression} reports, for the `--log` file. */
+/** What {@link deviceInfoExpression} reports, for the log file. */
 export interface DeviceInfo {
   /** Interpreter build, such as `2v29.421`. */
   build?: string;
