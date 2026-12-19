@@ -24,15 +24,18 @@
  *   npm run upload -- <Name>               skip the list
  *   npm run upload -- <Name> --port COM5   choose the serial port
  *   npm run upload -- <Name> --dry-run     show the plan, open no port
+ *   npm run upload -- <Name> --log         save the details to a file
  *   npm run upload -- --help               every option
  */
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 
 import { PipBoyDevice } from './upload/device.ts';
+import { UploadLog } from './upload/log.ts';
 import {
   createUploadPlan,
   listHolotapes,
@@ -63,6 +66,9 @@ const helpText = `Upload a holotape to a Pip-Boy 3000 over USB serial.
   --no-optional   Skip the storageOptional files without asking.
   --no-build      Use the existing dist/ instead of rebuilding.
   --no-reboot     Leave the device running instead of rebooting it afterwards.
+  --log           Save every step, its timing, and the Pip-Boy's answers to a
+                  file under tmp/upload/, to send along when an upload fails.
+                  The contents of the uploaded files are left out.
   --self-test     Run the offline protocol checks and exit.
   --help          Show this text.
 `;
@@ -71,6 +77,7 @@ interface Options {
   build: boolean;
   dryRun: boolean;
   help: boolean;
+  log: boolean;
   name: string | undefined;
   /** `undefined` means ask (or skip them when there is no terminal). */
   optional: boolean | undefined;
@@ -85,6 +92,7 @@ function parseOptions(): Options {
     options: {
       'dry-run': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
+      log: { type: 'boolean', default: false },
       'no-build': { type: 'boolean', default: false },
       'no-optional': { type: 'boolean', default: false },
       'no-reboot': { type: 'boolean', default: false },
@@ -107,6 +115,7 @@ function parseOptions(): Options {
     build: !values['no-build'],
     dryRun: values['dry-run'],
     help: values.help,
+    log: values.log,
     name: positionals[0],
     optional: values.optional
       ? true
@@ -169,8 +178,41 @@ async function ask(question: string): Promise<string> {
   return answer.trim();
 }
 
+/** The `--log` file, when there is one. */
+let log: UploadLog | undefined;
+
 function print(text = ''): void {
   process.stdout.write(`${text}\n`);
+  log?.write(text);
+}
+
+/** Starts the `--log` file with what is worth knowing about this computer. */
+function startLog(): void {
+  log = new UploadLog(path.join(rootDir, 'tmp', 'upload'));
+  log.write(
+    `Upload log, ${new Date().toISOString()}\n` +
+      `${os.type()} ${os.release()} ${os.arch()}, Node ${process.version}\n` +
+      `Options: ${process.argv.slice(2).join(' ')}`,
+  );
+}
+
+/** Adds the Pip-Boy's state to the log, as far as it still answers. */
+async function logDevice(
+  device: PipBoyDevice,
+  when: string,
+  withOsLog: boolean,
+): Promise<void> {
+  if (!log) return;
+
+  try {
+    const info = await device.readInfo();
+    log.write(`Pip-Boy ${when}: ${JSON.stringify(info)}`);
+    if (!withOsLog) return;
+    const osLog = await device.readOsLog();
+    log.write(`End of its LOGS/log.txt:\n${osLog ?? '(could not be read)'}`);
+  } catch (error) {
+    log.write(`Could not read the Pip-Boy ${when}: ${String(error)}`);
+  }
 }
 
 function formatBytes(size: number): string {
@@ -412,34 +454,51 @@ async function upload(plan: UploadPlan, options: Options): Promise<void> {
   prompt?.close();
   prompt = undefined;
 
+  const activeLog = log;
+  if (activeLog) {
+    const ports = await listPorts();
+    activeLog.write(`Ports: ${ports.map(describePort).join('; ') || 'none'}`);
+  }
+
   print(`\nOpening ${portPath}...`);
-  const device = new PipBoyDevice(await openSerialLink(portPath));
+  const device = new PipBoyDevice(
+    await openSerialLink(portPath),
+    {},
+    activeLog ? (line): void => activeLog.write(line) : undefined,
+  );
   const started = Date.now();
+  let transferring = false;
 
   try {
     const board = await device.connect();
     print(`Connected${board ? ` (board ${board})` : ''}.`);
 
+    // Its own log waits until the OS is ready: a game may have too little
+    // memory left to read it.
+    await logDevice(device, 'after connecting', false);
+    if (!(await device.prepareOs(print))) {
+      print('The Pip-Boy still does not look ready. Trying the upload anyway.');
+    }
+
+    await logDevice(device, 'before the transfer', true);
+
+    print('Preparing the Pip-Boy for the transfer...');
+    transferring = true;
     await device.beginFileTransferMode(['File transfer mode', 'Preparing...']);
 
-    try {
-      for (const [index, file] of plan.files.entries()) {
-        const position = `${index + 1} of ${plan.files.length}`;
-        await device.setFileTransferStatus([
-          'File transfer mode',
-          `Uploading file ${position}`,
-        ]);
-        await uploadFile(
-          device,
-          file,
-          `[${String(index + 1).padStart(String(plan.files.length).length)}/${plan.files.length}]`,
-        );
-      }
-    } catch (error) {
-      // Never leave the device frozen with its timers stopped.
-      await device.endFileTransferMode();
-      throw error;
+    for (const [index, file] of plan.files.entries()) {
+      const position = `${index + 1} of ${plan.files.length}`;
+      await device.setFileTransferStatus([
+        'File transfer mode',
+        `Uploading file ${position}`,
+      ]);
+      await uploadFile(
+        device,
+        file,
+        `[${String(index + 1).padStart(String(plan.files.length).length)}/${plan.files.length}]`,
+      );
     }
+    transferring = false;
 
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     print(`\nUploaded ${plan.files.length} files in ${seconds}s.`);
@@ -463,6 +522,20 @@ async function upload(plan: UploadPlan, options: Options): Promise<void> {
           `see ${plan.name} under ITEMS > MISC.`,
       );
     }
+  } catch (error) {
+    await logDevice(device, 'after the error', true);
+    if (transferring) {
+      // Never leave the device frozen with its timers stopped. When this fails
+      // too, the first error is the one worth reporting.
+      await device.endFileTransferMode().catch(() => undefined);
+    }
+    if (log) throw error;
+
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${message}\n\nTo save the details to a file, run it again with --log.`,
+      { cause: error },
+    );
   } finally {
     try {
       await device.close();
@@ -484,6 +557,8 @@ async function main(): Promise<void> {
     await runSelfTest();
     return;
   }
+
+  if (options.log) startLog();
 
   const folder = await chooseHolotape(options.name);
   print(`\nSelected ${folder}.`);
@@ -521,8 +596,13 @@ main()
   .catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`\n${message}\n`);
+    log?.write(`ERROR: ${message}`);
     process.exitCode = 1;
   })
   .finally(() => {
     prompt?.close();
+    if (log) {
+      const shown = path.relative(rootDir, log.filePath).replaceAll('\\', '/');
+      process.stdout.write(`\nLog saved to ${shown}\n`);
+    }
   });

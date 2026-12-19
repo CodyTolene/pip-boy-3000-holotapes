@@ -78,6 +78,10 @@ export async function openSerialLink(portPath: string): Promise<SerialLink> {
     path: portPath,
   });
 
+  // Failed writes and closes already reject below. Without a listener the port
+  // would also raise them as an uncaught error and end the process.
+  port.on('error', () => undefined);
+
   await new Promise<void>((resolve, reject) => {
     port.open(callback(resolve, reject));
   });
@@ -106,13 +110,9 @@ export async function openSerialLink(portPath: string): Promise<SerialLink> {
     },
     write: (data) =>
       new Promise<void>((resolve, reject) => {
-        port.write(Buffer.from(data), (error) => {
-          if (error) {
-            reject(error);
-            return;
-          }
-          port.drain(callback(resolve, reject));
-        });
+        // No drain: the device answers every command, and waiting for the
+        // driver to flush is one more call that can block for good.
+        port.write(Buffer.from(data), callback(resolve, reject));
       }),
   };
 }

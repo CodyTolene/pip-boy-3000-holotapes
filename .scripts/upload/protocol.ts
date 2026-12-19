@@ -16,8 +16,8 @@
  * Web Serial, so a file uploaded here lands on the SD card exactly as a
  * website install would write it.
  *
- * `crcBlocksExpression` is the one addition; the website does not verify what
- * it wrote.
+ * The additions are `crcBlocksExpression`, because the website does not verify
+ * what it wrote, and the OS state check and restart that come before a transfer.
  */
 
 /** Raw bytes carried by one base64 chunk. Same as the website. */
@@ -276,16 +276,116 @@ export function boardExpression(): string {
 }
 
 /**
+ * What the Pip-Boy's OS is doing:
+ *
+ * - `ready`: on its menu or in a holotape, with nothing half loaded.
+ * - `starting`: still booting, or in the middle of a menu change.
+ * - `stopped`: up, but its screen timer is gone. It is asleep, showing its
+ *   error box, left over from an interrupted upload, or shut down by a
+ *   holotape that takes the whole device over.
+ */
+export type OsState = 'ready' | 'starting' | 'stopped';
+
+/** Reports the {@link OsState}. */
+export function osStateExpression(): string {
+  return (
+    `(function(){` +
+    `if(typeof Pip==='undefined')return 'starting';` +
+    `var flip=Pip.timers&&Pip.timers.flip;` +
+    `if(!Pip.remove||(Pip.running&&!flip))return 'stopped';` +
+    `return flip&&!Pip.menuChanging?'ready':'starting';` +
+    `})()`
+  );
+}
+
+/**
+ * Closes whatever is open, so a game can write its save, then loads the OS
+ * again from scratch. The USB connection stays up.
+ */
+export function restartOsExpression(): string {
+  return (
+    `(function(){` +
+    `try{if(Pip.CURRENT&&Pip.CURRENT.remove)Pip.CURRENT.remove();}catch(e){}` +
+    `try{if(Pip.sleeping===true&&Pip.wake)Pip.wake();}catch(e){}` +
+    `setTimeout(load,100);` +
+    `return true;` +
+    `})()`
+  );
+}
+
+/** What {@link deviceInfoExpression} reports, for the `--log` file. */
+export interface DeviceInfo {
+  /** Interpreter build, such as `2v29.421`. */
+  build?: string;
+  /** Free memory blocks, out of `totalMemory`. */
+  freeMemory: number;
+  menuChanging?: boolean | number;
+  /** Pip-OS version, such as `1.2.0`. */
+  os?: string | null;
+  /** Id of the open menu page or holotape. */
+  page?: string;
+  running?: boolean;
+  sleeping?: boolean | string;
+  /** Names of the OS timers that are running. */
+  timers?: string | null;
+  totalMemory: number;
+}
+
+/** Versions, memory, and what the OS is doing. Changes nothing. */
+export function deviceInfoExpression(): string {
+  return (
+    `(function(){` +
+    `var p=typeof Pip==='undefined'?{}:Pip,m=process.memory(false);` +
+    `return {os:typeof VERSION==='undefined'?null:VERSION,` +
+    `build:process.env.VERSION,` +
+    `page:p.CURRENT&&p.CURRENT.id,` +
+    `running:p.running,menuChanging:p.menuChanging,sleeping:p.sleeping,` +
+    `timers:p.timers?Object.keys(p.timers).join(' '):null,` +
+    `freeMemory:m.free,totalMemory:m.total};` +
+    `})()`
+  );
+}
+
+/**
+ * The end of the log the OS keeps on the SD card. Only the end, because reading
+ * the whole file can run the device out of memory.
+ */
+export function deviceLogExpression(length: number): string {
+  return (
+    `(function(){` +
+    `var p='LOGS/log.txt',s=require('fs').statSync(p);` +
+    `if(!s||!s.size)return '';` +
+    `var f=E.openFile(p,'r');` +
+    `if(s.size>${length})f.seek(s.size-${length});` +
+    `var d=f.read(${length});` +
+    `f.close();` +
+    `return d;` +
+    `})()`
+  );
+}
+
+/**
  * Stops the OS timers, drops the active page, disables the scan effect, and
  * defragments the heap so a transfer has the device's memory and CPU. Every
  * step is feature-detected for older firmware.
+ *
+ * The page is removed here rather than with `Pip.remove()`, which restarts the
+ * device when a page's own cleanup throws. `noReboot` is the firmware's own
+ * setting: without it an error box restarts the device 15 seconds later, in
+ * the middle of the transfer. It is only changed in memory, never saved.
  */
 export function enterFileTransferModeExpression(): string {
   return `
     (() => {
       try {
         if (typeof Pip !== 'undefined') {
-          if (Pip.remove) Pip.remove();
+          try {
+            if (Pip.CURRENT && Pip.CURRENT.remove) Pip.CURRENT.remove();
+          } catch (error) {}
+          Pip.CURRENT = { remove: function () {} };
+          if (Pip.settings && !Pip.settings.noReboot) {
+            Pip.settings.noReboot = 'upload';
+          }
           if (Pip.removeSubmenu) Pip.removeSubmenu();
           if (Pip.audioStop) Pip.audioStop();
           if (Pip.stopTimers) Pip.stopTimers();
@@ -294,7 +394,7 @@ export function enterFileTransferModeExpression(): string {
         if (typeof E !== 'undefined' && E.defrag) E.defrag();
         if (typeof g !== 'undefined') {
           g.clear(1);
-          g.flip();
+          if (g.flip) g.flip();
         }
         return { ok: true };
       } catch (error) {
@@ -330,7 +430,7 @@ export function fileTransferStatusExpression(lines: readonly string[]): string {
             top + headerHeight + i * bodyLineHeight + bodyLineHeight / 2,
           );
         }
-        g.flip();
+        if (g.flip) g.flip();
         return { ok: true };
       } catch (error) {
         return { ok: false, error: String(error) };
@@ -348,6 +448,9 @@ export function exitFileTransferModeExpression(): string {
     (() => {
       try {
         if (typeof Pip !== 'undefined') {
+          if (Pip.settings && Pip.settings.noReboot === 'upload') {
+            delete Pip.settings.noReboot;
+          }
           if (Pip.blitOptions) Pip.blitOptions.noScanEffect = 0;
           if (Pip.startTimers) Pip.startTimers();
           if (Pip.loadMenu) Pip.loadMenu();

@@ -293,6 +293,7 @@ npm run upload                          # Pick a Holotape from a list
 npm run upload -- AtomicGB              # Or name it (folder name or id)
 npm run upload -- AtomicGB --port COM5  # Choose the serial port
 npm run upload -- AtomicGB --dry-run    # Show what would be written, open no port
+npm run upload -- AtomicGB --log        # Save the details to a file
 npm run upload -- --help                # Every option
 ```
 
@@ -300,6 +301,9 @@ This builds the repo, writes each `storage` file to its `pipboy` path on the SD
 card (replacing what is there), checks every file arrived intact, writes
 `APPINFO/<ID>.info`, and reboots the Pip-Boy so the Holotape shows under ITEMS >
 MISC. It uses the same serial commands as a pip-boy.com install.
+
+If an upload fails, run it again with `--log` and attach the file it saves under
+`tmp/upload/` to your bug report. It does not contain the uploaded files.
 
 ### Build <a name="build"></a>
 
