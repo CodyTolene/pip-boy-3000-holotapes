@@ -25,22 +25,30 @@ with **VQ + escape**, games and video run at around 30 frames per second.
 
 ### Requirements
 
-- A Windows PC.
-- The PipStream companion app: download `PipStream.exe` from the
+- A Windows, macOS or Linux computer.
+- The PipStream companion app for your system, from the
   [PipStreamApp releases](https://github.com/AidansLab/PipStreamApp/releases).
-  Nothing else needs installing. (It can also be run from source with Python;
-  see [AidansLab/PipStreamApp](https://github.com/AidansLab/PipStreamApp).)
+  Python isn't needed. (It can also be run from source; see
+  [AidansLab/PipStreamApp](https://github.com/AidansLab/PipStreamApp).)
+- **macOS**: allow **Screen Recording** for PipStream when asked. The app isn't
+  signed, so the first time, right-click it and choose **Open**.
+- **Linux**: your user needs access to serial ports, and Wayland desktops need
+  GStreamer's PipeWire plugin. The app tells you if either is missing.
+
+The [PipStreamApp README](https://github.com/AidansLab/PipStreamApp#readme) has
+the full macOS and Linux setup steps.
 
 ### Setup
 
 1. Install the holotape on the Pip-Boy and plug the Pip-Boy into the computer
-   with a USB cable, ideally into a port on the back of the PC (see Tips).
+   with a USB cable, ideally straight into the computer (see Tips).
 2. Close any Pip-Boy.com, Espruino Web IDE, or TWC upgrade page tabs connected
    to the Pip-Boy. Only one program can use the USB connection at a time.
 3. Open PipStream on the Pip-Boy. It shows `WAITING FOR PC`.
-4. Run `PipStream.exe` on the computer.
+4. Run PipStream on the computer.
 5. Pick the Pip-Boy's port under **Device** and click **Connect**.
-6. Pick a screen or window under **Source** and click **Start streaming**.
+6. Pick a screen or window under **Source** and click **Start streaming**. On
+   Linux with Wayland, the desktop then asks which one to share.
 
 ### Controls
 
@@ -54,16 +62,24 @@ The left side of the window previews exactly what the Pip-Boy shows, with live
 statistics underneath: frames per second, data rate, how much of each frame was
 sent, and how long capture, processing and sending took.
 
+**Device**
+
+Shows the connection and, once enough has been streamed with Turbo USB, how fast
+the USB port is. If the port is slow, the app says so and suggests what to try.
+
 **Source**
 
-- The whole desktop, a single display, or any open window.
+- The whole desktop, a single display, or any open window. On Linux with
+  Wayland, pick **Screen** or **Window** here and choose which one in the
+  desktop's own dialog.
 - Windows are captured as a region of the screen, so keep them visible. Tick
-  **Capture window directly** to capture a window even when it is covered; some
-  apps (often GPU-accelerated ones) come out blank this way.
-- **Fast capture** (on by default) grabs the screen through Windows Desktop
-  Duplication in about a millisecond instead of about 25, and only when
-  something changed. It works with Windows HDR on. If the picture ever looks
-  wrong, untick it to use the older, slower capture.
+  **Capture window directly** (Windows and macOS) to capture a window even when
+  it is covered; some apps (often GPU-accelerated ones) come out blank this way.
+  Wayland always captures the window itself.
+- **Fast capture** (Windows only, on by default) grabs the screen through
+  Windows Desktop Duplication in about a millisecond instead of about 25, and
+  only when something changed. It works with Windows HDR on. If the picture ever
+  looks wrong, untick it to use the older, slower capture.
 
 **Output**
 
@@ -114,12 +130,14 @@ Each setting has a short explanation under it in the app.
   on a laptop.
 
 **Record log**, next to **Start streaming**, records timing for every frame sent
-and saves a summary and a CSV in a `logs` folder next to the app. The summary is
-copied to the clipboard, ready to paste into a bug report.
+and saves a summary and a CSV in a `logs` folder next to the app
+(`~/Library/Logs/PipStream` for the macOS app). The summary is copied to the
+clipboard, ready to paste into a bug report.
 
 ### Performance
 
-With Turbo USB the stream moves around 850 to 950 KB per second.
+With Turbo USB the stream moves around 850 to 950 KB per second on a good USB
+port. The frame rates below are for that speed.
 
 - **Green**: about 25 to 30 frames per second for games and video.
 - **Full colour, VQ + escape**: about 30 frames per second for games and video.
@@ -132,9 +150,13 @@ faster with any method.
 
 ### Tips
 
-- **Use a USB port on the back of the PC.** Front-panel ports, monitor ports,
-  docks and hubs can cut the speed by 10% or more.
-- Fast capture works with Windows HDR on; there's no need to turn HDR off.
+- **Plug straight into the computer, and try another port or cable if it's
+  slow.** On a desktop PC, use a port on the back. Front-panel ports, monitor
+  ports, docks and hubs can cut the speed by 10% or more, and some ports and
+  cables are several times slower. The speed is shown under **Device**: 800 KB
+  per second or more is normal.
+- On Windows, fast capture works with Windows HDR on; there's no need to turn
+  HDR off.
 - For video or camera footage in colour, a colour tolerance of about 16 often
   gives a noticeably faster stream with little visible difference.
 
@@ -146,7 +168,8 @@ faster with any method.
   screen off.
 - If the companion app is closed or the cable is pulled mid-stream, the Pip-Boy
   keeps showing the last frame until you exit the holotape.
-- The companion app is Windows only for now.
+- If streaming stops with `TURBO ERR -6`, update the companion app. Older
+  versions could cause it in full colour.
 - Green mode draws with the colours of your Pip-Boy's theme, worked out the same
   way the Pip-Boy OS does.
 - `PIPDEC.BIN` is compiled from C; its source is `storage/PIPDEC.c` in this
