@@ -230,6 +230,12 @@ interface PipAccelerometer {
    * components.
    */
   read(): number[];
+  /**
+   * Reads the interrupt source register, which releases a latched tap on
+   * the `ACCEL_INT` line so the next tap can fire it again. The OS flip
+   * timer already does this within 50ms of a tap.
+   */
+  releaseInt?(): void;
   [key: string]: PipValue;
 }
 
