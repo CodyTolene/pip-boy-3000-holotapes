@@ -32,8 +32,112 @@
   // yet, -1 = not possible this session (no room, or unusable). E.nativeCall copies code given as data into RAM; called with an
   // address it runs in place, and from flash (ART cache, no bus contention
   // with the decoder's own data) it decodes and draws ~25% faster. Written
-  // by the first cfg() to the Storage file pipstream.dec, erased in remove().
+  // by the first cfg() to the Storage file pipstream.dec, taken out again in
+  // remove().
   let fl = 0;
+  // Storage has to be required: it is not a global on the Pip-Boy.
+  const St = require('Storage');
+  // Timeout that makes room in Storage at launch, see room().
+  let to: number | undefined;
+
+  // Whether n bytes of Storage match their copy in the 64KB below.
+  function eq(n: number): boolean {
+    let o = 0;
+    while (
+      o < n &&
+      E.memoryArea(0x08060000 + o, Math.min(1024, n - o)) ==
+        E.memoryArea(0x10000000 + o, Math.min(1024, n - o))
+    )
+      o += 1024;
+    return o >= n;
+  }
+
+  // Gives back the room of erased files after the last live one. An erased
+  // file keeps its room until the flash sector is erased, and Storage is one
+  // 128KB sector with the OS's code in it. St.compact() needs a single piece
+  // of free RAM as big as every live file (55KB), which there never is with
+  // the OS loaded, so it silently does nothing.
+  //
+  // The live part is copied instead to the 64KB that starts with the
+  // firmware's sound queue and ends with the screen buffer, both unused at
+  // this point. The sector is erased and the same bytes go back to the same
+  // addresses, so the OS carries on running from them. Raw flash calls are
+  // used because St.eraseAll() would clear the OS's pointers to its code.
+  //
+  // Nothing may be running from the erased part: this code is in RAM, and
+  // the decoder only runs inside turbo() and draw().
+  //
+  // If the power goes in the middle, the firmware puts the OS back from
+  // FW.JS at the next start, as long as VERSION is missing. It is written
+  // after the OS's code for that reason. Anything unexpected ends this
+  // before the erase.
+  function tidy(): void {
+    const F = require('Flash');
+    const L = St.list();
+    const w = F.getPage(0x08060000);
+    let d: string | undefined;
+    let a = 0;
+    let b = 0;
+    let v = 0;
+    let n = 0;
+    let k = 0;
+    let o = 0;
+    for (k = 0; k < L.length; k++) {
+      d = St.read(L[k]);
+      a = d ? E.getAddressOf(d, true) : 0;
+      if (!d || a < 0x08060000) return;
+      if (L[k] == '.bootcde') b = a;
+      if (L[k] == 'VERSION') v = a;
+      n = Math.max(n, ((a + d.length + 3) & ~3) - 0x08060000);
+    }
+    if (
+      !St.getStats().trashBytes ||
+      !b ||
+      v < b ||
+      n > 65536 ||
+      n < St.getStats().fileBytes ||
+      !w ||
+      w.addr != 0x08060000 ||
+      w.length != 131072 ||
+      E.getAddressOf(h.buffer, true) != 0x10006a00 ||
+      !fs.statSync('FW.JS')
+    )
+      return;
+    h.clear()
+      .setColor(3)
+      .setFontMonofonto18()
+      .setFontAlign(0, 0)
+      .drawString('PLEASE WAIT\nKEEP THE POWER ON', 240, 160)
+      .flip();
+    Pip.audioStop();
+    process.memory(true);
+    // The sound queue has to be empty: 13,568 samples free.
+    a = getTime() + 0.5;
+    while (Pip.audioGetFree() != 13568) if (getTime() > a) return;
+    new Uint8Array(E.toArrayBuffer(E.memoryArea(0x10000000, n))).set(
+      new Uint8Array(E.toArrayBuffer(E.memoryArea(0x08060000, n))),
+    );
+    if (!eq(n)) return;
+    for (k = 0; k < 3; k++) {
+      try {
+        E.kickWatchdog();
+        F.erasePage(0x08060000);
+        E.kickWatchdog();
+        for (o = 0; o < n; o += 1024)
+          F.write(
+            E.memoryArea(0x10000000 + o, Math.min(1024, n - o)),
+            0x08060000 + o,
+          );
+        if (eq(n)) return;
+      } catch {
+        // Tried again from the start.
+      }
+    }
+    // Three tries failed, so the OS's code is damaged and can't be returned
+    // to. An empty sector makes the firmware reinstall it from FW.JS.
+    F.erasePage(0x08060000);
+    E.reboot();
+  }
 
   function status(msg: string): void {
     h.clear()
@@ -190,6 +294,10 @@
   }
 
   function cfg(c: PipStreamConfig): void {
+    // Declared here, not in the block that uses them: Espruino doesn't scope
+    // to blocks, and the minifier would give them the name of c.
+    let bin!: string;
+    let a = 0;
     g = c;
     fy2 = -1;
     hv = new Uint8Array(h.buffer);
@@ -215,22 +323,18 @@
       (c.T || E.getAddressOf(pk!, true))
     ) {
       if (!fl) {
-        const ST = require('Storage');
-        const bin = fs.readFileSync('HOLO/PIPSTREAM/PIPDEC.BIN');
+        bin = fs.readFileSync('HOLO/PIPSTREAM/PIPDEC.BIN');
         // Needs room in flash and a 4-byte aligned copy (the code's
-        // constants are placed for that); otherwise run from RAM. Storage
-        // is journalled: erased files keep their space until compacted, so
-        // compact first when it looks full.
+        // constants are placed for that); otherwise run from RAM. Room is
+        // made at launch (see room()), not here: that takes a second or
+        // more, and the PC only waits 5 s for READY.
         fl = -1;
-        if (ST.getFree() <= bin.length + 256) ST.compact(true);
-        if (ST.getFree() > bin.length + 256 && ST.write('pipstream.dec', bin)) {
-          const a = E.getAddressOf(ST.read('pipstream.dec')!, true);
+        if (St.getFree() > bin.length + 256 && St.write('pipstream.dec', bin)) {
+          a = E.getAddressOf(St.read('pipstream.dec')!, true);
           if (a && !(a & 3)) fl = a + 1;
-          else {
-            ST.erase('pipstream.dec');
-            ST.compact(true);
-          }
         }
+        // Not held in RAM while streaming.
+        bin = '';
       }
       dec = (
         fl > 0
@@ -276,6 +380,20 @@
     if (dec && c.T) tt = setTimeout(turbo, 20);
   }
 
+  // At launch, before the PC connects: if erased files have left Storage too
+  // full for the decoder, gives their room back.
+  function room(): void {
+    const b = fs.statSync('HOLO/PIPSTREAM/PIPDEC.BIN');
+    to = undefined;
+    try {
+      if (b && St.getFree() <= b.size + 256) tidy();
+    } catch (e) {
+      console.log('PipStream: Storage not tidied: ' + e);
+    }
+    // tidy() leaves its copy in the screen buffer.
+    status('WAITING FOR PC');
+  }
+
   // Claims both wheels so the OS does not react while streaming.
   function onKnob(): void {}
 
@@ -284,6 +402,7 @@
   Pip.onExclusive('knob1', onKnob);
   Pip.onExclusive('knob2', onKnob);
   status('WAITING FOR PC');
+  to = setTimeout(room, 0);
 
   return {
     id: 'pipstream',
@@ -300,6 +419,8 @@
     stop: stopStream,
     remove: function (): void {
       if (tt) clearTimeout(tt);
+      if (to) clearTimeout(to);
+      dec = undefined;
       if (g) Pip.lastFlip = 0;
       Pip.removeListener('knob1', onKnob);
       Pip.removeListener('knob2', onKnob);
@@ -307,13 +428,19 @@
       else Pip.blitOptions.noScanEffect = sc;
       if (sf === void 0) delete Pip.blitOptions.idleFilter;
       else Pip.blitOptions.idleFilter = sf;
-      h.clear();
-      // Take the decoder's copy out of internal flash again, and compact so
-      // the erased file's space is really freed.
-      if (fl > 0) {
-        require('Storage').erase('pipstream.dec');
-        require('Storage').compact(true);
+      // Takes the decoder's copy out of internal flash and gives its room
+      // back. Nothing is erased if there is no copy (nothing was streamed).
+      // An error here would make the OS restart, so none gets out.
+      try {
+        if (St.read('pipstream.dec')) {
+          St.erase('pipstream.dec');
+          tidy();
+        }
+      } catch (e) {
+        console.log('PipStream: Storage not tidied: ' + e);
       }
+      // Last, as tidy() leaves its copy in the screen buffer.
+      h.clear();
     },
   };
 });
