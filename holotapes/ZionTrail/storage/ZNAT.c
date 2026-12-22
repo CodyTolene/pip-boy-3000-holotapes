@@ -35,8 +35,9 @@
  * Credit: the way the native code is loaded and called follows PipStream (https://github.com/AidansLab/PipStreamApp) by Aidan Lee-Calamera (@AidansLab, https://github.com/AidansLab).
  * Writing straight to the LCD this way is his method too (PipStream, PIPDEC.c; Atomic GB and GBC use it as well). This file never touches the LCD timing register and never writes flash.
  *
- * The game needs op 2 (the Cell build), so the repository build compiles this file with -DCELL:
- *   pipboy-build: -DCELL
+ * The game needs op 2 (the Cell build), and the binary that was run on a device was built with -Oz, so the
+ * repository build compiles this file with both:
+ *   pipboy-build: -Oz -DCELL
  */
 typedef unsigned int u32;
 typedef unsigned short u16;
