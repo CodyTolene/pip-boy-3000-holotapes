@@ -176,8 +176,13 @@ faster with any method.
   folder, with the build steps in its header.
 - While streaming, PipStream keeps a copy of `PIPDEC.BIN` in the Pip-Boy's
   internal flash (the Storage file `pipstream.dec`) and runs it from there,
-  which draws faster than running it from RAM. The file is erased, and flash
-  compacted, when you exit PipStream.
+  which draws faster than running it from RAM. If you streamed anything, closing
+  PipStream removes the copy and gives the space back, which takes a moment:
+  keep the power on while it says PLEASE WAIT. The Pip-Boy's own software shares
+  that block of flash and is rewritten with it. If the power goes in the middle,
+  the Pip-Boy should reinstall its software from `FW.JS` on the SD card at the
+  next start; without that file on the card, PipStream leaves the block alone
+  and the space is not given back.
 - While Turbo USB is streaming, the Pip-Boy's USB console is busy; the companion
   app hands it back when you stop streaming.
 
