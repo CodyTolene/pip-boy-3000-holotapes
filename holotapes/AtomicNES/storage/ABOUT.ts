@@ -54,7 +54,7 @@
   }
 
   h.setFontMonofonto16();
-  add('ATOMIC NES 1.0.0');
+  add('ATOMIC NES 1.0.1');
   add('');
   add(
     'AN NES EMULATOR FOR THE PIP-BOY 3000. IT RUNS YOUR OWN GAMES FROM THE SD CARD. SOUND IS OFF UNTIL YOU TURN IT ON IN SETTINGS.',
