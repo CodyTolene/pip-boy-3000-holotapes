@@ -50,6 +50,9 @@
   // over, and the interval that hands them out.
   let wq = [0, 0, 0, 0];
   let wi: number | undefined;
+  // Fast clicks of the right wheel in a row, and when it last clicked.
+  let sn = 0;
+  let sl = 0;
   // The table's frame count and drawn frame count at the last one second
   // mark, its time, and that second's frames and drawn frames a second, for
   // the pause menu. Then the seconds since the save was last looked at.
@@ -941,9 +944,23 @@
   // frames, one frame is left released, and then it gets its turn. The core
   // counts the frames down (T[57] and T[59]) and takes the waiting clicks
   // (T[58] and T[60]), and T[19] is the joypad it last gave the game.
-  function turn(a: number, d: number): void {
+  // The right wheel (r) can be flicked: 5 to 10 clicks, 7 to 35 ms apart. From
+  // the fourth fast one on the direction is held, until 20 frames after the
+  // last click. Presses of their own would stutter and run on for longer.
+  function turn(a: number, d: number, r?: boolean): void {
     const v = T[57 + a];
-    if (T[19] & (a ? (d < 0 ? 32 : 16) : d < 0 ? 64 : 128) && v * d <= 0) {
+    if (r) {
+      const t = getTime();
+      sn = v * d < 0 ? 0 : t - sl < 0.05 ? sn + 1 : v && sn > 2 ? sn : 0;
+      sl = t;
+    }
+    if (r && sn > 2) {
+      T[57 + a] = d * 20;
+      T[58 + a] = 0;
+    } else if (
+      T[19] & (a ? (d < 0 ? 32 : 16) : d < 0 ? 64 : 128) &&
+      v * d <= 0
+    ) {
       T[57 + a] = d * app.hf;
       T[58 + a] = 0;
     } else {
@@ -973,11 +990,11 @@
   // One press of whatever an input is mapped to: a is its digit in app.bm.
   // 0 to 7 are the joypad bits, 8 is the pause menu and 9 is OFF. It does
   // nothing to a button, or a direction's wheel axis, that a button holds.
-  function tap(a: number): void {
+  function tap(a: number, r?: boolean): void {
     if (a == 8) pause();
     else if (a > 3) {
       if (a < 8 && !(hj & (a < 6 ? 48 : 192)))
-        turn(a < 6 ? 2 : 0, a == 4 || a == 7 ? 1 : -1);
+        turn(a < 6 ? 2 : 0, a == 4 || a == 7 ? 1 : -1, r);
     } else if (!((hj >> a) & 1)) {
       if (T[61 + a] || !(T[19] & (1 << a))) {
         // Still down. That press is cut to two frames and this one waits.
@@ -1035,7 +1052,7 @@
   function k2(d: KnobDirection): void {
     if (d) {
       if (pz) k1(d);
-      else if (on) tap(+app.bm[d < 0 ? 4 : 5]);
+      else if (on) tap(+app.bm[d < 0 ? 4 : 5], true);
     }
   }
 
