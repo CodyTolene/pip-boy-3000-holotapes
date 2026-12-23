@@ -1,3 +1,14 @@
+1.0.1 (2026-12-22)
+- Rebuilt Caravan from scratch for the Pip-Boy 3000a with the same rules, opponents, betting, tutorial, results and sounds.
+- New two-colour screen drawn by the native routine CNAT.BIN, built from storage/CNAT.c by the repository build: orange text and cards with green frames, lines and bars in Fallout: New Vegas mode, and the colours swapped in Fallout 3 mode. If it cannot start, the game plays the same on the Pip-Boy's own screen.
+- Text uses the Pip-Boy's own Monofonto fonts; the selected menu row, pop-up choice, button and hand card are a solid fill with black text.
+- New card pictures for all four suits and the joker, and new menu, bet, match, results, tutorial and volume screens.
+- Smaller memory footprint: a small resident core plus one screen at a time (menu, match, results, tutorial, volume, music volume). Screens are loaded without keeping the old ones. About 3,300 free memory blocks are needed; below 3,600 at the start the game asks first.
+- The flash Storage is compacted when the game is left, not when it starts.
+- Sound files, sound bank, settings file and the music-volume method are unchanged, so an existing VOLUME_SOUND.CFG keeps working.
+- No log files are written.
+- Converted the source to the repository TypeScript layout under storage/: APP.ts, CORE.ts, MENU.ts, GAME.ts, RES.ts, TUT.ts, VOL.ts and APPLY.ts replace the sixteen CARAVAN_*.ts files. After type erasure each script has the same syntax tree as the hardware-tested JavaScript.
+
 1.0.0 (2026-09-19)
 - Finalized the repository package for the merged TypeScript main branch after PR #113: all storage filenames now use uppercase stems with lowercase extensions while device `pipboy` paths remain uppercase.
 - Converted Caravan repository source to the PR #113 TypeScript layout under storage/.
