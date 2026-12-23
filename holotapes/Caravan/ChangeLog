@@ -7,7 +7,7 @@
 - The flash Storage is compacted when the game is left, not when it starts.
 - Sound files, sound bank, settings file and the music-volume method are unchanged, so an existing VOLUME_SOUND.CFG keeps working.
 - No log files are written.
-- Converted the source to the repository TypeScript layout under storage/: APP.ts, CORE.ts, MENU.ts, GAME.ts, RES.ts, TUT.ts, VOL.ts and APPLY.ts replace the sixteen CARAVAN_*.ts files. After type erasure each script has the same syntax tree as the hardware-tested JavaScript.
+- Converted the source to the repository TypeScript layout under storage/: APP.ts, CORE.ts, MENU.ts, GAME.ts, RES.ts, TUT.ts, VOL.ts and APPLY.ts replace the old APP.ts and the fifteen CARAVAN_*.ts files. After type erasure each script has the same syntax tree as the hardware-tested JavaScript.
 
 1.0.0 (2026-09-19)
 - Finalized the repository package for the merged TypeScript main branch after PR #113: all storage filenames now use uppercase stems with lowercase extensions while device `pipboy` paths remain uppercase.
