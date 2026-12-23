@@ -1,389 +1,145 @@
 /**
- * Caravan local types for the PR #113 TypeScript repository layout.
+ * Type definitions for Caravan (`holotapes/Caravan/storage/*.ts`).
  *
- * These declarations describe the arrays and lazy module contracts that the
- * existing hardware-tested JavaScript already uses. They are type-only and
- * erase completely during the repository build.
+ * This file is a module and it is never built or installed. CORE.ts shares its
+ * names with the scene files (MENU, GAME, RES, TUT, VOL and APPLY) because the
+ * launcher evals CORE.JS in its own scope and CORE.JS evals each scene inside
+ * its own scope. Each scene file therefore imports the types from here and
+ * `declare`s the shared names it uses. Because the declarations live inside the
+ * module, none of those names reach the global scope that every holotape in the
+ * repository shares. The one exception is the `poke8` overload at the end.
  */
 
-/** Match outcomes used by Caravan's game, win-audio, and Results flow. */
-type CaravanOutcome = 'PLAYER' | 'CPU' | 'DRAW' | '';
-
-/** One caravan stack: number cards followed by any attached face cards. */
-type CaravanCards = number[];
-
-/** Three caravan lanes plus the runtime-only opening-complete marker. */
-interface CaravanCaravans extends Array<CaravanCards> {
-  /** Set after all three opening lanes contain a number card. */
-  openingComplete?: number;
+/** The wheels and the scene loader call this on the scene that is on screen. */
+export interface CaravanScene {
+  /**
+   * A wheel moved. `d` is 0 for a press, 1 or -1 for a turn. `w` is 1 for the
+   * left wheel and 2 for the right wheel.
+   */
+  k: (d: number, w?: number) => void;
+  /** Takes the scene down: its timers, its sounds and its files. */
+  rm: () => void;
 }
 
-/** Menu/game state passed between the main app and Play/Bet screens. */
-interface CaravanSessionState {
-  /** Current wager. */
-  ante: number;
-  /** Player bottle caps. */
-  funds: number;
-  /** Opponent bottle caps. */
-  opponentFunds: number;
-  /** Current opponent display name. */
-  opponent: string;
+/** Who won a match. */
+export type CaravanOutcome = 'PLAYER' | 'CPU' | 'DRAW';
+
+/** The argument of MENU.JS: which screen and which row to come back to. */
+export interface CaravanMenuArg {
+  /** The screen: 0 main menu, 1 bet, 2 deck, 4 rules, 5 reset. */
+  s?: number;
+  /** The highlighted row. */
+  e?: number;
 }
 
-/** Shared options used by the initial full Caravan menu. */
-interface CaravanMenuApi extends CaravanSessionState {
-  /** SD-card filesystem object. */
-  fs: typeof fs;
-  /** Caravan device directory, normally HOLO/CARAVAN/. */
-  basePath: string;
-  /** Initial menu screen index. */
-  screen?: number;
-  /** Initial highlighted menu row. */
-  menuSelection?: number;
-  /** Result outcome retained by legacy menu fields. */
-  resultOutcome?: CaravanOutcome;
-  /** Result bottle-cap delta retained by legacy menu fields. */
-  resultDelta?: number;
-  /** Starts gameplay with the supplied session state. */
-  onStartGame?: ((state: CaravanSessionState) => void) | 0;
-  /** Opens compact Volume (0) or Tutorial (1). */
-  onOpenTool?: ((kind: number) => void) | 0;
+/** The argument of RES.JS: how the match ended. */
+export interface CaravanResultArg {
+  /** Who won. */
+  o: CaravanOutcome;
+  /** The bottle caps the player won, or lost when negative. */
+  d: number;
 }
 
-/** Options used by the post-game Play/Bet child menu. */
-interface CaravanPlayMenuApi extends CaravanSessionState {
-  /** Starts gameplay with the supplied session state. */
-  onStartGame?: ((state: CaravanSessionState) => void) | 0;
-  /** Returns to the parent menu with updated session state. */
-  onBack?: ((state: CaravanSessionState) => void) | 0;
-}
+/** What `ld()` hands to the next scene. */
+export type CaravanSceneArg = CaravanMenuArg | CaravanResultArg;
 
-/** Minimal module handle used by most lazy Caravan screens. */
-interface CaravanDisposable {
-  /** Releases listeners/timers/resources owned by the module. */
-  remove: () => void;
-}
+/** A scene file: a function that builds the scene when it is called. */
+export type CaravanSceneFactory = (arg?: CaravanSceneArg) => CaravanScene;
 
-/** Initial menu module handle. */
-interface CaravanMenuModule extends CaravanDisposable {
-  /** Optional module identifier. */
-  id?: string;
-}
-
-/** Main-menu factory. */
-type CaravanMenuFactory = (api: CaravanMenuApi) => CaravanMenuModule;
-
-/** Play/Bet menu factory. */
-type CaravanPlayMenuFactory = (api: CaravanPlayMenuApi) => CaravanDisposable;
-
-/** Compact post-game menu factory. */
-type CaravanReturnMenuFactory = (api: CaravanMenuApi) => CaravanDisposable;
-
-/** Tutorial module options. */
-interface CaravanTutorialApi {
-  /** SD-card filesystem object when supplied by a parent menu. */
-  fs?: typeof fs;
-  /** Caravan device directory. */
-  basePath?: string;
-  /** Called when the final tutorial page exits. */
-  onExit?: (() => void) | 0;
-}
-
-/** Tutorial factory. */
-type CaravanTutorialFactory = (api: CaravanTutorialApi) => CaravanMenuModule;
-
-/** Common filesystem/base-path options for audio and result helpers. */
-interface CaravanFileApi {
-  /** SD-card filesystem object. */
-  fs: typeof fs;
-  /** Caravan device directory. */
-  basePath: string;
-}
-
-/** Volume menu options. */
-interface CaravanVolumeApi extends CaravanFileApi {
-  /** Called when the user leaves Volume Adjustment. */
-  onBack?: (() => void) | 0;
-}
-
-/** Volume menu factory. */
-type CaravanVolumeFactory = (api: CaravanVolumeApi) => CaravanMenuModule;
-
-/** Temporary music-volume patcher options. */
-type CaravanVolumeApplyApi = CaravanFileApi;
-
-/** Music-volume patcher module. */
-interface CaravanVolumeApplyModule {
-  /** Applies the selected music level. 2 means asynchronous work started. */
-  apply: (done: (ok: number) => void) => number;
-}
-
-/** Music-volume patcher factory. */
-type CaravanVolumeApplyFactory = (
-  api: CaravanVolumeApplyApi,
-) => CaravanVolumeApplyModule;
-
-/** WAV preview module options. */
-interface CaravanVolumePreviewApi {
-  /** Caravan device directory. */
-  basePath: string;
-}
-
-/** Small preview callbacks used by Volume Adjustment. */
-type CaravanPreviewCallback = (() => void) | 0;
-
-/** WAV preview module. */
-interface CaravanVolumePreviewModule extends CaravanDisposable {
-  /** Starts one WAV preview. */
-  start: (
-    fileName: string,
-    volumeLevel: number,
-    startedCallback?: CaravanPreviewCallback,
-    doneCallback?: CaravanPreviewCallback,
-  ) => number;
-  /** Stops the current preview. */
-  stop: () => void;
-  /** Returns whether a preview is active. */
-  isActive: () => number;
-  /** Returns whether deferred preview startup is waiting. */
-  isWaiting: () => number;
-}
-
-/** WAV preview module factory. */
-type CaravanVolumePreviewFactory = (
-  api: CaravanVolumePreviewApi,
-) => CaravanVolumePreviewModule;
-
-/** Type-only common factory shape used by the lazy Volume preview loader. */
-type CaravanPreviewFactory = (
-  api: CaravanFileApi | CaravanVolumePreviewApi,
-) => CaravanSfxModule | CaravanVolumePreviewModule;
-
-/** Card-SFX bank clip location tuple: byte offset and total clip length. */
-type CaravanSfxInfo = [number, number];
-
-/** SFX bank preview module. */
-interface CaravanSfxModule extends CaravanDisposable {
-  /** Returns metadata for a clip/volume combination. */
-  info: (clipId: number, volumeLevel: number) => CaravanSfxInfo;
-  /** Reads part of one clip into a new buffer. */
-  readPayload: (
-    clipId: number,
-    volumeLevel: number,
-    startBlock: number,
-    blockCount: number,
-  ) => string | 0;
-  /** Starts a card/discard preview. */
-  startPreview: (
-    clipId: number,
-    volumeLevel: number,
-    onStart?: CaravanPreviewCallback,
-    onDone?: CaravanPreviewCallback,
-  ) => number;
-  /** Stops the current preview. */
-  stopPreview: () => void;
-  /** Returns 1 while preview audio is active. */
-  isPreviewing: () => number;
-  /** Full path of the SFX bank. */
-  bankPath: string;
-}
-
-/** SFX bank module factory. */
-type CaravanSfxFactory = (api: CaravanFileApi) => CaravanSfxModule;
-
-/** State tuple consumed by the low-memory renderer. */
-type CaravanRenderState = [
-  string,
-  number[],
-  CaravanCaravans,
-  CaravanCaravans,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  string,
-  number,
-  number,
-];
-
-/** Renderer module API tuple: filesystem and base path. */
-type CaravanRendererApi = [typeof fs, string];
-
-/** Low-memory renderer module. */
-type CaravanRenderer = [
-  (state: CaravanRenderState) => void,
-  (state: CaravanRenderState, previous: number) => void,
-  (state: CaravanRenderState, previous: number) => void,
-  (state: CaravanRenderState) => void,
-  (state: CaravanRenderState, face: number, previous?: number) => void,
-  (
-    state: CaravanRenderState,
-    previousLane: number,
-    previousBase: number,
-  ) => void,
-  () => void,
-];
-
-/** Renderer factory. */
-type CaravanRendererFactory = (api: CaravanRendererApi) => CaravanRenderer;
-
-/** Three-lane direction array. */
-type CaravanDirections = Int8Array;
-
-/** Stateless rules/CPU engine exposed as a compact function tuple. */
-type CaravanEngine = [
-  (card: number) => boolean,
-  (caravans: CaravanCaravans) => boolean,
-  (cards: CaravanCards) => number,
-  (cards: CaravanCards, numberPosition: number) => number,
-  (
-    caravans: CaravanCaravans,
-    directions: CaravanDirections,
-    laneIndex: number,
-    card: number,
-  ) => number | boolean,
-  (
-    caravans: CaravanCaravans,
-    directions: CaravanDirections,
-    laneIndex: number,
-    card: number,
-  ) => void,
-  (
-    caravans: CaravanCaravans,
-    directions: CaravanDirections,
-    laneIndex: number,
-    baseIndex: number,
-    card: number,
-    playerCaravans: CaravanCaravans,
-    cpuCaravans: CaravanCaravans,
-    playerDirections: CaravanDirections,
-    cpuDirections: CaravanDirections,
-  ) => number,
-  (
-    playerCaravans: CaravanCaravans,
-    cpuCaravans: CaravanCaravans,
-    turnCount: number,
-    playerHand: number[],
-    cpuHand: number[],
-  ) => CaravanOutcome,
-  (cpuDeck: number | boolean) => Uint8Array,
-  (deck: Uint8Array) => Uint8Array,
-  (deck: Uint8Array) => void,
-  () => number,
-  (
-    hand: number[],
-    cpuCaravans: CaravanCaravans,
-    cpuDirections: CaravanDirections,
-    playerCaravans: CaravanCaravans,
-    playerDirections: CaravanDirections,
-  ) => number,
-];
-
-/** Engine factory. */
-type CaravanEngineFactory = () => CaravanEngine;
-
-/** Gameplay audio module API tuple. */
-type CaravanGameAudioApi = [typeof fs, string];
-
-/** Gameplay audio controller. */
-type CaravanGameAudio = [
-  () => void,
-  (kind: number) => void,
-  () => void,
-  () => void,
-];
-
-/** Gameplay audio factory. */
-type CaravanGameAudioFactory = (api: CaravanGameAudioApi) => CaravanGameAudio;
-
-/** Controls module API tuple. */
-type CaravanControlsApi = [KnobHandler, KnobHandler];
-
-/** Controls factory. */
-type CaravanControlsFactory = (api: CaravanControlsApi) => number;
-
-/** Match-controller API tuple. */
-type CaravanGameApi = [
-  typeof fs,
-  string,
-  string,
-  ((outcome: CaravanOutcome) => void) | 0,
-];
-
-/** Resident gameplay controller. */
-type CaravanGameModule = [
-  () => void,
-  (newOpponent?: string) => void,
-  () => void,
-  () => void,
-];
-
-/** Match-controller factory. */
-type CaravanGameFactory = (api: CaravanGameApi) => CaravanGameModule;
-
-/** Result-screen callback; optional opponent argument is used for new challenges. */
-type CaravanResultCallback = ((newOpponent?: string) => void) | 0;
-
-/** Result screen callback bundle. */
-interface CaravanResultState {
-  /** Match result. */
-  outcome?: CaravanOutcome;
-  /** Signed bottle-cap change. */
-  delta?: number;
-  /** Current opponent. */
-  opponent?: string;
-  /** Player bottle caps after the match. */
-  funds?: number;
-  /** Opponent bottle caps after the match. */
-  opponentFunds?: number;
-  /** Rematch callback. */
-  onRematch?: CaravanResultCallback;
-  /** New-opponent callback. */
-  onNewOpponent?: CaravanResultCallback;
-  /** Return-to-menu callback. */
-  onBack?: CaravanResultCallback;
-}
-
-/** Result screen module. */
-interface CaravanResultModule extends CaravanDisposable {
-  /** Displays the Results screen. */
-  show: (state: CaravanResultState) => void;
-  /** Hides the Results screen and releases its input/audio. */
-  hide: () => void;
-}
-
-/** Result factory. */
-type CaravanResultFactory = (api: CaravanFileApi) => CaravanResultModule;
-
-/** Post-game win-audio API tuple. */
-type CaravanWinAudioApi = [typeof fs, string, CaravanOutcome, (() => void) | 0];
-
-/** Post-game win-audio factory. */
-type CaravanWinAudioFactory = (api: CaravanWinAudioApi) => CaravanDisposable;
-
-/** Lazy module union returned by the match controller's generic loader. */
-type CaravanLoadedModule = CaravanEngine | CaravanRenderer | CaravanGameAudio;
-
-/** Type-only common callable shape for the resident game's lazy loader. */
-type CaravanLoadedModuleFactory = (
-  api?: CaravanRendererApi | CaravanGameAudioApi,
-) => CaravanLoadedModule;
+/** The native screen routine (CNAT.BIN) as `E.nativeCall` returns it. */
+export type CaravanNative = (
+  op: number,
+  table: number,
+  unused: number,
+) => number;
 
 /**
- * Espruino API overloads used by Caravan's hardware-tested SFX path that are
- * not yet present in PR #113's shared declarations. These merge with the
- * repository ambient types and erase completely from the device build.
+ * The names CORE.JS shares with the scenes. A scene `declare`s the ones it
+ * uses with these types.
  */
-interface EspruinoUtils {
-  /** Returns the flat memory address of a typed-array backing buffer. */
-  getAddressOf(value: ArrayBuffer | Uint8Array, flat?: boolean): number;
+export interface CaravanCore {
+  /** The bet in bottle caps. */
+  ante: number;
+  /** The bottle caps of the player. */
+  funds: number;
+  /** The bottle caps of the opponent. */
+  oppFunds: number;
+  /** The name of the opponent. */
+  opp: string;
+  /** Why the colour screen is off, or '' when it is on. */
+  NW: string;
+  /** The names of the cards: index is the rank (1 ace, 11 jack, ... 14 joker). */
+  RT: string[];
+  /** Small 11x11 suit pictures (spade, heart, diamond, club) and the joker star. */
+  GS: string[];
+  /**
+   * Draws text. `f` is the Monofonto size (16 or 23), `c` the shade (2 orange
+   * on black, 0 black on a fill), `a` the alignment (-1 left, 0 centre, 1
+   * right), `y` the middle of the line and `b` the shade behind the text.
+   */
+  tx: (
+    s: string | number,
+    x: number,
+    y: number,
+    f: number,
+    c: number,
+    a: number,
+    b?: number,
+  ) => void;
+  /** A frame two pixels wide. */
+  bx: (x1: number, y1: number, x2: number, y2: number, c: number) => void;
+  /** A filled box. */
+  fb: (x1: number, y1: number, x2: number, y2: number, c: number) => void;
+  /** A line two pixels high across the screen. */
+  rl: (x1: number, x2: number, y: number, c: number) => void;
+  /** A screen title with a note on the right and a rule under it. */
+  hd: (title: string, note?: string) => void;
+  /** A menu row: the row on the cursor is a solid bar with black text. */
+  mr: (
+    t: string,
+    y: number,
+    sel: number | boolean,
+    x?: number,
+    r?: number,
+  ) => void;
+  /** A card of the hand, drawn solid when `inv` is set. */
+  card: (c: number, x: number, y: number, inv: number | boolean) => void;
+  /** Sends the picture to the screen. */
+  fl: () => void;
+  /** Picks an opponent that is not `not`. */
+  pick: (not?: string) => string;
+  /** Reads the saved sound settings (11 values). */
+  cfgGet: () => number[];
+  /** Saves the sound settings. */
+  cfgSet: (a: number[]) => void;
+  /** Takes the scene on screen down and loads another one. */
+  ld: (file: string, arg?: CaravanSceneArg) => void;
+  /** Leaves the game. */
+  bye: () => void;
 }
 
-/** Writes a binary string directly to RAM; used by the proven SFX loader. */
-declare function poke8(address: number, value: string): void;
+/** One side of a match: the player or the CPU. */
+export interface CaravanSide {
+  /** The three caravans: arrays of cards. */
+  c: number[][];
+  /** The direction of each caravan: 1 up, -1 down, 0 free. */
+  d: Int8Array;
+  /** The hand. */
+  h: number[];
+  /** The shuffled deck. */
+  k: Uint8Array;
+  /** How many cards were drawn from the deck. */
+  n: number;
+  /** 1 once the opening is over. */
+  o: number;
+}
+
+declare global {
+  /**
+   * Writes a binary string directly to RAM. The device accepts a string here,
+   * but the shared declaration only lists numbers and arrays. The previous
+   * Caravan declared this overload globally and ZionTrail's HYB.ts calls
+   * `poke8` with a string too, so it stays declared here.
+   */
+  function poke8(address: number, value: string): void;
+}
