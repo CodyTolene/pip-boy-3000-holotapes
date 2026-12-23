@@ -290,8 +290,11 @@ function ld(t: string, r: string, e?: ZionTrailArg[] | IArguments): void {
   (lt && clearTimeout(lt),
     (bz = 1),
     (lt = setTimeout(() => {
-      ((lt = void 0),
-        (MD.n = ''),
+      lt = void 0;
+      try {
+        MD.x.stopV && MD.x.stopV();
+      } catch (t) {}
+      ((MD.n = ''),
         (MD.x = {}),
         (SP = {}),
         (cur = WT),
