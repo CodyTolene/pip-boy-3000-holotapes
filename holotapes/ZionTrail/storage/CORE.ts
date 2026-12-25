@@ -515,7 +515,13 @@ const bk = (): number | undefined => art(BN, 28, 8),
   };
 function draw(): void {
   'ram';
-  G && cur && (cur.t0 || ((cur.t0 = 1), (sc0 = getTime())), cur.d(), G.flip());
+  try {
+    G &&
+      cur &&
+      (cur.t0 || ((cur.t0 = 1), (sc0 = getTime())), cur.d(), G.flip());
+  } catch (t) {
+    oops(t);
+  }
 }
 const items = (): string[] =>
     'function' == typeof cur.it ? cur.it() : cur.it!,

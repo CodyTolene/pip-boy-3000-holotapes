@@ -176,6 +176,8 @@ function unhook(): void {
     (st = void 0),
     lt && clearTimeout(lt),
     (lt = void 0),
+    wd && clearTimeout(wd),
+    (wd = void 0),
     tmr && clearInterval(tmr),
     (tmr = 0),
     (MD.n = ''),
@@ -269,25 +271,51 @@ function aw(t: () => void, r: number): void {
   } catch (t) {}
   lt = setTimeout(
     () => {
-      ((lt = void 0), e > 1800 && r < 4 ? aw(t, r + 1) : t());
+      lt = void 0;
+      try {
+        e > 1800 && r < 4 ? aw(t, r + 1) : t();
+      } catch (t) {
+        oops(t);
+      }
     },
     e > 1800 ? 15 : 1,
   );
 }
+let LT = 0;
 const WT: ZionTrailScreen = {
   d() {
     // nothing to draw while a scene loads
   },
-  a() {
-    // the wheels do nothing while a scene loads
+  a(t) {
+    'ram';
+    // a press does nothing at first; after 4 seconds of waiting it opens the Low memory menu
+    t || getTime() - LT < 4 || oops('stuck');
   },
   b() {
     // the wheels do nothing while a scene loads
   },
 };
+let wd: number | undefined,
+  LD: [string, string, (ZionTrailArg[] | IArguments)?] | undefined,
+  LN: string | undefined,
+  WK = 0;
+function oops(t: unknown): void {
+  'oops' == LN || ld('oops', 's', [t as ZionTrailArg, LD as never]);
+}
 function ld(t: string, r: string, e?: ZionTrailArg[] | IArguments): void {
-  if (MD.n == t) return MD.x[r].apply(0, e as ZionTrailArg[]);
-  (lt && clearTimeout(lt),
+  if (('oops' != t && (LD = [t, r, e]), (LN = t), MD.n == t))
+    try {
+      return MD.x[r].apply(0, e as ZionTrailArg[]);
+    } catch (t) {
+      return oops(t);
+    }
+  const k = ++WK;
+  (wd && clearTimeout(wd),
+    (wd = setTimeout(() => {
+      ((wd = void 0), WK == k && oops('stopped'));
+    }, 8e3)),
+    (LT = getTime()),
+    lt && clearTimeout(lt),
     (bz = 1),
     (lt = setTimeout(() => {
       lt = void 0;
@@ -306,9 +334,16 @@ function ld(t: string, r: string, e?: ZionTrailArg[] | IArguments): void {
           } catch (t) {
             n = t;
           }
-          if (n) return ((bz = 0), bad(t, n));
+          if (n)
+            return (
+              (bz = 0),
+              WK == k && (clearTimeout(wd), (wd = void 0)),
+              bad(t, n)
+            );
           aw(() => {
-            ((bz = 0), MD.x[r].apply(0, e as ZionTrailArg[]));
+            ((bz = 0),
+              MD.x[r].apply(0, e as ZionTrailArg[]),
+              WK == k && (clearTimeout(wd), (wd = void 0)));
           }, 0);
         }, 0));
     }, 1)));
