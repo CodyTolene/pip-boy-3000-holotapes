@@ -299,8 +299,8 @@ let wd: number | undefined,
   LD: [string, string, (ZionTrailArg[] | IArguments)?] | undefined,
   LN: string | undefined,
   WK = 0;
-function oops(t: unknown): void {
-  'oops' == LN || ld('oops', 's', [t as ZionTrailArg, LD as never]);
+function oops(t: ZionTrailArg): void {
+  'oops' == LN || ld('oops', 's', [t, LD as never]);
 }
 function ld(t: string, r: string, e?: ZionTrailArg[] | IArguments): void {
   if (('oops' != t && (LD = [t, r, e]), (LN = t), MD.n == t))
