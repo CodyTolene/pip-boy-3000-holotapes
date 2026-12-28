@@ -59,7 +59,10 @@
       throw new Error('Invalid Mesmetron module: ' + fileName);
     }
     mesmetronModule.init(0);
-    if (typeof mesmetronModule.remove === 'function') mesmetronModule.remove();
+    // The module's own knob handlers are dropped when the knobs are claimed
+    // (Pip.onExclusive: the settings app's claimInputs() for a preview, IDLE.JS
+    // for the real thing). Its remove() runs when the screensaver stops, not
+    // here: BOMBS, for one, frees its picture in remove() and could not draw.
     if (idleService.preview && idleService.claimInputs)
       idleService.claimInputs();
     h.reset().setClipRect(0, 0, 479, 319).clear();

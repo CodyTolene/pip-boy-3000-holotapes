@@ -14,7 +14,13 @@
         fs.readFileSync(basePath + 'CONFIG.JSON'),
       ) as PipCoIdleAppConfig;
       return {
-        enabled: savedConfig.enabled ? 1 : 0,
+        // 1 = PIP-BOY 3000, 2 = 3D PIP-PIPES, 3 = 3D PIP-BALL PIPES (a saved 4 or 5, the old maze and flower box, is read as 1)
+        enabled:
+          savedConfig.enabled >= 2 && savedConfig.enabled <= 3
+            ? savedConfig.enabled
+            : savedConfig.enabled
+              ? 1
+              : 0,
         providerEnabled: savedConfig.mesEnabled ? 1 : 0,
         providerFile: savedConfig.mesFile || '',
       };
@@ -95,17 +101,25 @@
     }
   }
 
-  function playBuiltIn(preview?: number | boolean): void {
+  // `variant` picks the built-in screensaver of a preview: 2 = 3D PIP-PIPES, 3 = 3D PIP-BALL PIPES,
+  // else PIP-BOY 3000. A real idle start goes by the saved choice.
+  function playBuiltIn(preview?: number | boolean, variant?: number): void {
+    let which: number | undefined;
     if (service.active || (!preview && !service.enabled)) return;
     service.preview = preview ? 1 : 0;
     service.active = 1;
-    service.run = loadRenderer('BOMBRUN.JS', [
-      service,
-      fs,
-      basePath,
-      ignoreError,
-      audioAlreadyActive(),
-    ]);
+    which = preview ? variant : service.enabled;
+    service.run = loadRenderer(
+      which === 2 || which === 3 ? 'PIPESRUN.JS' : 'BOMBRUN.JS',
+      [
+        service,
+        fs,
+        basePath,
+        ignoreError,
+        audioAlreadyActive(),
+        which === 3 ? 1 : 0,
+      ],
+    );
     if (!service.run) {
       service.active = 0;
       service.preview = 0;

@@ -1,3 +1,14 @@
+1.3.0 (2026-12-28)
+https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/
+- New menu look, the same as PIP-CO Startup Systems: the logo on the left with Screensaver Enabled (which one is on, or NONE), Wait Time and "n of N", and the list on the right with a scroll bar. Each screensaver has its own screen with Idle: ENABLED / DISABLED, Preview Screensaver and < Back. All text is Monofonto16.
+- Added the built-in screensavers 3D PIP-PIPES and 3D PIP-BALL PIPES (PIPESRUN.ts): the classic 3D pipes in the Pip-Boy's green, the second with shiny ball joints. They copy only the rows of the screen that were painted. Selecting one saves 2 or 3 as the enabled value; a saved 4 or 5 from older test builds reads as PIP-BOY 3000.
+- Added a Disable Screensaver row right above < Back: one press switches every screensaver off, and leaving the app then leaves nothing waiting in memory.
+- Lighter wake watcher: WAKE.JS is now made with new Function instead of eval, so it holds only itself while it waits for the 2 minutes and not the whole menu.
+- Split APP.ts into a small starter (APP.ts reads APPMAIN.JS from the SD card and evaluates it) and the menu itself (APPMAIN.ts), so the text of the menu is not kept in memory while the app runs.
+- New PIP-CO Idle Frameworks logo for the menu (TITLE.bin) and the MISC list (PIPCOIDLEFRAMEWORKS.img).
+- Replaced the old menu preview with new previews of the menu, a screensaver's screen and both 3D pipes screensavers (rendered on a PC copy of the Espruino from the built files).
+- Tested on a PC copy of the Espruino with the built files (menu, wake watcher and idle start, both 3D pipes savers). An earlier build of 3D PIP-PIPES was seen running as the screensaver on a real Pip-Boy 3000a; the rest is not tried on hardware yet.
+
 1.2.0 (2026-09-17)
 https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/111
 - Added APPINFO-backed MISC artwork using PIPCOIDLEFRAMEWORKS.IMG.
