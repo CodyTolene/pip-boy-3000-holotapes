@@ -1,5 +1,5 @@
 1.3.0 (2026-12-28)
-https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/
+https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/163
 - New menu look, the same as PIP-CO Startup Systems: the logo on the left with Screensaver Enabled (which one is on, or NONE), Wait Time and "n of N", and the list on the right with a scroll bar. Each screensaver has its own screen with Idle: ENABLED / DISABLED, Preview Screensaver and < Back. All text is Monofonto16.
 - Added the built-in screensavers 3D PIP-PIPES and 3D PIP-BALL PIPES (PIPESRUN.ts): the classic 3D pipes in the Pip-Boy's green, the second with shiny ball joints. They copy only the rows of the screen that were painted. Selecting one saves 2 or 3 as the enabled value; a saved 4 or 5 from older test builds reads as PIP-BOY 3000.
 - Added a Disable Screensaver row right above < Back: one press switches every screensaver off, and leaving the app then leaves nothing waiting in memory.

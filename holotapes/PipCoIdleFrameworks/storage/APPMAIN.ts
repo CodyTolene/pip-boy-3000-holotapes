@@ -126,9 +126,7 @@
     let sourceCode: string | 0 = 0,
       titleFactory: PipCoIdleFactory | 0 = 0,
       mesmetronTitle:
-        | { items?: Array<{ name?: string; file?: string }> }
-        | 0
-        | undefined,
+        { items?: Array<{ name?: string; file?: string }> } | 0 | undefined,
       mesmetronItems: Array<{ name?: string; file?: string }> | 0 | undefined,
       itemIndex!: number;
 
