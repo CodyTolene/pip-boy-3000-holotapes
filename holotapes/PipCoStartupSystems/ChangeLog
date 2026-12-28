@@ -8,7 +8,7 @@ https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/
 - Fixed the blank screen or flicker with sound by holding back the Pip-Boy's own screen refresh while a video plays.
 - Lower memory: `APP.JS` is now a small starter that loads `APPMAIN.JS`, and `STARTUP_PLAYER.JS` is read only for the boot and dropped afterwards.
 - New PIP-CO Startup Systems logo in the menu (`TITLE.BIN`) and in the Misc list (`PIP_CO_STARTUP_SYSTEMS.IMG`).
-- The scripts are TypeScript sources now; the code is the same as the version tested on a PC copy of the Espruino. Not tested on a real Pip-Boy yet.
+- The scripts are TypeScript sources now; the code is the same as the version tested on a PC copy of the Espruino (the small `APP` starter is a readable rewrite of the tested one). Not tested on a real Pip-Boy yet.
 
 1.4.0 (2026-09-17)
 https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/112
