@@ -1,3 +1,15 @@
+1.5.0 (2026-12-28)
+https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/
+- Rebuilt the holotape around 37 startups that are all videos the Pip-Boy plays itself, with their own sound. Of the 24 outside the Fallout OS category, 12 are new: Mister uhhh Handy?, Sexy Vault Girl, Vault-Tec, The Institute, NCR, Caesar's Legion, The Railroad, Great Khans, Gunners, The Kings, Tunnel Snakes and Mr. House (TV Show). The others were remade and the Enclave is now Enclave Phase 2. Enclave PIP-BOY and the plain Mr. House are no longer included.
+- Added the Fallout OS category with 13 startups that look like the boot screen of a Fallout company (RobCo Industries, Vault-Tec Industries, West Tek, General Atomics International, Hallucigen, Poseidon Energy, Mass Fusion, Red Rocket, Chryslus Motors, Nuka-Cola, Abraxodyne, Super-Duper Mart, Pulowski Preservation Services). Each begins with the PIP-CO BIOS screen.
+- New category layout: Mothman and Vault-Tec are under Faction Bootups and Yes Man under NPC Bootups.
+- New menu look, the same as PIP-CO Idle Frameworks: logo and the enabled bootup on the left, the list with a scroll bar on the right, and a Preview / Select / < Back screen for each startup. All text is Monofonto16.
+- Custom Bootups now find every `.avi` in `HOLO/STARTUP_ANIMATIONS/` that is not a built-in startup (sorted by name, up to 30) and read the folder in both spellings.
+- Fixed the blank screen or flicker with sound by holding back the Pip-Boy's own screen refresh while a video plays.
+- Lower memory: `APP.JS` is now a small starter that loads `APPMAIN.JS`, and `STARTUP_PLAYER.JS` is read only for the boot and dropped afterwards.
+- New PIP-CO Startup Systems logo in the menu (`TITLE.BIN`) and in the Misc list (`PIP_CO_STARTUP_SYSTEMS.IMG`).
+- The scripts are TypeScript sources now; the code is the same as the version tested on a PC copy of the Espruino. Not tested on a real Pip-Boy yet.
+
 1.4.0 (2026-09-17)
 https://github.com/CodyTolene/pip-boy-3000-holotapes/pull/112
 - Added APPINFO-backed MISC artwork using the supplied PIP-CO Startup Systems IMG.
