@@ -2,7 +2,7 @@
   "id": "hamdefus",
   "name": "Enclave Defusal",
   "author": "@joemto20-tech",
-  "version": "0.4.8",
+  "version": "1.0.0",
   "description": "A fictional timed tile-routing puzzle for the Pip-Boy.",
   "icon": "storage/ICON.png",
   "previews": [

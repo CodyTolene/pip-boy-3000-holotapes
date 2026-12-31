@@ -1,11 +1,5 @@
-0.4.8 (2026-12-31)
-- Simplified the setup screen and added a display-only motion status.
-- Swapped puzzle wheel axes while retaining setup timer controls.
-
-0.4.7 (2026-12-31)
-- Independent horizontal and vertical cursor movement.
-- Partial LCD redraws for movement, timer and puzzle activity.
-
-0.4.6 (2026-12-31)
-- Added a skippable phosphor startup sequence and a revised setup screen.
-- Prepared readable typed source and an original-art community build.
+1.0.0 (2026-12-31)
+- Initial public release.
+- Timed tile-routing puzzle with configurable timer and three grids.
+- Enclave-inspired intro, cosmetic motion status and stock UI sounds.
+- Full-color native renderer with partial LCD redraws.
