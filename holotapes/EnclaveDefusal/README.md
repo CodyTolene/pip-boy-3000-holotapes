@@ -9,13 +9,18 @@ An unofficial Fallout-inspired, fictional logic-puzzle game for the Pip-Boy
 - At setup, turn the left wheel to change minutes and the right wheel to change
   seconds. Press either wheel to start the local game countdown.
 - Press either wheel on DISENGAGE to enter the puzzle.
-- Turn the left wheel to move horizontally and the right wheel to move
-  vertically. Press either to rotate the selected tile. Connecting the abstract
-  route automatically advances to the next puzzle.
+- Turn the left wheel to move vertically and the right wheel to move
+  horizontally. Press either to rotate the selected tile. Connecting the
+  abstract route automatically advances to the next puzzle.
 - Hold either wheel to test an incomplete path (one fault and five seconds).
 - Complete three boards before the timer expires or three faults accumulate.
 - At results, hold either wheel to return to setup.
 - Exit via a physical mode button.
+
+The setup screen includes a cosmetic motion status using the optional
+accelerometer. The reading never triggers, prevents or affects the game
+countdown or the puzzle. If the sensor is unavailable the label says NO MOTION
+DATA.
 
 ## Implementation
 

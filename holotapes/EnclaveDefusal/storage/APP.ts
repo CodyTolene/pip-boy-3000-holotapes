@@ -67,6 +67,12 @@
     bootStartedAt = 0,
     bootPhase = 0;
 
+  // A cosmetic motion readout for the setup screen only. It never affects
+  // countdown, puzzle outcomes or any other device functionality.
+  let motionLabel = 'CHECKING MOTION',
+    lastMotionDisplay = '',
+    nextMotionSampleAt = 0;
+
   const GRID_COLUMNS = 6,
     GRID_ROWS = 4,
     TILE_COUNT = 24;
@@ -510,7 +516,12 @@
   ): void {
     let now = getTime();
     if (currentScreen === Screen.boot) {
-      if (!direction && !longPress) currentScreen = Screen.setup;
+      if (!direction && !longPress) {
+        currentScreen = Screen.setup;
+        lastMotionDisplay = '';
+        nextMotionSampleAt = 0;
+        updateMotionReadout(now);
+      }
       return;
     }
     if (currentScreen === Screen.setup) {
@@ -542,8 +553,9 @@
         const previousColumn = cursorColumn,
           previousRow = cursorRow;
         if (wheel === 1)
+          cursorRow = clamp(cursorRow + direction, 0, GRID_ROWS - 1);
+        else
           cursorColumn = clamp(cursorColumn + direction, 0, GRID_COLUMNS - 1);
-        else cursorRow = clamp(cursorRow + direction, 0, GRID_ROWS - 1);
         if (previousColumn !== cursorColumn || previousRow !== cursorRow)
           playUiSound('SCROLL');
       } else {
@@ -560,6 +572,9 @@
 
     if (longPress) {
       currentScreen = Screen.setup;
+      lastMotionDisplay = '';
+      nextMotionSampleAt = 0;
+      updateMotionReadout(now);
       sessionNumber = 1;
       return;
     }
@@ -570,6 +585,43 @@
     }
   }
 
+  /** Refresh the local game’s motion label; do not change session state. */
+  function updateMotionReadout(now: number): boolean {
+    if (now < nextMotionSampleAt) return false;
+    nextMotionSampleAt = now + 0.25;
+    const previousLabel = motionLabel;
+    motionLabel = 'NO MOTION DATA';
+    try {
+      if (Pip.accel) {
+        const sample = Pip.accel.read();
+        if (
+          sample &&
+          sample.length >= 3 &&
+          isFinite(sample[0]) &&
+          isFinite(sample[1]) &&
+          isFinite(sample[2])
+        ) {
+          // Compare the rounded values used by this visual readout.
+          const displayValue =
+            Math.round(sample[0] * 10) +
+            ':' +
+            Math.round(sample[1] * 10) +
+            ':' +
+            Math.round(sample[2] * 10);
+          motionLabel = !lastMotionDisplay
+            ? 'CHECKING MOTION'
+            : displayValue === lastMotionDisplay
+              ? 'DEVICE STABLE'
+              : 'DEVICE MOVING';
+          lastMotionDisplay = displayValue;
+        } else lastMotionDisplay = '';
+      } else lastMotionDisplay = '';
+    } catch (error) {
+      lastMotionDisplay = '';
+    }
+    return motionLabel !== previousLabel;
+  }
+
   /** Advance the intro, countdown, animation and temporary status text; report whether drawing is needed. */
   function updateGameClock(now: number): boolean {
     // A short, skippable fictional boot sequence. The game clock starts only
@@ -578,6 +630,9 @@
       let phase = Math.floor((now - bootStartedAt) / 0.65);
       if (phase >= 6) {
         currentScreen = Screen.setup;
+        lastMotionDisplay = '';
+        nextMotionSampleAt = 0;
+        updateMotionReadout(now);
         playUiSound('TAB');
         return true;
       }
@@ -588,6 +643,7 @@
       }
       return false;
     }
+    if (currentScreen === Screen.setup) return updateMotionReadout(now);
     if (currentScreen !== Screen.puzzle && currentScreen !== Screen.countdown)
       return false;
     let previousSeconds = remainingSeconds;
@@ -700,11 +756,15 @@
     drawHeader();
     drawPanel(13, 68, 145, 230);
     drawSprite(1, 36, 100, 2, 0x7bef);
-    drawRectangle(26, 234, 119, 1, BORDER_COLOR);
-    drawCenteredText('MODULE / M-01', 26, 242, 119, 1, MUTED_TEXT);
-    drawText('M-01 CONTROL', 177, 82, 3, WHITE_TEXT);
-    drawText('TERMINAL', 177, 110, 3, WHITE_TEXT);
-    drawText('PUZZLE SESSION READY', 178, 144, 2, PHOSPHOR);
+    drawText('MOTION STATUS', 178, 90, 1, MUTED_TEXT);
+    drawText(
+      motionLabel,
+      178,
+      110,
+      3,
+      motionLabel === 'DEVICE STABLE' ? PHOSPHOR : MUTED_TEXT,
+    );
+    drawText('LOCAL GAME', 178, 145, 1, MUTED_TEXT);
     drawRectangle(177, 167, 279, 1, BORDER_COLOR);
     drawText('CUSTOM SESSION TIME', 178, 177, 1, MUTED_TEXT);
     drawText(
@@ -903,7 +963,7 @@
     drawCenteredText('OUT', 427, exitY - 4, 28, 1, PHOSPHOR);
     drawRectangle(22, 289, 435, 8, DARK_INK);
     drawText(
-      statusMessage || 'L: X  R: Y   PRESS: ROTATE   HOLD: TEST',
+      statusMessage || 'L: Y  R: X   PRESS: ROTATE   HOLD: TEST',
       27,
       289,
       1,

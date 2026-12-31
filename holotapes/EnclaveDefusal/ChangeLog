@@ -1,3 +1,7 @@
+0.4.8 (2026-12-31)
+- Simplified the setup screen and added a display-only motion status.
+- Swapped puzzle wheel axes while retaining setup timer controls.
+
 0.4.7 (2026-12-31)
 - Independent horizontal and vertical cursor movement.
 - Partial LCD redraws for movement, timer and puzzle activity.
