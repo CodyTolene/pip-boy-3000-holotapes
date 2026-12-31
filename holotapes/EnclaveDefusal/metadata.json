@@ -1,0 +1,22 @@
+{
+  "id": "hamdefus",
+  "name": "Enclave Defusal",
+  "author": "@joemto20-tech",
+  "version": "0.4.7",
+  "description": "A fictional timed tile-routing puzzle for the Pip-Boy.",
+  "icon": "storage/ICON.png",
+  "previews": ["previews/BOOT.png", "previews/PUZZLE.png"],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/HAMDEFUS/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/HAMDEFUS/RENDER.BIN",
+      "source": "storage/RENDER.c"
+    }
+  ],
+  "storageOptional": []
+}

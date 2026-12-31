@@ -1,0 +1,7 @@
+0.4.7 (2026-12-31)
+- Independent horizontal and vertical cursor movement.
+- Partial LCD redraws for movement, timer and puzzle activity.
+
+0.4.6 (2026-12-31)
+- Added a skippable phosphor startup sequence and a revised setup screen.
+- Prepared readable typed source and an original-art community build.
