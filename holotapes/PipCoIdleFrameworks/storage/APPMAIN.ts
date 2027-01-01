@@ -249,10 +249,10 @@
     return config.enabled ? 0 : selectedProvider ? selectedProvider : -1;
   }
 
-  // A row of the right side; the chosen row is a bright bar with dark text.
+  // A row of the right side; the chosen row gets the Pip-Boy's own shaded box, the text stays bright.
   function drawRow(y: number, text: string, selected: boolean): void {
-    if (selected) h.setColor(3).fillRect(206, y - 4, 444, y + 22);
-    put(220, y, text, selected ? 0 : 3);
+    if (selected) Pip.shadeBox(206, y - 4, 444, y + 22);
+    put(220, y, text, 3);
   }
 
   // The scroll bar at the right edge: a dim track, and a bright block that shows
