@@ -748,7 +748,7 @@
       if (bootPhase >= 5) drawText('> SESSION READY', 24, 202, 2, phosphor);
       drawProgressBar(24, 249, 432, 10, (bootPhase - 1) / 4, phosphor);
     }
-    drawCenteredText('PRESS TO SKIP', 0, 290, 480, 1, dimPhosphor);
+    drawCenteredText('LEFT PRESS TO SKIP', 0, 290, 480, 1, dimPhosphor);
   }
 
   /** Render the configurable session time and start button. */
@@ -963,7 +963,7 @@
     drawCenteredText('OUT', 427, exitY - 4, 28, 1, PHOSPHOR);
     drawRectangle(22, 289, 435, 8, DARK_INK);
     drawText(
-      statusMessage || 'L: Y  R: X   PRESS: ROTATE   HOLD: TEST',
+      statusMessage || 'L: Y  R: X   L PRESS: ROTATE   L HOLD: TEST',
       27,
       289,
       1,
@@ -1160,11 +1160,11 @@
     }
   }
 
-  /** Handle right-wheel rotation, press and hold events. */
+  /** The right wheel rotates only; ignore simulated press or hold events. */
   function onRightWheel(direction: KnobDirection, longPress?: boolean): void {
-    if (isClosed || hasRenderError) return;
+    if (isClosed || hasRenderError || !direction || longPress) return;
     try {
-      handleWheel(2, direction, longPress);
+      handleWheel(2, direction);
     } catch (e) {
       showRenderError(e);
     }
