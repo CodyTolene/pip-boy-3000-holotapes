@@ -1,0 +1,154 @@
+{
+  "id": "pip-twist",
+  "name": "Pip-Twist",
+  "author": "@LlamaYeYe",
+  "version": "1.0.0",
+  "description": "Idle clicker for the Pip-Boy 3000a: twist the cap off a bottle with the left knob, stack up caps and unlock eight drinks, in Nuka-Cola or Sunset Sarsaparilla mode.",
+  "icon": "storage/PIP_TWIST.img",
+  "previews": ["previews/SCREENS.png"],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/PIP_TWIST/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/NUKA.JS",
+      "source": "storage/NUKA.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/SUNSET.JS",
+      "source": "storage/SUNSET.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/STATE.JS",
+      "source": "storage/STATE.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/PLAY.JS",
+      "source": "storage/PLAY.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/SCENE.JS",
+      "source": "storage/SCENE.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/SETUP.JS",
+      "source": "storage/SETUP.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/MENU.JS",
+      "source": "storage/MENU.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/ACTS.JS",
+      "source": "storage/ACTS.ts"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/SMALL.BIN",
+      "source": "storage/SMALL.bin"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/LOGO.IMG",
+      "source": "storage/LOGO.img"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/COLOR.BIN",
+      "source": "storage/CAPCOLOR.c"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP.WAV",
+      "source": "storage/POP.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP1.WAV",
+      "source": "storage/POP1.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP2.WAV",
+      "source": "storage/POP2.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP3.WAV",
+      "source": "storage/POP3.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP4.WAV",
+      "source": "storage/POP4.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP5.WAV",
+      "source": "storage/POP5.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP6.WAV",
+      "source": "storage/POP6.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP7.WAV",
+      "source": "storage/POP7.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP8.WAV",
+      "source": "storage/POP8.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP9.WAV",
+      "source": "storage/POP9.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP10.WAV",
+      "source": "storage/POP10.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP11.WAV",
+      "source": "storage/POP11.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP12.WAV",
+      "source": "storage/POP12.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP13.WAV",
+      "source": "storage/POP13.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/POP14.WAV",
+      "source": "storage/POP14.wav"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/BOTTLE.BIN",
+      "source": "storage/BOTTLE.bin"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/BOTTLE.RAW",
+      "source": "storage/BOTTLE.raw"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/BOTTLE2.BIN",
+      "source": "storage/BOTTLE2.bin"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/BOTTLE2.RAW",
+      "source": "storage/BOTTLE2.raw"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/CAPS.IMG",
+      "source": "storage/CAPS.img"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/CAPS.COL",
+      "source": "storage/CAPS.col"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/SUNSET.IMG",
+      "source": "storage/SUNSET.img"
+    },
+    {
+      "pipboy": "HOLO/PIP_TWIST/SUNSET.COL",
+      "source": "storage/SUNSET.col"
+    }
+  ],
+  "storageOptional": []
+}
