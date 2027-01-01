@@ -543,11 +543,7 @@ function dMenu(): void {
   for (let e = 0; e < n && o + e < r; e++) {
     const r = a + 22 * e,
       n = o + e == cur.c;
-    (n &&
-      G.setColor(1)
-        .fillRect(40, r - 10, cur.w || 360, r + 10)
-        .setColor(2)
-        .drawRect(40, r - 10, cur.w || 360, r + 10),
+    (n && Pip.shadeBox(40 + OX, r - 10 + OY, (cur.w || 360) + OX, r + 10 + OY),
       T(t[o + e], 48, r, cur.fs || 18, n ? HT : 3, -1));
   }
   const s = r - o - n,
