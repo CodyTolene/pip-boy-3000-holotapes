@@ -364,16 +364,16 @@
     return Math.floor(seconds / 60) + ':' + ('0' + (seconds % 60)).slice(-2);
   }
 
-  // a row of the right side: the chosen row is a bright bar with dark text; "right" is a dim count at the end of the row
+  // a row of the right side: the chosen row gets the Pip-Boy's own shaded box and keeps its bright text; "right" is a dim count at the end of the row
   function drawRow(
     y: number,
     text: string,
     selected: boolean,
     right?: string,
   ): void {
-    if (selected) h.setColor(3).fillRect(194, y - 4, 460, y + 22);
-    put(200, y, text, selected ? 0 : 3);
-    if (right) put(452, y, right, selected ? 0 : 2, 1);
+    if (selected) Pip.shadeBox(194, y - 4, 460, y + 22);
+    put(200, y, text, 3);
+    if (right) put(452, y, right, selected ? 3 : 2, 1);
   }
 
   // the scroll bar at the right edge: a dim track and a bright block that shows which part of the list is on the screen
