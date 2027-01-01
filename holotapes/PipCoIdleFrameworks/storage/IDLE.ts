@@ -20,14 +20,24 @@
     return factory as PipCoIdleFactory;
   }
 
+  // WAKE.JS is made with new Function, not eval: functions made by eval keep the scope they were made in, so the
+  // watcher would hold this whole file in memory for as long as it waits. This way it holds only itself.
   function startWakeWatcher(): void {
-    let wakeFactory: PipCoIdleFactory | 0 = 0;
+    let sourceCode: string | 0 = 0,
+      wakeFactory: PipCoIdleFactory | 0 = 0;
     try {
-      wakeFactory = loadFactory('WAKE.JS');
+      process.memory(true);
+      E.defrag();
+      sourceCode = fs.readFileSync(basePath + 'WAKE.JS');
+      wakeFactory = new Function(
+        'return ' + (sourceCode as string).split("'use strict';").join(''),
+      )() as PipCoIdleFactory;
+      sourceCode = 0;
       wakeFactory();
       wakeFactory = 0;
       process.memory(true);
     } catch (error) {
+      sourceCode = 0;
       wakeFactory = 0;
       ignoreError('WAKE.JS failed: ' + error);
     }

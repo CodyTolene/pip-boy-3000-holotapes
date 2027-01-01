@@ -2,16 +2,25 @@
   "id": "pip-co-idle-frameworks",
   "name": "PIP-CO Idle Frameworks",
   "author": "@LlamaYeYe",
-  "version": "1.2.0",
-  "description": "Adds a 2-minute Pip-Boy idle screensaver you can point at the built-in PIP-BOY 3000 animation, or hand off to an installed Mesmetron item or Pipquarium, with a live preview for whichever is selected.",
+  "version": "1.3.0",
+  "description": "Adds a 2-minute Pip-Boy idle screensaver you can point at the built-in PIP-BOY 3000 animation, the new 3D PIP-PIPES or 3D PIP-BALL PIPES, or hand off to an installed Mesmetron item or Pipquarium, with a live preview for whichever is selected and a Disable Screensaver row.",
   "icon": "storage/PIPCOIDLEFRAMEWORKS.img",
-  "previews": ["previews/MENU.bmp"],
+  "previews": [
+    "previews/MENU.png",
+    "previews/SCREENSAVER.png",
+    "previews/PIPES.png",
+    "previews/BALLPIPES.png"
+  ],
   "type": "app",
   "readme": "README.md",
   "storage": [
     {
       "pipboy": "HOLO/FALLOUT_SCREENSAVER/APP.JS",
       "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/FALLOUT_SCREENSAVER/APPMAIN.JS",
+      "source": "storage/APPMAIN.ts"
     },
     {
       "pipboy": "HOLO/FALLOUT_SCREENSAVER/BOMB.BIN",
@@ -44,6 +53,10 @@
     {
       "pipboy": "HOLO/FALLOUT_SCREENSAVER/PIPCOIDLEFRAMEWORKS.IMG",
       "source": "storage/PIPCOIDLEFRAMEWORKS.img"
+    },
+    {
+      "pipboy": "HOLO/FALLOUT_SCREENSAVER/PIPESRUN.JS",
+      "source": "storage/PIPESRUN.ts"
     },
     {
       "pipboy": "HOLO/FALLOUT_SCREENSAVER/PIPQMODE.CFG",
