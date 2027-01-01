@@ -81,9 +81,10 @@ Caravan runs it from memory instead.
 The screen has four shades: the dark background, a dim orange, orange and green.
 The dim orange is only the soft edge of the letters (the Pip-Boy's Monofonto
 fonts are smooth) and the track of the score bars. The selected row of a menu,
-the choice in a pop-up, a button and the selected card in your hand are a solid
-fill with black text. All text keeps about 32 pixels away from the left and
-right edge, because the bezel hides the outer pixels.
+the choice in a pop-up and a button get a thin outline in the text colour, and
+the text keeps its normal colour. The selected card in your hand is a solid fill
+with black text. All text keeps about 32 pixels away from the left and right
+edge, because the bezel hides the outer pixels.
 
 If the colour screen cannot start, the game plays exactly the same on the
 Pip-Boy's own screen, and the main menu says why in a short line ("Color is off:

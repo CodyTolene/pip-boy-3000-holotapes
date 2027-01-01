@@ -7,6 +7,7 @@ declare let oppFunds: CaravanCore['oppFunds'];
 declare const opp: CaravanCore['opp'];
 declare const bx: CaravanCore['bx'];
 declare const fb: CaravanCore['fb'];
+declare const hx: CaravanCore['hx'];
 declare const rl: CaravanCore['rl'];
 declare const hd: CaravanCore['hd'];
 declare const mr: CaravanCore['mr'];
@@ -70,9 +71,8 @@ declare const cfgGet: CaravanCore['cfgGet'];
         240,
         230,
         16,
+        2,
         0,
-        0,
-        3,
       );
       return;
     }
@@ -117,8 +117,8 @@ declare const cfgGet: CaravanCore['cfgGet'];
     bx(70, 74, 410, 200, 3);
     tx('RESET', 240, 94, 23, 2, 0);
     rl(90, 390, 114, 3);
-    fb(100, 136, 380, 172, 3);
-    tx('Reset Total Ante', 240, 154, 16, 0, 0, 3);
+    hx(100, 136, 380, 172);
+    tx('Reset Total Ante', 240, 154, 16, 2, 0);
   }
   function draw(): void {
     if (screen === 0) main();

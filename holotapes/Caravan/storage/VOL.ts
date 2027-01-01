@@ -71,16 +71,7 @@ declare const cfgSet: CaravanCore['cfgSet'];
     for (let i = 0; i < 6; i++) {
       const y = i < 4 ? 88 + i * 28 : i === 4 ? 234 : 272;
       mr(LS[i], y, i === row);
-      if (i < 5)
-        tx(
-          C[EN[i]] ? 'ON  ' + C[VL[i]] : 'OFF',
-          424,
-          y,
-          16,
-          i === row ? 0 : 2,
-          1,
-          i === row ? 3 : 0,
-        );
+      if (i < 5) tx(C[EN[i]] ? 'ON  ' + C[VL[i]] : 'OFF', 424, y, 16, 2, 1);
     }
     fl();
   }
@@ -97,11 +88,8 @@ declare const cfgSet: CaravanCore['cfgSet'];
       row === 1,
     );
     // the level: 15 bars, orange up to the level (inside the row)
-    for (let i = 0; i < 15; i++) {
-      if (row === 1)
-        fb(290 + i * 10, i < lv() ? 126 - i : 126, 296 + i * 10, 127, 0); // on the green bar: black bars
-      else fb(290 + i * 10, 126 - i, 296 + i * 10, 127, i < lv() ? 3 : 1);
-    }
+    for (let i = 0; i < 15; i++)
+      fb(290 + i * 10, 126 - i, 296 + i * 10, 127, i < lv() ? 3 : 1);
     mr(
       pv ? 'Preview: PLAYING' : wt ? 'Preview: WAIT' : 'Preview: PLAY',
       158,

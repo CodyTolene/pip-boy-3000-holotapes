@@ -130,6 +130,10 @@ function bx(x1: number, y1: number, x2: number, y2: number, c: number): void {
 function fb(x1: number, y1: number, x2: number, y2: number, c: number): void {
   h.setColor(c).fillRect(x1, y1, x2, y2);
 }
+// a thin frame in the text colour (the mark of the selected row; no fill, so the text keeps its normal colour)
+function hx(x1: number, y1: number, x2: number, y2: number): void {
+  h.setColor(2).drawRect(x1, y1, x2, y2);
+}
 // a 2 pixel line across (the same on the even and the odd rows of the LCD)
 function rl(x1: number, x2: number, y: number, c: number): void {
   fb(x1, y, x2, y + 1, c);
@@ -142,7 +146,7 @@ function hd(title: string, note?: string): void {
   rl(40, 440, 40, 3);
 }
 
-// a menu row: orange text on black; the row on the cursor is a solid green bar with black text and a black arrow
+// a menu row: orange text on black; the row on the cursor gets a thin frame and an arrow in the text colour
 // y is the middle of the row, x the start of the text (default 60), r the right end of the bar (default 440)
 function mr(
   t: string,
@@ -153,10 +157,10 @@ function mr(
 ): void {
   r = r || 440;
   if (sel) {
-    fb(40, y - 13, r, y + 12, 3);
-    for (let i = 0; i < 6; i++) fb(48 + i, y - 6 + i, 48 + i, y + 5 - i, 0);
+    hx(40, y - 13, r, y + 12);
+    for (let i = 0; i < 6; i++) fb(48 + i, y - 6 + i, 48 + i, y + 5 - i, 2);
   }
-  tx(t, x || 60, y, 16, sel ? 0 : 2, -1, sel ? 3 : 0);
+  tx(t, x || 60, y, 16, 2, -1);
 }
 
 // a card of the hand, 70 x 74, with an orange edge; inv: the card on the cursor (a solid green face, black text and picture)
