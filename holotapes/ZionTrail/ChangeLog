@@ -1,2 +1,4 @@
-1.0.0 (2026-01-01)
+1.0.0 (2026-12-22)
 - Added Zion Trail 1.0.0 for the Pip-Boy 3000a: an Oregon Trail-style survival game from the Capital Wasteland to Zion, with a full-colour screen, music and sound effects.
+- Pictures, scene code and sounds are separate files under storage/.
+- The colour-screen routine is built from storage/ZNAT.c by the repository build (flag -DCELL); the compiled binary is not committed.
