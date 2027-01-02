@@ -379,8 +379,14 @@ function lm(): void {
   let freeBlocks = process.memory(false).free;
   if (!fileSize) throw 'no file ' + MD.t;
   // A scene needs about a sixth of its file size in variable blocks, plus 40.
-  // When that is not free, a garbage collection gets a second count.
-  if (freeBlocks < fileSize / 6 + 40) freeBlocks = process.memory().free;
+  // When that is not free, the colour screen gives back its open picture
+  // files and a garbage collection gets a second count.
+  if (freeBlocks < fileSize / 6 + 40) {
+    // (`FO`, the list of open files, is there once that loader is on.)
+    if ((global as ZionTrailGlobal).ZN && (global as ZionTrailGlobal).ZN.FO)
+      (global as ZionTrailGlobal).ZN.FX();
+    freeBlocks = process.memory().free;
+  }
   if (freeBlocks < fileSize / 6 + 40)
     throw (
       'low memory, ' +
