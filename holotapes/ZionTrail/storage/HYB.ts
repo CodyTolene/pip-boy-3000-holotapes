@@ -65,8 +65,15 @@ declare function poke32(address: number, value: number | number[]): void;
   native.F = 1;
   /** The layers, nine numbers each (see the top of the file). */
   native.L = [];
-  /** The open file of each layer. */
+  /** The picture file name of each layer. */
   native.FL = [];
+  /**
+   * The picture files that are open now. An open file costs about 50 memory
+   * blocks, so only a few are kept (see `native.G`).
+   */
+  native.FO = [];
+  /** Counts the uses of the open files; the highest was used last. */
+  native.fu = 0;
   /**
    * `q`: the layers of the picture being drawn. `tm`: 1 while the screen is
    * sent in true colour. `dr`: 1 when the layers changed since the last step
@@ -76,38 +83,77 @@ declare function poke32(address: number, value: number | number[]): void;
   /** The logger, or 0. */
   native.bl = logger;
   /**
-   * Closes the files of the layers from `first` on and forgets those layers.
-   * Two layers from one file (a head and its mouth) share one open file, so a
-   * file is closed only by the first layer that uses it.
+   * The open file of the picture `name`, opened when it is not open yet. Two
+   * files are always allowed; more (up to 8) only while there is memory to
+   * spare. Past that the file used longest ago is closed first, and is opened
+   * again when a layer next reads from it.
    */
-  native.Z = function (first: number): void {
-    for (let layerIndex = first; layerIndex < native.FL.length; layerIndex++)
-      if (native.FL.indexOf(native.FL[layerIndex]) == layerIndex)
+  native.G = function (name: string): ZionTrailFile | undefined {
+    let file: ZionTrailFile | undefined,
+      oldest = 0;
+    for (let fileIndex = 0; fileIndex < native.FO.length; fileIndex++) {
+      if (native.FO[fileIndex].n == name) file = native.FO[fileIndex];
+      if (native.FO[fileIndex].u < native.FO[oldest].u) oldest = fileIndex;
+    }
+    if (!file) {
+      if (
+        native.FO.length > 1 &&
+        (native.FO.length > 7 || process.memory(false).free < 400)
+      ) {
         try {
-          native.FL[layerIndex].close();
+          native.FO[oldest].close();
         } catch (e) {}
+        native.FO.splice(oldest, 1);
+      }
+      try {
+        file = E.openFile(
+          folder + 'ART_COLOR/' + name + '_C.IMG',
+          'r',
+        ) as ZionTrailFile;
+      } catch (e) {}
+      if (!file) return;
+      file.n = name;
+      file.q = 0;
+      native.FO.push(file);
+    }
+    file.u = ++native.fu;
+    return file;
+  };
+  /**
+   * Forgets the layers from `first` on and closes the open files that no
+   * layer uses any more (but not the file of the picture `keep`, which is
+   * about to become a layer).
+   */
+  native.Z = function (first: number, keep?: string): void {
     native.FL.splice(first);
     native.L.splice(first);
+    for (let fileIndex = native.FO.length - 1; fileIndex >= 0; fileIndex--)
+      if (
+        native.FO[fileIndex].n != keep &&
+        native.FL.indexOf(native.FO[fileIndex].n) < 0
+      ) {
+        try {
+          native.FO[fileIndex].close();
+        } catch (e) {}
+        native.FO.splice(fileIndex, 1);
+      }
   };
   /**
    * The header of the picture `name`, or of the one `offset` bytes into its
-   * file; 0 when it cannot be read.
+   * file; 0 when it cannot be read. The file stays open for the layer that
+   * usually follows.
    */
   native.R = function (name: string, offset?: number): ZionTrailPicture | 0 {
-    let file: ZionTrailFile | undefined,
-      numberBytes: string | undefined,
-      header: string | undefined;
+    const file = native.G(name);
+    let numberBytes: string | undefined, header: string | undefined;
     try {
-      file = E.openFile(
-        folder + 'ART_COLOR/' + name + '_C.IMG',
-        'r',
-      ) as ZionTrailFile;
-      numberBytes = file.read(4);
-      if (offset) file.seek(4 + offset);
-      header = file.read(8);
-    } catch (e) {}
-    try {
-      if (file) file.close();
+      if (file) {
+        if (file.q) file.seek(0);
+        numberBytes = file.read(4);
+        if (offset) file.seek(4 + offset);
+        header = file.read(8);
+        file.q = 12 + (offset || 0);
+      }
     } catch (e) {}
     if (!numberBytes || numberBytes.length < 4 || !header || header.length < 8)
       return 0;
@@ -189,7 +235,7 @@ declare function poke32(address: number, value: number | number[]): void;
       file: ZionTrailFile | undefined;
     native.dr = 1;
     if (!layer || layer[0] != picture.p) {
-      native.Z(layerIndex);
+      native.Z(layerIndex, picture.n);
       if (process.memory().free < 250 || !native.Y(0)) return -1;
       // The colours go after those of the layer before, in the lower rows
       // when they do not fit in what is left of the upper ones.
@@ -217,33 +263,22 @@ declare function poke32(address: number, value: number | number[]): void;
         native.L.splice(layerIndex);
         return -1;
       }
-      // A layer below from the same file shares its open file.
-      for (let j = 0; j < layerIndex; j++)
-        if (native.FL[j].n == picture.n) file = native.FL[j];
-      const openedHere = !file;
+      file = native.G(picture.n!);
       try {
-        if (!file) {
-          file = E.openFile(
-            folder + 'ART_COLOR/' + picture.n + '_C.IMG',
-            'r',
-          ) as ZionTrailFile;
-          file.n = picture.n;
+        if (file) {
+          // The colours follow the 8 header bytes.
+          file.seek(picture.p + 8 + layer[8]);
+          poke8(native.Y(coloursPlace), file.read(colourBytes)!);
+          file.q = picture.p + 8 + layer[8] + colourBytes;
         }
-        // The colours follow the 8 header bytes.
-        file.seek(picture.p + 8 + layer[8]);
-        poke8(native.Y(coloursPlace), file.read(colourBytes)!);
-        file.q = picture.p + 8 + layer[8] + colourBytes;
       } catch (readError) {
-        try {
-          if (openedHere && file) file.close();
-        } catch (closeError) {}
         file = undefined;
       }
       if (!file) {
         native.L.splice(layerIndex);
         return -1;
       }
-      native.FL[layerIndex] = file;
+      native.FL[layerIndex] = picture.n!;
       native.lay = 1;
     }
     // The record of the new layer, then operation 7 makes the layer from it.
@@ -360,6 +395,7 @@ declare function poke32(address: number, value: number | number[]): void;
       result,
       layer,
       filePlace,
+      file,
       pixels,
       readCount = 0,
       byteCount = 0;
@@ -373,10 +409,10 @@ declare function poke32(address: number, value: number | number[]): void;
         // A read: the layer in bits 12 and up, the bytes in the low 12.
         layer = native.L[result >> 12];
         filePlace = peek32(table + 3260) + layer[8];
-        if (filePlace != native.FL[result >> 12].q)
-          native.FL[result >> 12].seek(filePlace);
-        pixels = native.FL[result >> 12].read(result & 4095)!;
-        native.FL[result >> 12].q = filePlace + pixels.length;
+        file = native.G(native.FL[result >> 12])!;
+        if (filePlace != file.q) file.seek(filePlace);
+        pixels = file.read(result & 4095)!;
+        file.q = filePlace + pixels.length;
         poke8(layer[7], pixels);
         poke32(table + 3268, layer[7]);
         readCount++;

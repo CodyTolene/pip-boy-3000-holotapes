@@ -73,9 +73,11 @@ interface ZionTrailFile extends EspruinoFile {
   /** Reads up to `length` bytes; undefined at the end of the file. */
   read(length: number): string | undefined;
   /** Colour loader: the picture name the file was opened for. */
-  n?: string;
+  n: string;
   /** Colour loader: where the file is now. */
-  q?: number;
+  q: number;
+  /** Colour loader: when the file was last used (a higher number is later). */
+  u: number;
 }
 
 /** What the picture code needs from a file: only `read`. */
@@ -143,8 +145,14 @@ interface ZionTrailNative {
   F: number;
   /** The pictures laid out in the picture memory. */
   L: number[][];
-  /** The open file of each of those pictures. */
-  FL: ZionTrailFile[];
+  /** The picture file name of each of those pictures. */
+  FL: string[];
+  /** The picture files that are open now. */
+  FO: ZionTrailFile[];
+  /** Counts the uses of the open files. */
+  fu: number;
+  /** The open file of the picture `name`, opened when needed. */
+  G(name: string): ZionTrailFile | undefined;
   /** Layers of the picture being drawn. */
   q: number;
   /** 1 while the screen is sent in true colour. */
@@ -178,7 +186,7 @@ interface ZionTrailNative {
   /** The header of a colour picture, or of one further into its file. */
   R: (name: string, offset?: number) => ZionTrailPicture | 0;
   /** Closes the files of the pictures from `first` on. */
-  Z: (first: number) => void;
+  Z: (first: number, keep?: string) => void;
   /** Group picture `id`: the picture, its x and its y; or 0. */
   Q: (id: number) => [ZionTrailPicture, number, number] | 0;
   /** The address of a place in the picture memory. */
