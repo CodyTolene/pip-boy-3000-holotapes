@@ -2196,6 +2196,26 @@
     {
       "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/YAOGUAIL_C.IMG",
       "source": "storage/art_color/YAOGUAIL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/GECKOL_C.IMG",
+      "source": "storage/art_color/GECKOL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MANTIS_C.IMG",
+      "source": "storage/art_color/MANTIS_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE0_02_C.IMG",
+      "source": "storage/art_color/RE0_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RP_23_C.IMG",
+      "source": "storage/art_color/RP_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SLCITY_C.IMG",
+      "source": "storage/art_color/SLCITY_C.img"
     }
   ],
   "storageOptional": []
