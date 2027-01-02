@@ -540,8 +540,10 @@
     if (currentScreen === Screen.setup) {
       if (longPress) return;
       if (direction) {
+        // A left-wheel up event is -1; increase the displayed minutes.
+        // Keep the right wheel's existing seconds direction.
         configuredSeconds = clamp(
-          configuredSeconds + (direction > 0 ? 1 : -1) * (wheel === 1 ? 60 : 1),
+          configuredSeconds + direction * (wheel === 1 ? -60 : 1),
           15,
           5999,
         );
@@ -786,7 +788,6 @@
       3,
       motionLabel === 'DEVICE STABLE' ? PHOSPHOR : MUTED_TEXT,
     );
-    drawText('LOCAL GAME', 178, 145, 1, MUTED_TEXT);
     drawRectangle(177, 167, 279, 1, BORDER_COLOR);
     drawText('CUSTOM SESSION TIME', 178, 177, 1, MUTED_TEXT);
     drawText(
