@@ -6,6 +6,7 @@
   // --- Configuration and graphics state ---
 
   const APP_DIRECTORY = 'HOLO/HAMDEFUS';
+  const INTRO_VIDEO = APP_DIRECTORY + '/EMERGENCY.AVI';
 
   const MAX_DRAW_COMMANDS = 192,
     MAX_TEXT_BYTES = 384,
@@ -21,11 +22,23 @@
     isClosed = false,
     hasRenderError = false,
     tickTimer = 0,
-    inputsRegistered = false,
+    leftInputRegistered = false,
+    rightInputRegistered = false,
     firmwareBlitPaused = false,
     firmwareBlitOptions = Pip.blitOptions,
     previousBlitDisable = firmwareBlitOptions.disable,
     previousScanEffect = firmwareBlitOptions.noScanEffect;
+
+  // Optional intro state. No native renderer or screen scratch exists while
+  // the firmware video decoder has the display.
+  let introPlaying = false,
+    introListenerRegistered = false,
+    introStartedAt = 0,
+    introDrainAt = 0,
+    introHadVideo = false,
+    introEnded = false,
+    introShowSetup = false,
+    introStopRetried = false;
 
   const BACKGROUND = 0x0841,
     PANEL_COLOR = 0x18c3,
@@ -1025,10 +1038,124 @@
     }
   }
 
+  /** Confirm whether the firmware decoder currently owns the display. */
+  function videoActive(): boolean | undefined {
+    try {
+      const stream = Pip.streamPlaying();
+      return stream === 'video' || stream === 'both';
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  /** The event only signals completion; the tick handles the display handoff. */
+  function onIntroVideoStopped(): void {
+    if (introPlaying && !isClosed) introEnded = true;
+  }
+
+  /** Remove our video callback before stopping the stream. */
+  function removeIntroListener(): void {
+    if (!introListenerRegistered) return;
+    introListenerRegistered = false;
+    Pip.removeListener('videoStopped', onIntroVideoStopped);
+  }
+
+  /** Stop only the optional intro opened by this app. */
+  function stopIntroStream(): void {
+    removeIntroListener();
+    try {
+      Pip.videoStop();
+    } catch (error) {}
+  }
+
+  /** Schedule a bounded drain phase so video and native drawing never overlap. */
+  function requestIntroStop(enterSetup: boolean): void {
+    if (!introPlaying || introDrainAt) return;
+    introShowSetup = enterSetup;
+    stopIntroStream();
+    introDrainAt = getTime() + 0.2;
+  }
+
+  /** Try the optional card clip; an older firmware or missing clip keeps the original boot. */
+  function startIntroVideo(): boolean {
+    if (
+      typeof Pip.videoStart !== 'function' ||
+      typeof Pip.videoStop !== 'function' ||
+      typeof Pip.streamPlaying !== 'function' ||
+      typeof Pip.on !== 'function' ||
+      typeof fs.statSync !== 'function'
+    )
+      return false;
+    try {
+      const file = fs.statSync(INTRO_VIDEO);
+      if (!file || file.dir || !file.size) return false;
+    } catch (error) {
+      return false;
+    }
+    // Do not replace a stream belonging to something else. Leave the app
+    // without drawing if the firmware still reports an older active video.
+    const existingVideo = videoActive();
+    if (existingVideo === undefined) return false;
+    if (existingVideo) {
+      hasRenderError = true;
+      return true;
+    }
+    h.clear();
+    h.flip();
+    pauseFirmwareBlit();
+    introPlaying = true;
+    introStartedAt = getTime();
+    try {
+      Pip.on('videoStopped', onIntroVideoStopped);
+      introListenerRegistered = true;
+      Pip.videoStart(INTRO_VIDEO, { x: 40, y: 27 });
+      introHadVideo = videoActive() === true;
+    } catch (error) {
+      requestIntroStop(false);
+    }
+    return true;
+  }
+
+  /** Wait for a confirmed decoder stop before allocating C draw buffers. */
+  function updateIntroVideo(now: number): void {
+    const active = videoActive();
+    if (active === true) introHadVideo = true;
+    if (!introDrainAt) {
+      if (
+        introEnded ||
+        (now - introStartedAt > 0.45 && active === false) ||
+        now - introStartedAt > 6
+      )
+        requestIntroStop(introHadVideo);
+      return;
+    }
+    if (now < introDrainAt) return;
+    if (active !== false) {
+      if (!introStopRetried && now - introDrainAt > 0.8) {
+        introStopRetried = true;
+        stopIntroStream();
+      }
+      if (now - introDrainAt > 2) {
+        // A wedged decoder must not race the native renderer. Stop our
+        // update loop; the physical mode button can still close the app.
+        hasRenderError = true;
+      }
+      return;
+    }
+    introPlaying = false;
+    initializeRenderer(introShowSetup);
+  }
+
   /** Stop updates, restore display ownership and show a readable error. */
   function showRenderError(cause: Error): void {
     hasRenderError = true;
     cancelTick();
+    if (introPlaying) {
+      stopIntroStream();
+      // Never draw an error panel over an active/unknown video.
+      if (videoActive() !== false) return;
+      introPlaying = false;
+    }
     restoreFirmwareBlit();
     try {
       h.clear()
@@ -1106,6 +1233,11 @@
     tickTimer = 0;
     if (isClosed || hasRenderError) return;
     try {
+      if (introPlaying) {
+        updateIntroVideo(getTime());
+        if (!isClosed && !hasRenderError) tickTimer = setTimeout(onTick, 80);
+        return;
+      }
       const previousScreen = currentScreen,
         previousPuzzle = puzzleIndex,
         previousFaults = faultCount,
@@ -1163,6 +1295,10 @@
   function onLeftWheel(direction: KnobDirection, longPress?: boolean): void {
     if (isClosed || hasRenderError) return;
     try {
+      if (introPlaying) {
+        if (!direction && !longPress) requestIntroStop(true);
+        return;
+      }
       handleWheel(1, direction, longPress);
     } catch (e) {
       showRenderError(e);
@@ -1171,7 +1307,8 @@
 
   /** The right wheel rotates only; ignore simulated press or hold events. */
   function onRightWheel(direction: KnobDirection, longPress?: boolean): void {
-    if (isClosed || hasRenderError || !direction || longPress) return;
+    if (isClosed || hasRenderError || introPlaying || !direction || longPress)
+      return;
     try {
       handleWheel(2, direction);
     } catch (e) {
@@ -1184,10 +1321,21 @@
     if (isClosed) return;
     isClosed = true;
     cancelTick();
+    let safeToFlip =
+      typeof Pip.streamPlaying !== 'function' || videoActive() !== true;
+    if (introPlaying) {
+      stopIntroStream();
+      safeToFlip = videoActive() === false;
+      introPlaying = false;
+    }
     restoreFirmwareBlit();
-    if (inputsRegistered) {
+    if (leftInputRegistered) {
       Pip.removeListener('knob1', onLeftWheel);
+      leftInputRegistered = false;
+    }
+    if (rightInputRegistered) {
       Pip.removeListener('knob2', onRightWheel);
+      rightInputRegistered = false;
     }
 
     nativeRenderer = undefined as never;
@@ -1199,67 +1347,81 @@
     try {
       Pip.audioStop();
     } catch (e) {}
-    try {
-      h.clear();
-      Pip.lastFlip = 0;
-      h.flip();
-    } catch (e) {}
+    if (safeToFlip) {
+      try {
+        h.clear();
+        Pip.lastFlip = 0;
+        h.flip();
+      } catch (e) {}
+    }
   }
 
-  /** Load native renderer, borrow the screen buffer if possible, register inputs and start the intro. */
+  /** Allocate the existing native buffers only after the decoder is stopped. */
+  function initializeRenderer(enterSetup: boolean): void {
+    if (!E.nativeCall || !E.getAddressOf)
+      throw new Error('NATIVE API REQUIRED');
+    try {
+      E.defrag();
+    } catch (e) {}
+    let rendererBinary = fs.readFileSync(APP_DIRECTORY + '/RENDER.BIN');
+    if (
+      !rendererBinary ||
+      rendererBinary.length < 32 ||
+      rendererBinary.length > 16384
+    )
+      throw new Error('RENDER.BIN MISSING');
+    nativeRenderer = E.nativeCall(1, 'int(int,int,int)', rendererBinary);
+    rendererBinary = undefined as never;
+    let requiredBytes =
+      MAX_DRAW_COMMANDS * 16 + MAX_TEXT_BYTES + SCRATCH_WORDS * 2;
+    try {
+      if (
+        h.buffer &&
+        h.buffer.byteLength >= requiredBytes &&
+        E.getAddressOf(h.buffer, true)
+      ) {
+        drawCommands = new Int16Array(h.buffer, 0, MAX_DRAW_COMMANDS * 8);
+        textBytes = new Uint8Array(
+          h.buffer,
+          MAX_DRAW_COMMANDS * 16,
+          MAX_TEXT_BYTES,
+        );
+        if (
+          drawCommands.length === MAX_DRAW_COMMANDS * 8 &&
+          textBytes.length === MAX_TEXT_BYTES
+        )
+          usesFirmwareBuffer = true;
+      }
+    } catch (e) {
+      usesFirmwareBuffer = false;
+    }
+    if (!usesFirmwareBuffer) {
+      drawCommands = new Int16Array(MAX_DRAW_COMMANDS * 8);
+      textBytes = new Uint8Array(MAX_TEXT_BYTES);
+      pixelScratch = new Uint16Array(SCRATCH_WORDS);
+    }
+    renderArguments = new Int32Array(8);
+    pauseFirmwareBlit();
+    if (enterSetup) {
+      currentScreen = Screen.setup;
+      lastMotionDisplay = '';
+      nextMotionSampleAt = 0;
+      updateMotionReadout(getTime());
+    }
+    bootStartedAt = getTime();
+    redraw();
+  }
+
+  /** Register input before starting the optional skippable video. */
   function initializeApp(): void {
     tickTimer = 0;
     if (isClosed) return;
     try {
-      if (!E.nativeCall || !E.getAddressOf)
-        throw new Error('NATIVE API REQUIRED');
-      try {
-        E.defrag();
-      } catch (e) {}
-      let rendererBinary = fs.readFileSync(APP_DIRECTORY + '/RENDER.BIN');
-      if (
-        !rendererBinary ||
-        rendererBinary.length < 32 ||
-        rendererBinary.length > 16384
-      )
-        throw new Error('RENDER.BIN MISSING');
-      nativeRenderer = E.nativeCall(1, 'int(int,int,int)', rendererBinary);
-      rendererBinary = undefined as never;
-      let requiredBytes =
-        MAX_DRAW_COMMANDS * 16 + MAX_TEXT_BYTES + SCRATCH_WORDS * 2;
-      try {
-        if (
-          h.buffer &&
-          h.buffer.byteLength >= requiredBytes &&
-          E.getAddressOf(h.buffer, true)
-        ) {
-          drawCommands = new Int16Array(h.buffer, 0, MAX_DRAW_COMMANDS * 8);
-          textBytes = new Uint8Array(
-            h.buffer,
-            MAX_DRAW_COMMANDS * 16,
-            MAX_TEXT_BYTES,
-          );
-          if (
-            drawCommands.length === MAX_DRAW_COMMANDS * 8 &&
-            textBytes.length === MAX_TEXT_BYTES
-          )
-            usesFirmwareBuffer = true;
-        }
-      } catch (e) {
-        usesFirmwareBuffer = false;
-      }
-      if (!usesFirmwareBuffer) {
-        drawCommands = new Int16Array(MAX_DRAW_COMMANDS * 8);
-        textBytes = new Uint8Array(MAX_TEXT_BYTES);
-        pixelScratch = new Uint16Array(SCRATCH_WORDS);
-      }
-      renderArguments = new Int32Array(8);
       Pip.onExclusive('knob1', onLeftWheel);
+      leftInputRegistered = true;
       Pip.onExclusive('knob2', onRightWheel);
-      inputsRegistered = true;
-      pauseFirmwareBlit();
-      bootStartedAt = getTime();
-      redraw();
+      rightInputRegistered = true;
+      if (!startIntroVideo()) initializeRenderer(false);
       if (!hasRenderError) tickTimer = setTimeout(onTick, 80);
     } catch (e) {
       showRenderError(e);

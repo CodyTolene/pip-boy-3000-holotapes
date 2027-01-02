@@ -8,6 +8,7 @@
   "previews": [
     "previews/BOOT.png",
     "previews/SETUP.png",
+    "previews/COUNTDOWN.png",
     "previews/PUZZLE.png"
   ],
   "type": "game",
@@ -22,5 +23,12 @@
       "source": "storage/RENDER.c"
     }
   ],
-  "storageOptional": []
+  "storageOptional": [
+    {
+      "pipboy": "HOLO/HAMDEFUS/EMERGENCY.AVI",
+      "source": "optional/EMERGENCY.avi",
+      "label": "Emergency intro video",
+      "sizeKB": 109
+    }
+  ]
 }
