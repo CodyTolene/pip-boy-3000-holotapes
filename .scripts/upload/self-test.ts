@@ -21,8 +21,9 @@
  *   2. Decoding the recorded command text by hand (without executing it)
  *      reproduces the input bytes, so the encoding itself is lossless.
  *
- * The recovery paths (a lost acknowledgement, a batch the device rejects) and
- * the verification failures (truncated file, flipped byte) are exercised too.
+ * The recovery paths (a lost acknowledgement, a batch the device rejects, an OS
+ * that is not running, a device that stops reading) and the verification
+ * failures (truncated file, flipped byte) are exercised too.
  *
  * This cannot prove the real firmware behaves like the sandbox. A device test
  * is still required.
@@ -33,7 +34,13 @@ import vm from 'node:vm';
 import { crc32 } from 'node:zlib';
 
 import { PipBoyDevice, type SerialLink } from './device.ts';
-import { chunkBytes, extractJsonAfterMarker, markerFor } from './protocol.ts';
+import { describePrinted, tidyForLog } from './log.ts';
+import {
+  chunkBytes,
+  encodeChunks,
+  extractJsonAfterMarker,
+  markerFor,
+} from './protocol.ts';
 
 /** How the fake device misbehaves on `appendFileSync`. */
 type AppendFault =
@@ -44,7 +51,15 @@ type AppendFault =
   | 'reject-batches';
 
 interface FakeOptions {
+  /** Ignores this many commands before answering, like half-typed input does. */
+  ignoreCommands?: number;
+  /** Never takes a single byte, so a write never finishes. */
+  neverReads?: boolean;
+  /** Starts with the OS's screen timer gone, as after an error box. */
+  osStopped?: boolean;
   appendFault?: AppendFault;
+  /** Sends every command back, as the device does with echo on. */
+  echoes?: boolean;
   /** Leave `E.CRC32` out, as on firmware that lacks it. */
   noCrc?: boolean;
   /** Report CRCs as signed 32-bit numbers. */
@@ -57,6 +72,16 @@ interface FakeFile {
   read(length: number): string | undefined;
 }
 
+/** The parts of the firmware's `Pip` object the uploader touches. */
+interface FakePip {
+  CURRENT: { remove: () => void };
+  menuChanging: boolean;
+  remove: () => void;
+  running: boolean;
+  settings: { noReboot?: string };
+  timers: { flip?: number };
+}
+
 class FakeDevice implements SerialLink {
   public constructor(options: FakeOptions = {}) {
     this.options = options;
@@ -64,6 +89,11 @@ class FakeDevice implements SerialLink {
       atob,
       btoa,
       echo: (): void => undefined,
+      load: (): void => {
+        this.loads += 1;
+        this.context.Pip = this.fakePip(true);
+      },
+      Pip: this.fakePip(!options.osStopped),
       E: {
         defrag: (): void => undefined,
         openFile: (filePath: string): FakeFile | undefined =>
@@ -78,7 +108,13 @@ class FakeDevice implements SerialLink {
       print: (text: string): void => {
         this.emit(`${text}\r\n`);
       },
-      process: { env: { BOARD: 'SAPLING' } },
+      process: {
+        env: { BOARD: 'SAPLING', VERSION: '2v29.421' },
+        memory: (): { free: number; total: number } => ({
+          free: 4500,
+          total: 6300,
+        }),
+      },
       require: (name: string): object => {
         if (name !== 'fs') throw new Error(`Module ${name} not found`);
         return this.fs;
@@ -95,9 +131,14 @@ class FakeDevice implements SerialLink {
   public readonly files = new Map<string, string>();
   /** Every command line received, without its line ending. */
   public readonly lines: string[] = [];
+  /** How many times the OS was loaded again. */
+  public loads = 0;
+  /** How many times the open page was removed. */
+  public pagesRemoved = 0;
   public rebooted = false;
 
   private appendCalls = 0;
+  private ignored = 0;
   private readonly options: FakeOptions;
   private pending = '';
   private readonly context: vm.Context;
@@ -143,6 +184,10 @@ class FakeDevice implements SerialLink {
   }
 
   public async write(data: Uint8Array): Promise<void> {
+    if (this.options.neverReads) {
+      await new Promise<void>(() => undefined);
+    }
+
     this.pending += Buffer.from(data).toString('utf8');
 
     let end = this.pending.indexOf('\r\n');
@@ -150,8 +195,14 @@ class FakeDevice implements SerialLink {
       const line = this.pending.slice(0, end);
       this.pending = this.pending.slice(end + 2);
       this.lines.push(line);
+      if (this.options.echoes) this.emit(`${line}\r\n`);
 
       if (line !== '\x03') {
+        if (this.ignored < (this.options.ignoreCommands ?? 0)) {
+          this.ignored += 1;
+          end = this.pending.indexOf('\r\n');
+          continue;
+        }
         try {
           vm.runInContext(line, this.context);
         } catch (error) {
@@ -182,6 +233,25 @@ class FakeDevice implements SerialLink {
         this.listener(piece);
       });
     }
+  }
+
+  /** The parts of the OS the uploader looks at, running normally or not. */
+  private fakePip(running: boolean): FakePip {
+    return {
+      CURRENT: {
+        remove: (): void => {
+          this.pagesRemoved += 1;
+          throw new Error('a page that fails to clean up');
+        },
+      },
+      menuChanging: false,
+      remove: (): void => {
+        throw new Error('Pip.remove() would restart the device');
+      },
+      running: true,
+      settings: {},
+      timers: running ? { flip: 1 } : {},
+    };
   }
 
   private openFile(filePath: string): FakeFile | undefined {
@@ -387,6 +457,84 @@ async function testVerification(): Promise<void> {
   log('firmware without E.CRC32 falls back to the size check');
 }
 
+async function testConnection(): Promise<void> {
+  const fast = { firstAnswerMs: 100, osStartMs: 500, pollMs: 1, writeMs: 50 };
+  const messages: string[] = [];
+  const note = (message: string): void => {
+    messages.push(message);
+  };
+
+  const ready = new FakeDevice();
+  const device = new PipBoyDevice(ready, fast);
+  assert.equal(await device.connect(), 'SAPLING');
+  assert.equal(await device.prepareOs(note), true);
+  await device.beginFileTransferMode(['File transfer mode']);
+  await device.writeFile('HOLO/SELFTEST/C.BIN', binarySample(5000));
+  assert.deepEqual([ready.loads, ready.pagesRemoved, messages], [0, 1, []]);
+  assert.ok(!ready.lines.includes('\x03'));
+  log('no Ctrl-C and no restart when every command is answered');
+
+  const stopped = new FakeDevice({ osStopped: true });
+  const stoppedDevice = new PipBoyDevice(stopped, fast);
+  await stoppedDevice.connect();
+  assert.equal(await stoppedDevice.prepareOs(note), true);
+  assert.deepEqual([stopped.loads, stopped.pagesRemoved], [1, 1]);
+  assert.equal(messages.length, 1);
+  log('an OS that is not running is restarted first');
+
+  const silent = new FakeDevice({ ignoreCommands: 1 });
+  assert.equal(await new PipBoyDevice(silent, fast).connect(), 'SAPLING');
+  assert.equal(silent.lines.filter((line) => line === '\x03').length, 1);
+  log('an unanswered command is followed by one Ctrl-C');
+
+  const stuck = new PipBoyDevice(new FakeDevice({ neverReads: true }), fast);
+  await assert.rejects(stuck.connect(), /stopped accepting data/);
+  await assert.rejects(stuck.fileSize('A'), /stopped accepting data/);
+  log('a device that stops reading is an error, not a wait without end');
+}
+
+async function testLog(): Promise<void> {
+  const traced: string[] = [];
+  const fake = new FakeDevice({ appendFault: 'lost-ack', echoes: true });
+  const device = new PipBoyDevice(fake, { pollMs: 1 }, (line) => {
+    traced.push(line);
+  });
+  const bytes = binarySample(9000);
+  await device.connect();
+  assert.deepEqual(await device.readInfo(), {
+    build: '2v29.421',
+    freeMemory: 4500,
+    menuChanging: false,
+    os: null,
+    running: true,
+    timers: 'flip',
+    totalMemory: 6300,
+  });
+  await device.writeFile('HOLO/SELFTEST/L.BIN', bytes);
+
+  const text = traced.join('\n');
+  assert.match(text, /^> append 4096 B at 0 of 9000$/m);
+  assert.match(text, /^< \d+ ms {2}FAILED: .*simulated lost ack/m);
+  assert.match(
+    text,
+    /^ {2}Pip-Boy: \[sent a command of \d+ characters back\]$/m,
+  );
+  log('the log has every command, its result, and echoed commands');
+
+  const sent = fake.lines.join('\n');
+  const { chunks } = encodeChunks(bytes);
+  for (const chunk of chunks) {
+    for (let offset = 0; offset + 24 <= chunk.length; offset += 24) {
+      const piece = chunk.slice(offset, offset + 24);
+      assert.ok(sent.includes(piece) && !text.includes(piece));
+    }
+  }
+  assert.equal(tidyForLog(`at ${chunks[0].slice(0, 80)} end`), 'at [data] end');
+  assert.equal(describePrinted('\x1b>'), null);
+  assert.equal(describePrinted('Error: CALLBACK\r'), 'Error: CALLBACK');
+  log('the log leaves the contents of the files out');
+}
+
 function testMarkerParsing(): void {
   const marker = markerFor('abc');
   const payload = '{"ok":true,"value":{"a":"}{\\"","b":[1,2]}}';
@@ -412,6 +560,8 @@ function testMarkerParsing(): void {
 export async function runSelfTest(): Promise<void> {
   process.stdout.write('Upload self-test (no serial port is opened)\n');
   testMarkerParsing();
+  await testConnection();
+  await testLog();
   await testRoundTrip();
   await testRecovery();
   await testVerification();

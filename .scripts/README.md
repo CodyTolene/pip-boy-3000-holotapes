@@ -79,20 +79,36 @@ What it does:
    `.bin` compiled from it, and other files are sent as they are.
 2. Opens the port at 115200 baud. Without `--port` it uses the only port with
    the Pip-Boy's USB vendor id (`0483`) and asks if there are several or none.
-3. Puts the device in file transfer mode, then for each file: creates the parent
+3. Waits until the Pip-Boy has finished starting. If it is asleep, showing an
+   error, left over from an interrupted upload, or in a game that shut the OS
+   down, the script closes what is open and restarts it first.
+4. Puts the device in file transfer mode, then for each file: creates the parent
    directories, truncates the file, and appends it in batches of up to eight
    512-byte base64 chunks, each acknowledged by the device.
-4. Reads back each file's size and a CRC-32 of every 4096-byte block. A mismatch
+5. Reads back each file's size and a CRC-32 of every 4096-byte block. A mismatch
    is retried once, then fails the upload. Firmware without `E.CRC32` gets the
    size check only, and the output says so.
-5. Writes `APPINFO/<ID>.info` (`id`, `name`, `version`, `files`, `src`, `icon`)
+6. Writes `APPINFO/<ID>.info` (`id`, `name`, `version`, `files`, `src`, `icon`)
    last, then reboots the device so the holotape registers under ITEMS > MISC.
 
 The commands are the ones pip-boy.com sends for its own installs. Files a
 previous upload wrote that the holotape no longer lists are left on the SD card.
 
 If an upload is interrupted, the Pip-Boy may be left on the blank file transfer
-screen with its timers stopped. Reboot it to recover.
+screen with its timers stopped. The next upload restarts it, or reboot it by
+hand.
+
+Ctrl-C is only sent after a command that got no answer. It stops whatever the
+Pip-Boy is running, and during startup that leaves the OS half loaded. Every
+write has a time limit, so a Pip-Boy that stops reading ends the upload with an
+error instead of freezing it.
+
+Every upload writes a log to `tmp/upload/` (a dry run doesn't). When one fails
+on someone else's computer or Pip-Boy, ask them for the file it names. It has
+every command with its timing and answer, what the Pip-Boy printed, its OS
+version, memory and state, and the end of its `LOGS/log.txt`. The contents of
+the uploaded files are left out. The file is written as the upload goes, so it
+is still there after the script is stopped by hand.
 
 # AI-Assisted Changes
 
@@ -108,6 +124,7 @@ them carefully before you use or change them.
 | 09/19/2026 | Had AI help me update the `README.md` and `agents.md` files with all of my own personal notes and new project updates. | Reviewed and tested.                                                                                                                                              |
 | 12/06/2026 | Added `upload.ts`, `device.ts` and `upload/` (`npm run upload`, `npm run device`).                                     | Not created by AI: the install and serial code was copied over from Pip-Boy.com and reused here, with AI helping adapt it to this repo. Tested on a Pip-Boy 3000. |
 | 12/06/2026 | Added `build/native.ts` and `build/native.ld`, which compile a holotape's `.c` source to a `.bin` during the build.    | Written with AI assistance. Tested locally; CI step not yet run.                                                                                                  |
+| 12/18/2026 | Fixed `npm run upload` freezing after it connects and added a log of every upload (`upload.ts`, `upload/`).            | Written with AI assistance. Tested on a Pip-Boy 3000 (OS 1.2.0).                                                                                                  |
 
 Personally reviewed and tested all AI-assisted changes, which were mostly
 converting JS to TS files, and building scripts that test the code thoroughly.
@@ -134,5 +151,5 @@ No Ctrl-C is sent, so a running holotape is not interrupted. Useful expressions:
 `Pip.emit('mode', 0)` / `1` / `2` is STATS, ITEMS or DATA for an app that
 listens for `mode`. `h.dump()` prints the screen buffer as a BMP data URL.
 
-An upload needs the port and the OS: reboot a holotape that has taken the device
-over (`E.reboot()`), `release`, run `npm run upload`, then `attach`.
+An upload needs the port: `release`, run `npm run upload`, then `attach`. It
+closes a holotape that has taken the device over and restarts the OS by itself.

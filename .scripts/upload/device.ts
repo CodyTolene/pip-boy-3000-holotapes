@@ -16,11 +16,14 @@ import { randomBytes } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import { crc32 } from 'node:zlib';
 
+import { describePrinted, tidyForLog } from './log.ts';
 import {
   boardExpression,
   crcBlockBytes,
   crcBlocksExpression,
   deviceDirname,
+  deviceInfoExpression,
+  deviceLogExpression,
   encodeChunks,
   enterFileTransferModeExpression,
   exitFileTransferModeExpression,
@@ -31,11 +34,15 @@ import {
   maxChunksPerBatch,
   mkdirParentsExpression,
   normalizeDevicePath,
+  osStateExpression,
   restartDeviceExpression,
+  restartOsExpression,
   statSizeExpression,
   wrapEval,
   appendExpression,
+  type DeviceInfo,
   type DeviceResponse,
+  type OsState,
 } from './protocol.ts';
 
 /** The byte transport under the uploader: a real port or the test fake. */
@@ -44,16 +51,39 @@ export interface SerialLink {
   close(): Promise<void>;
   /** Registers the listener that receives every chunk the device sends. */
   onData(listener: (chunk: Uint8Array) => void): void;
-  /** Sends bytes and resolves once they have been handed to the device. */
+  /**
+   * Sends bytes and resolves once they have been handed over. This can take
+   * as long as the device is busy, because it stops accepting bytes when its
+   * input buffer is full.
+   */
   write(data: Uint8Array): Promise<void>;
 }
 
 /** Options for one evaluated command. */
 export interface EvalOptions {
-  /** Send Ctrl-C first to clear the REPL input line. Defaults to true. */
-  interruptBeforeEval?: boolean;
-  /** Wait after that Ctrl-C, in milliseconds. Defaults to 40. */
-  settleMs?: number;
+  /**
+   * Send Ctrl-C first when the command before this one was never answered, to
+   * clear whatever the REPL was left holding. Defaults to true.
+   */
+  interruptIfStuck?: boolean;
+  /** What the command is for, in the log. */
+  label?: string;
+}
+
+/** Waiting times that the self-test shortens. */
+export interface DeviceTimings {
+  /** How long the first command waits, which covers a device still booting. */
+  firstAnswerMs?: number;
+  /** How long the OS gets to finish starting. */
+  osStartMs?: number;
+  /** Time between two looks at the OS state. */
+  pollMs?: number;
+  /**
+   * How long one write may take. The device's watchdog restarts it after about
+   * 11 seconds without a break, so a longer wait than that is never a device
+   * that is only busy.
+   */
+  writeMs?: number;
 }
 
 /** Upload progress for one file. */
@@ -92,32 +122,56 @@ function unsigned32(value: number): number {
 }
 
 export class PipBoyDevice {
-  public constructor(link: SerialLink) {
+  /** `trace` receives a line of text for everything sent and received. */
+  public constructor(
+    link: SerialLink,
+    timings: DeviceTimings = {},
+    trace?: (line: string) => void,
+  ) {
     this.link = link;
+    this.trace = trace;
+    this.timings = {
+      firstAnswerMs: 10000,
+      osStartMs: 15000,
+      pollMs: 250,
+      writeMs: 15000,
+      ...timings,
+    };
     this.link.onData((chunk) => {
-      this.rxBuffer += this.decoder.write(Buffer.from(chunk));
+      const text = this.decoder.write(Buffer.from(chunk));
+      this.rxBuffer += text;
+      this.tracePrinted(text);
     });
   }
 
   private readonly decoder = new StringDecoder('utf8');
   private readonly link: SerialLink;
+  private readonly timings: Required<DeviceTimings>;
+  private readonly trace: ((line: string) => void) | undefined;
+  /** The line the device is in the middle of printing, for the log. */
+  private printedLine = '';
   private rxBuffer = '';
+  /** True after a command that got no answer, until one does. */
+  private unanswered = false;
+  /** True while a write that ran out of time is still waiting in the link. */
+  private writeStuck = false;
 
   /**
-   * Clears the REPL, turns echo off, and confirms a Pip-Boy 3000 is answering.
-   * Returns the board name the device reported, or `null` when it gave none.
+   * Confirms a Pip-Boy 3000 is answering. Returns the board name the device
+   * reported, or `null` when it gave none.
+   *
+   * No Ctrl-C is sent unless the first question goes unanswered. A device that
+   * is still booting answers once it is done, while a Ctrl-C would stop the
+   * boot halfway and leave the OS broken until the next restart.
    */
   public async connect(): Promise<string | null> {
-    await this.writeLine('\x03');
-    await sleep(80);
-    this.rxBuffer = '';
-    await this.writeLine('echo(0)');
-    await sleep(50);
-    this.rxBuffer = '';
-
     let response: DeviceResponse<string | null> = { ok: false };
-    for (let attempt = 0; attempt < 5 && !response.ok; attempt += 1) {
-      response = await this.evalJson<string | null>(boardExpression(), 3000);
+    for (let attempt = 0; attempt < 4 && !response.ok; attempt += 1) {
+      response = await this.evalJson<string | null>(
+        boardExpression(),
+        attempt === 0 ? this.timings.firstAnswerMs : 3000,
+        { label: 'ask for the board name' },
+      );
     }
 
     if (!response.ok) {
@@ -141,22 +195,94 @@ export class PipBoyDevice {
   }
 
   /**
+   * Waits for the OS to finish starting, restarts it when it is not running
+   * normally, and turns echo off so the device does not send every command
+   * back. Returns false when the OS still does not look ready, which an upload
+   * can try to work with.
+   */
+  public async prepareOs(
+    onStatus: (message: string) => void,
+  ): Promise<boolean> {
+    let state = await this.waitForOs();
+
+    if (state !== 'ready') {
+      onStatus('The Pip-Boy is not on its normal screen. Restarting it...');
+      await this.evalJson<boolean>(restartOsExpression(), 10000, {
+        label: 'restart the OS',
+      });
+      await sleep(this.timings.pollMs * 2);
+      state = await this.waitForOs();
+    }
+
+    await this.evalJson<null>('echo(0)', 5000, { label: 'turn echo off' });
+    return state === 'ready';
+  }
+
+  /** Versions, memory, and what the OS is doing, or `null` if it can't say. */
+  public async readInfo(): Promise<DeviceInfo | null> {
+    const response = await this.evalJson<DeviceInfo>(
+      deviceInfoExpression(),
+      5000,
+      { label: 'read the OS state' },
+    );
+    return response.value ?? null;
+  }
+
+  /** The end of the OS's own log file, or `null` when it can't be read. */
+  public async readOsLog(): Promise<string | null> {
+    const response = await this.evalJson<string>(
+      deviceLogExpression(2000),
+      5000,
+      { label: 'read the end of LOGS/log.txt' },
+    );
+    return response.value ?? null;
+  }
+
+  /**
    * Evaluates an expression on the device and returns its JSON result.
    *
-   * A device-side exception or a timeout comes back as `ok: false` rather
-   * than a rejection, so callers can decide whether it is fatal.
+   * A device-side exception or a missing answer comes back as `ok: false`
+   * rather than a rejection, so callers can decide whether it is fatal. It
+   * does reject when the device stops accepting the command itself.
    */
   public async evalJson<T>(
     expression: string,
     timeoutMs = 10000,
     options: EvalOptions = {},
   ): Promise<DeviceResponse<T>> {
+    if (!this.trace) return this.evaluate<T>(expression, timeoutMs, options);
+
+    const started = Date.now();
+    const elapsed = (): string => `${Date.now() - started} ms`;
+    this.trace(`> ${options.label ?? 'command'}`);
+
+    try {
+      const response = await this.evaluate<T>(expression, timeoutMs, options);
+      const answer = tidyForLog(JSON.stringify(response.value) ?? '');
+      this.trace(
+        response.ok
+          ? `< ${elapsed()}  ${answer}`
+          : `< ${elapsed()}  FAILED: ${tidyForLog(response.error ?? 'no reason given')}`,
+      );
+      return response;
+    } catch (error) {
+      this.trace(`< ${elapsed()}  STOPPED: ${String(error)}`);
+      throw error;
+    }
+  }
+
+  private async evaluate<T>(
+    expression: string,
+    timeoutMs: number,
+    options: EvalOptions,
+  ): Promise<DeviceResponse<T>> {
     const markerId = randomBytes(6).toString('hex');
     const marker = markerFor(markerId);
 
-    if (options.interruptBeforeEval ?? true) {
+    if (this.unanswered && (options.interruptIfStuck ?? true)) {
+      this.trace?.('  Ctrl-C first, because the last command got no answer');
       await this.writeLine('\x03');
-      await sleep(options.settleMs ?? 40);
+      await sleep(this.timings.pollMs);
     }
 
     const staleMarker = this.rxBuffer.lastIndexOf('<<<PB:');
@@ -175,6 +301,7 @@ export class PipBoyDevice {
         continue;
       }
 
+      this.unanswered = false;
       try {
         return JSON.parse(scan.json) as DeviceResponse<T>;
       } catch (error) {
@@ -182,6 +309,9 @@ export class PipBoyDevice {
       }
     }
 
+    this.unanswered = true;
+    // Whatever it was in the middle of printing may say why.
+    this.tracePrinted('\n');
     return { ok: false, error: 'Timed out waiting for device response' };
   }
 
@@ -194,6 +324,7 @@ export class PipBoyDevice {
     const response = await this.evalJson<number>(
       statSizeExpression(fullPath),
       timeoutMs,
+      { label: `size of ${fullPath}` },
     );
 
     if (!response.ok) {
@@ -228,6 +359,7 @@ export class PipBoyDevice {
     const mkdirResponse = await this.evalJson<boolean>(
       mkdirParentsExpression(parentPath),
       10000,
+      { label: `make sure ${parentPath} exists` },
     );
     if (!mkdirResponse.ok) {
       throw new Error(
@@ -238,6 +370,7 @@ export class PipBoyDevice {
     const initResponse = await this.evalJson<boolean>(
       initFileExpression(fullPath),
       10000,
+      { label: `create ${fullPath}` },
     );
     if (!initResponse.ok) {
       throw new Error(
@@ -268,7 +401,9 @@ export class PipBoyDevice {
           chunks.slice(chunkIndex, chunkIndex + batchChunkCount),
         ),
         20000,
-        { interruptBeforeEval: false },
+        {
+          label: `append ${batchByteLength} B at ${writtenBytes} of ${totalBytes}`,
+        },
       );
 
       if (!response.ok) {
@@ -324,6 +459,7 @@ export class PipBoyDevice {
     const response = await this.evalJson<number[] | null>(
       crcBlocksExpression(fullPath, expected.length + 1),
       30000 + expected.length * 250,
+      { label: `CRC-32 of ${fullPath}` },
     );
 
     if (!response.ok) {
@@ -376,7 +512,9 @@ export class PipBoyDevice {
   public async beginFileTransferMode(
     statusLines: readonly string[],
   ): Promise<void> {
-    await this.evalJson<object>(enterFileTransferModeExpression(), 15000);
+    await this.evalJson<object>(enterFileTransferModeExpression(), 15000, {
+      label: 'enter file transfer mode',
+    });
     await this.setFileTransferStatus(statusLines);
   }
 
@@ -387,12 +525,15 @@ export class PipBoyDevice {
     await this.evalJson<object>(
       fileTransferStatusExpression(statusLines),
       5000,
+      { label: `show "${statusLines.slice(1).join(' ')}"` },
     );
   }
 
   /** Best effort: restores normal operation without rebooting. */
   public async endFileTransferMode(): Promise<void> {
-    await this.evalJson<object>(exitFileTransferModeExpression(), 8000);
+    await this.evalJson<object>(exitFileTransferModeExpression(), 8000, {
+      label: 'leave file transfer mode',
+    });
   }
 
   /** Asks the device to reboot. Resolves to whether it agreed to. */
@@ -400,6 +541,7 @@ export class PipBoyDevice {
     const response = await this.evalJson<RestartResult>(
       restartDeviceExpression(150),
       1500,
+      { label: 'reboot' },
     );
 
     return (
@@ -413,7 +555,72 @@ export class PipBoyDevice {
     await this.link.close();
   }
 
+  /**
+   * Polls the OS state until it has been the same twice in a row and is not
+   * `starting`. Two, because the OS goes back to loading a page right after its
+   * first one when the mode switch is not on STATS.
+   */
+  private async waitForOs(): Promise<OsState> {
+    const deadline = Date.now() + this.timings.osStartMs;
+    let last: OsState = 'starting';
+
+    while (Date.now() < deadline) {
+      const response = await this.evalJson<OsState>(
+        osStateExpression(),
+        Math.max(1, deadline - Date.now()),
+        { interruptIfStuck: false, label: 'is the OS ready?' },
+      );
+      const state = response.ok && response.value ? response.value : 'starting';
+      if (state === last && state !== 'starting') return state;
+      last = state;
+      await sleep(this.timings.pollMs * 2);
+    }
+
+    return 'starting';
+  }
+
+  /** Logs each line the device prints that isn't an answer. */
+  private tracePrinted(text: string): void {
+    if (!this.trace) return;
+
+    const lines = (this.printedLine + text).split('\n');
+    this.printedLine = lines.pop() ?? '';
+    for (const line of lines) {
+      const described = describePrinted(line);
+      if (described) this.trace(`  Pip-Boy: ${described}`);
+    }
+  }
+
+  /**
+   * Sends one line. The link has no time limit of its own, so a device that
+   * stops reading would otherwise hold the upload forever without a word.
+   */
   private async writeLine(line: string): Promise<void> {
-    await this.link.write(Buffer.from(`${line}\r\n`, 'utf8'));
+    const message =
+      'The Pip-Boy stopped accepting data. Restart it, wait for its menu, ' +
+      'then upload again.';
+    if (this.writeStuck) throw new Error(message);
+
+    const write = this.link.write(Buffer.from(`${line}\r\n`, 'utf8'));
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        this.writeStuck = true;
+        // It may still get through, once the device reads again.
+        write.then(
+          () => {
+            this.writeStuck = false;
+          },
+          () => undefined,
+        );
+        reject(new Error(message));
+      }, this.timings.writeMs);
+    });
+
+    try {
+      await Promise.race([write, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
