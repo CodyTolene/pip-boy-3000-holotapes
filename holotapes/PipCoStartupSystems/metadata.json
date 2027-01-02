@@ -2,8 +2,8 @@
   "id": "startup-animations",
   "name": "PIP-CO Startup Systems",
   "author": "@LlamaYeYe",
-  "version": "1.4.0",
-  "description": "Pick a custom Pip-Boy startup animation from Special, Faction, NPC, and Custom Bootup categories, with a low-RAM persistent runtime that swaps the stock boot video for your choice and restores it automatically when reset to Default.",
+  "version": "1.5.0",
+  "description": "Pick a custom Pip-Boy startup animation from the Special, Faction, NPC, Fallout OS, and Custom Bootup categories, with a low-RAM runtime that plays your choice instead of the stock boot video and puts the stock boot back when you pick Default Bootup.",
   "icon": "storage/PIP_CO_STARTUP_SYSTEMS.img",
   "previews": [],
   "type": "app",
@@ -14,12 +14,20 @@
       "source": "storage/APP.ts"
     },
     {
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/APPMAIN.JS",
+      "source": "storage/APPMAIN.ts"
+    },
+    {
       "pipboy": "HOLO/STARTUP_ANIMATIONS/PIP_CO_STARTUP_SYSTEMS.IMG",
       "source": "storage/PIP_CO_STARTUP_SYSTEMS.img"
     },
     {
       "pipboy": "HOLO/STARTUP_ANIMATIONS/SELECT.JSON",
       "source": "storage/SELECT.json"
+    },
+    {
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/STARTUP_PLAYER.JS",
+      "source": "storage/STARTUP_PLAYER.ts"
     },
     {
       "pipboy": "HOLO/STARTUP_ANIMATIONS/STARTUP_RUNTIME.JS",
@@ -36,88 +44,226 @@
   ],
   "storageOptional": [
     {
+      "label": "Abraxodyne",
+      "sizeKB": 787,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/ABRAXODYNE.AVI",
+      "source": "optional/ABRAXODYNE.avi"
+    },
+    {
+      "label": "Brotherhood of Steel",
+      "sizeKB": 1075,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/BROTHERHOOD_OF_STEEL.AVI",
+      "source": "optional/BROTHERHOOD_OF_STEEL.avi"
+    },
+    {
+      "label": "Caesar's Legion",
+      "sizeKB": 779,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/CAESARS_LEGION.AVI",
+      "source": "optional/CAESARS_LEGION.avi"
+    },
+    {
+      "label": "Chryslus Motors",
+      "sizeKB": 790,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/CHRYSLUS_MOTORS.AVI",
+      "source": "optional/CHRYSLUS_MOTORS.avi"
+    },
+    {
+      "label": "Classic Mr. House",
+      "sizeKB": 1482,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/CLASSIC_MRHOUSE.AVI",
+      "source": "optional/CLASSIC_MRHOUSE.avi"
+    },
+    {
       "label": "Classic Mr. House Animated",
-      "sizeKB": 2235,
+      "sizeKB": 2107,
       "pipboy": "HOLO/STARTUP_ANIMATIONS/CLASSIC_MRHOUSE_ANIMATED.AVI",
       "source": "optional/CLASSIC_MRHOUSE_ANIMATED.avi"
     },
     {
       "label": "Classic Mr. House Fully Animated",
-      "sizeKB": 2063,
+      "sizeKB": 3005,
       "pipboy": "HOLO/STARTUP_ANIMATIONS/CLASSIC_MRHOUSE_FULLY_ANIMATED.AVI",
       "source": "optional/CLASSIC_MRHOUSE_FULLY_ANIMATED.avi"
     },
     {
-      "label": "Classic Mr. House",
-      "sizeKB": 1875,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/CLASSIC_MRHOUSE.AVI",
-      "source": "optional/CLASSIC_MRHOUSE.avi"
-    },
-    {
-      "label": "Deathclaw Vault Experiment",
-      "sizeKB": 361,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/DEATHCLAW.AVI",
-      "source": "optional/DEATHCLAW.avi"
+      "label": "Deathclaw Girl",
+      "sizeKB": 1644,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/DEATHCLAW_GIRL.AVI",
+      "source": "optional/DEATHCLAW_GIRL.avi"
     },
     {
       "label": "Dogmeat",
-      "sizeKB": 1820,
+      "sizeKB": 3102,
       "pipboy": "HOLO/STARTUP_ANIMATIONS/DOGMEAT.AVI",
       "source": "optional/DOGMEAT.avi"
     },
     {
-      "label": "Enclave PIP-BOY",
-      "sizeKB": 5563,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/ENCLAVE_PIPBOY.AVI",
-      "source": "optional/ENCLAVE_PIPBOY.avi"
+      "label": "Enclave Phase 2",
+      "sizeKB": 3080,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/ENCLAVE_PHASE_2.AVI",
+      "source": "optional/ENCLAVE_PHASE_2.avi"
+    },
+    {
+      "label": "General Atomics International",
+      "sizeKB": 796,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/GENERAL_ATOMICS_INTERNATIONAL.AVI",
+      "source": "optional/GENERAL_ATOMICS_INTERNATIONAL.avi"
+    },
+    {
+      "label": "Great Khans",
+      "sizeKB": 1707,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/GREAT_KHANS.AVI",
+      "source": "optional/GREAT_KHANS.avi"
+    },
+    {
+      "label": "Gunners",
+      "sizeKB": 776,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/GUNNERS.AVI",
+      "source": "optional/GUNNERS.avi"
+    },
+    {
+      "label": "Hallucigen",
+      "sizeKB": 806,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/HALLUCIGEN.AVI",
+      "source": "optional/HALLUCIGEN.avi"
+    },
+    {
+      "label": "Mass Fusion",
+      "sizeKB": 849,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/MASS_FUSION.AVI",
+      "source": "optional/MASS_FUSION.avi"
     },
     {
       "label": "Mister Handy",
-      "sizeKB": 2143,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/MISTER.AVI",
-      "source": "optional/MISTER.avi"
+      "sizeKB": 4716,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/MISTER_HANDY.AVI",
+      "source": "optional/MISTER_HANDY.avi"
+    },
+    {
+      "label": "Mister uhhh Handy?",
+      "sizeKB": 4945,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/MISTER_UHHH_HANDY.AVI",
+      "source": "optional/MISTER_UHHH_HANDY.avi"
     },
     {
       "label": "Mothman",
-      "sizeKB": 821,
+      "sizeKB": 1768,
       "pipboy": "HOLO/STARTUP_ANIMATIONS/MOTHMAN.AVI",
       "source": "optional/MOTHMAN.avi"
     },
     {
-      "label": "Mr. House",
-      "sizeKB": 2559,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/MRHOUSE.AVI",
-      "source": "optional/MRHOUSE.avi"
+      "label": "Mr. House (TV Show)",
+      "sizeKB": 9385,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/MRHOUSE_TV.AVI",
+      "source": "optional/MRHOUSE_TV.avi"
     },
     {
-      "label": "The Brotherhood of Steel",
-      "sizeKB": 916,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/BOS.AVI",
-      "source": "optional/BOS.avi"
+      "label": "NCR",
+      "sizeKB": 923,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/NCR.AVI",
+      "source": "optional/NCR.avi"
     },
     {
-      "label": "The Enclave",
-      "sizeKB": 161,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/ENCLAVE.AVI",
-      "source": "optional/ENCLAVE.avi"
+      "label": "Nuka-Cola",
+      "sizeKB": 899,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/NUKA_COLA.AVI",
+      "source": "optional/NUKA_COLA.avi"
+    },
+    {
+      "label": "Poseidon Energy",
+      "sizeKB": 829,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/POSEIDON_ENERGY.AVI",
+      "source": "optional/POSEIDON_ENERGY.avi"
+    },
+    {
+      "label": "Pulowski Preservation Services",
+      "sizeKB": 746,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/PULOWSKI_PRESERVATION_SERVICES.AVI",
+      "source": "optional/PULOWSKI_PRESERVATION_SERVICES.avi"
+    },
+    {
+      "label": "Red Rocket",
+      "sizeKB": 965,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/RED_ROCKET.AVI",
+      "source": "optional/RED_ROCKET.avi"
+    },
+    {
+      "label": "RobCo Industries",
+      "sizeKB": 705,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/ROBCO_INDUSTRIES.AVI",
+      "source": "optional/ROBCO_INDUSTRIES.avi"
+    },
+    {
+      "label": "Sexy Vault Girl",
+      "sizeKB": 1868,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/SEXY_VAULT_GIRL.AVI",
+      "source": "optional/SEXY_VAULT_GIRL.avi"
+    },
+    {
+      "label": "Super-Duper Mart",
+      "sizeKB": 919,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/SUPER_DUPER_MART.AVI",
+      "source": "optional/SUPER_DUPER_MART.avi"
+    },
+    {
+      "label": "The Institute",
+      "sizeKB": 1148,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/INSTITUTE.AVI",
+      "source": "optional/INSTITUTE.avi"
+    },
+    {
+      "label": "The Kings",
+      "sizeKB": 1545,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/KINGS.AVI",
+      "source": "optional/KINGS.avi"
     },
     {
       "label": "The Minutemen",
-      "sizeKB": 1668,
+      "sizeKB": 501,
       "pipboy": "HOLO/STARTUP_ANIMATIONS/MINUTEMEN.AVI",
       "source": "optional/MINUTEMEN.avi"
     },
     {
+      "label": "The Railroad",
+      "sizeKB": 1228,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/RAILROAD.AVI",
+      "source": "optional/RAILROAD.avi"
+    },
+    {
+      "label": "Tunnel Snakes",
+      "sizeKB": 1047,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/TUNNEL_SNAKES.AVI",
+      "source": "optional/TUNNEL_SNAKES.avi"
+    },
+    {
       "label": "Vault Girl",
-      "sizeKB": 686,
+      "sizeKB": 1352,
       "pipboy": "HOLO/STARTUP_ANIMATIONS/VAULTGIRL.AVI",
       "source": "optional/VAULTGIRL.avi"
     },
     {
-      "label": "YES MAN",
-      "sizeKB": 200,
-      "pipboy": "HOLO/STARTUP_ANIMATIONS/YESMAN.AVI",
-      "source": "optional/YESMAN.avi"
+      "label": "Vault-Tec",
+      "sizeKB": 1752,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/VAULT_TEC.AVI",
+      "source": "optional/VAULT_TEC.avi"
+    },
+    {
+      "label": "Vault-Tec Industries",
+      "sizeKB": 712,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/VAULT_TEC_INDUSTRIES.AVI",
+      "source": "optional/VAULT_TEC_INDUSTRIES.avi"
+    },
+    {
+      "label": "West Tek",
+      "sizeKB": 766,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/WEST_TEK.AVI",
+      "source": "optional/WEST_TEK.avi"
+    },
+    {
+      "label": "Yes Man",
+      "sizeKB": 1081,
+      "pipboy": "HOLO/STARTUP_ANIMATIONS/YES_MAN.AVI",
+      "source": "optional/YES_MAN.avi"
     }
   ]
 }
