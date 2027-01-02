@@ -1,5 +1,5 @@
 (function (): HolotapeApp {
-  // Enclave Defusal: an entirely on-screen, fictional tile-routing game.
+  // ARMED! Enclave Protocol: an entirely on-screen, fictional tile-routing game.
   // TypeScript is the reviewable source; the repo builds the compact device script.
   // Keep initialization last: Espruino does not hoist function declarations.
 
@@ -679,22 +679,23 @@
 
   // --- Screen rendering ---
 
-  /** Show the session number, completed grids and fault markers. */
+  /** Show the session and grid on the left and fault markers on the right. */
   function drawHeaderStatus(): void {
     if (currentScreen !== Screen.puzzle && currentScreen !== Screen.countdown)
       return;
-    drawText('SESSION ' + zeroPad(sessionNumber, 2), 300, 9, 1, MUTED_TEXT);
+    drawText('SESSION ' + zeroPad(sessionNumber, 2), 18, 9, 1, MUTED_TEXT);
     drawText(
       'GRID ' + zeroPad(puzzleIndex + 1, 2) + '/03',
-      393,
-      9,
+      18,
+      28,
       1,
       MUTED_TEXT,
     );
+    drawCenteredText('FAULTS', 365, 9, 96, 1, MUTED_TEXT);
     for (let gridMarker = 0; gridMarker < 3; gridMarker++)
       drawRectangle(
-        301 + gridMarker * 17,
-        25,
+        103 + gridMarker * 17,
+        27,
         13,
         8,
         gridMarker < puzzleIndex
@@ -703,24 +704,32 @@
             ? SELECTION_COLOR
             : 0x39c5,
       );
-    drawText('FAULTS', 365, 26, 1, MUTED_TEXT);
     for (let faultMarker = 0; faultMarker < 3; faultMarker++)
       drawRectangle(
-        408 + faultMarker * 20,
-        24,
-        14,
+        389 + faultMarker * 19,
+        26,
+        13,
         10,
         faultMarker < faultCount ? WARNING_COLOR : 0x39c5,
       );
   }
 
-  /** Draw the insignia and header, hiding the wordmark during active play. */
+  /** Center the wordmark on setup and the insignia during active play. */
   function drawHeader(): void {
     drawRectangle(0, 0, 480, 57, 0x0020);
-    drawSprite(0, 11, 6, 1, WHITE_TEXT);
     if (currentScreen === Screen.setup) {
-      drawText('ENCLAVE', 66, 8, 3, WHITE_TEXT);
-      drawText('FIELD OPERATIONS DIVISION', 67, 33, 1, MUTED_TEXT);
+      drawSprite(0, 138, 6, 1, PHOSPHOR);
+      drawCenteredText('ENCLAVE', 191, 10, 151, 3, PHOSPHOR);
+      drawCenteredText(
+        'FIELD OPERATIONS DIVISION',
+        191,
+        36,
+        151,
+        1,
+        MUTED_TEXT,
+      );
+    } else {
+      drawSprite(0, 218, 6, 1, PHOSPHOR);
     }
     drawHeaderStatus();
     drawRectangle(0, 55, 480, 2, SELECTION_COLOR);

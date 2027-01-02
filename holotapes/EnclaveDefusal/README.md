@@ -1,4 +1,4 @@
-# Enclave Defusal
+# ARMED! Enclave Protocol
 
 An unofficial Fallout-inspired logic puzzle for the Pip-Boy 3000A. Complete
 three tile-routing puzzles before the game timer runs out.
