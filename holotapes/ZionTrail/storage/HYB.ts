@@ -98,7 +98,9 @@ declare function poke32(address: number, value: number | number[]): void;
     if (!file) {
       if (
         native.FO.length > 1 &&
-        (native.FO.length > 7 || process.memory(false).free < 400)
+        (native.FO.length > 7 ||
+          // A low count gets a second look after a garbage collection.
+          (process.memory(false).free < 400 && process.memory().free < 400))
       ) {
         try {
           native.FO[oldest].close();
@@ -137,6 +139,16 @@ declare function poke32(address: number, value: number | number[]): void;
         } catch (e) {}
         native.FO.splice(fileIndex, 1);
       }
+  };
+  /**
+   * Closes every open picture file, to give its memory back. The layers stay;
+   * `G` opens a file again when a layer next reads from it.
+   */
+  native.FX = function (): void {
+    while (native.FO.length)
+      try {
+        native.FO.pop()!.close();
+      } catch (e) {}
   };
   /**
    * The header of the picture `name`, or of the one `offset` bytes into its
@@ -409,7 +421,9 @@ declare function poke32(address: number, value: number | number[]): void;
         // A read: the layer in bits 12 and up, the bytes in the low 12.
         layer = native.L[result >> 12];
         filePlace = peek32(table + 3260) + layer[8];
-        file = native.G(native.FL[result >> 12])!;
+        file = native.G(native.FL[result >> 12]);
+        // It could not be opened (memory is short): the next frame asks again.
+        if (!file) break;
         if (filePlace != file.q) file.seek(filePlace);
         pixels = file.read(result & 4095)!;
         file.q = filePlace + pixels.length;

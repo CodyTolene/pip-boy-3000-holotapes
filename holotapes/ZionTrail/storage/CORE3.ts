@@ -376,17 +376,24 @@ function lm(): void {
   const scenePath = DIR + 'SCENE/' + MD.t + '.JS',
     fileStat = fs.statSync(scenePath),
     fileSize = fileStat ? fileStat.size : 0;
-  let freeBlocks = process.memory(false).free;
   if (!fileSize) throw 'no file ' + MD.t;
+  // A colour screen may be holding picture files open, about 40 blocks each.
+  // It gives them back before every load and opens them again as it paints.
+  // (`FO`, the list of open files, is there once that loader is on.)
+  if ((global as ZionTrailGlobal).ZN && (global as ZionTrailGlobal).ZN.FO)
+    (global as ZionTrailGlobal).ZN.FX();
   // A scene needs about a sixth of its file size in variable blocks, plus 40.
-  // When that is not free, a garbage collection gets a second count.
-  if (freeBlocks < fileSize / 6 + 40) freeBlocks = process.memory().free;
-  if (freeBlocks < fileSize / 6 + 40)
+  // events.js is dense and needs about 110 blocks more than that.
+  const neededBlocks = fileSize / 6 + (MD.t == 'events' ? 150 : 40);
+  let freeBlocks = process.memory(false).free;
+  // A low count gets a second look after a garbage collection.
+  if (freeBlocks < neededBlocks) freeBlocks = process.memory().free;
+  if (freeBlocks < neededBlocks)
     throw (
       'low memory, ' +
       freeBlocks +
       ' free, ' +
-      ((fileSize / 6 + 40) | 0) +
+      (neededBlocks | 0) +
       ' needed'
     );
   MD.x = (eval(fs.readFileSync(scenePath)) as ZionTrailSceneFactory)();

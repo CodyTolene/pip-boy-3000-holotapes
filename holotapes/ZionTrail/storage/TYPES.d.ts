@@ -153,6 +153,8 @@ interface ZionTrailNative {
   fu: number;
   /** The open file of the picture `name`, opened when needed. */
   G(name: string): ZionTrailFile | undefined;
+  /** Closes every open picture file; `G` opens them again when needed. */
+  FX(): void;
   /** Layers of the picture being drawn. */
   q: number;
   /** 1 while the screen is sent in true colour. */

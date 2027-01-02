@@ -83,9 +83,10 @@
           : kind == 'a'
             ? am(rr(find[2], find[3]))
             : rr(find[2], find[3]);
-    // In the text `#` stands for the amount and `*` for its plural "s".
+    // In the text `#` stands for the amount and `*` for its plural "s". When
+    // someone is hurt, `#` is left for the name of the one who is hit.
     let text = find[4]
-      .replace('#', amount as never)
+      .replace('#', (kind == 'h' ? '#' : amount) as never)
       .replace('*', amount > 1 ? 's' : '');
     // A weapon: the loot scene shows it and lets the party take it.
     if (kind == 'w')

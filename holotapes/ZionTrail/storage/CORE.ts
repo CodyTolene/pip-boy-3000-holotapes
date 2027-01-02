@@ -221,7 +221,7 @@ let lk2 = 0;
 /** The timeout that leaves the game. */
 let ex: number | undefined;
 /** A random whole number from 0 to `count` - 1. */
-const rnd = (count: number): number => Math.randInt(count);
+const rnd = (count: number): number => Math.floor(Math.random() * count);
 /** A random whole number from `lowest` to `highest`, both included. */
 const rr = (lowest: number, highest: number): number =>
   lowest + rnd(highest - lowest + 1);
