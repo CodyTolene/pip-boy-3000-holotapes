@@ -279,6 +279,7 @@ declare const global: Record<string, PipValue> & {
  */
 declare function require(module: 'fs'): FsModule;
 declare function require(module: 'Storage'): StorageModule;
+declare function require(module: 'Flash'): FlashModule;
 declare function require(module: 'heatshrink'): HeatshrinkModule;
 declare function require(module: string): PipValue;
 
@@ -382,6 +383,19 @@ interface StorageModule {
    * erasing everything gives back.
    */
   getStats(): StorageStats;
+}
+
+/**
+ * Raw access to internal flash (`require("Flash")`). It has no protection:
+ * the OS's own code is in the same sector as Storage (0x08060000, 128 KiB).
+ */
+interface FlashModule {
+  /** The sector an address is in. */
+  getPage(addr: number): { addr: number; length: number } | undefined;
+  /** Erases the whole sector an address is in. Takes a second or more. */
+  erasePage(addr: number): void;
+  /** Writes data to erased flash. Address and length are multiples of 4. */
+  write(data: string | ArrayBuffer | Uint8Array, addr: number): void;
 }
 
 /** Result of {@link StorageModule.getStats}. */
@@ -600,6 +614,8 @@ interface EspruinoUtils {
   toUint8Array(data: string | ArrayBuffer | Uint8Array | number[]): Uint8Array;
   /** Converts a value to a JS string, like `JSON.stringify` but for code. */
   toJS(value: PipValue): string;
+  /** A string that reads memory in place, without a copy in RAM. */
+  memoryArea(addr: number, length: number): string;
   /** Returns a hardware random 32-bit integer. */
   hwRand(): number;
   /**
@@ -742,6 +758,13 @@ declare const BTN_ITEMS: Pin;
 declare const BTN_POWER: Pin;
 /** The torch (flashlight) button, when present on the hardware revision. */
 declare const BTN_TORCH: Pin;
+/**
+ * Accelerometer interrupt line, active low. The accelerometer latches it on
+ * a tap (threshold `Pip.settings.tapThreshold`) and the OS flip timer
+ * releases it within 50ms, so a `setWatch` on the falling edge sees every
+ * tap as it happens.
+ */
+declare const ACCEL_INT: Pin;
 
 /**
  * Red channel of the front indicator LED. Driving it directly (rather than
