@@ -158,11 +158,14 @@
             spot[4],
             spot[0],
           ]);
+    // Without colour the foes are joined on as a copy: on the device
+    // concat() also takes the list's `ci` number as one more entry, and
+    // grp() then fails on it. slice() leaves `ci` behind.
     grp(
       ((global as ZionTrailGlobal).ZN &&
       ((global as ZionTrailGlobal).ZN as Partial<ZionTrailNative>).A
         ? pickGroupPictures(party, foes || [])
-        : party.concat(foes || [])) as ZionTrailGroupItem[],
+        : party.concat((foes || []).slice())) as ZionTrailGroupItem[],
     );
   }
   /**

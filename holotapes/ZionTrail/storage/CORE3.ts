@@ -390,11 +390,7 @@ function lm(): void {
   if (freeBlocks < neededBlocks) freeBlocks = process.memory().free;
   if (freeBlocks < neededBlocks)
     throw (
-      'low memory, ' +
-      freeBlocks +
-      ' free, ' +
-      (neededBlocks | 0) +
-      ' needed'
+      'low memory, ' + freeBlocks + ' free, ' + (neededBlocks | 0) + ' needed'
     );
   MD.x = (eval(fs.readFileSync(scenePath)) as ZionTrailSceneFactory)();
 }

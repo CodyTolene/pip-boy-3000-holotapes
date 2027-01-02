@@ -149,12 +149,15 @@
             spot[4],
             spot[0],
           ]);
+    // Without colour the attackers are joined on as a copy: on the device
+    // concat() also takes the list's `ci` number as one more entry, and
+    // grp() then fails on it. slice() leaves `ci` behind.
     grp(
       ((global as ZionTrailGlobal).ZN &&
       ((global as ZionTrailGlobal).ZN.A as ZionTrailNative['A'] | 0)
         ? drawInGroups(members, enemies || [])
         : (members as Array<ZionTrailFightMember | ZionTrailGroupItem>).concat(
-            enemies || [],
+            (enemies || []).slice(),
           )) as never,
     );
   }
