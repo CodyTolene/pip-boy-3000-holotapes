@@ -2,7 +2,7 @@
   "id": "atomicnes",
   "name": "Atomic NES",
   "author": "@CodyTolene",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "An NES emulator that runs your own .nes files from the SD card, in full color.",
   "icon": "storage/ATOMICNES.img",
   "previews": [

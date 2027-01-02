@@ -1,2 +1,6 @@
+1.0.1 (2026-12-21)
+- Spinning the right wheel fast now holds the direction down instead of stuttering, and it stops sooner after you let go.
+  Thanks to @BoS-Grim!
+
 1.0.0 (2026-12-16)
 - Initial release.

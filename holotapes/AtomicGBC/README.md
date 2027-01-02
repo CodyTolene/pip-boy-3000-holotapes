@@ -70,7 +70,8 @@ input with the left wheel and change it with the right one:
 - Each input can be A, B, SELECT, START, RIGHT, LEFT, UP, DOWN, MENU (opens the
   menu) or OFF (does nothing in a game). More than one can do the same thing.
 - STATS, ITEMS and DATA stay down for as long as you hold them, directions
-  included. Every click of a wheel is one press.
+  included. Every click of a wheel is one press. Spin the right wheel fast and
+  its direction stays down until just after you stop.
 - LEFT WHEEL HOLD is the long press. Set it to OFF and LEFT WHEEL PRESS stays
   down for as long as you hold the wheel in, which is useful for a game where
   holding A jumps higher, like Metroid II. START is on the long press by
