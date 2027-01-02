@@ -98,9 +98,7 @@ declare function poke32(address: number, value: number | number[]): void;
     if (!file) {
       if (
         native.FO.length > 1 &&
-        (native.FO.length > 7 ||
-          // A low count gets a second look after a garbage collection.
-          (process.memory(false).free < 400 && process.memory().free < 400))
+        (native.FO.length > 7 || process.memory(false).free < 400)
       ) {
         try {
           native.FO[oldest].close();
