@@ -1,0 +1,47 @@
+Controls
+Left wheel: turn it to move the cursor, press it to pick. Right wheel: turn it to scroll long lists, change amounts and flip pages. Text types out: press the left wheel to show it all, press again to go on. Press the Items button to leave the game.
+~
+The goal
+Lead your party 2000 miles west to Zion Canyon, alive. Eyebot, Dogmeat, BoS Outcast and Roxie walk with your leader. The Trader starts with 1200 caps, the Mechanic 800 and the Scavenger 500: less money is harder and scores more. If your leader dies, the run is over. Leave in March to July, or the Rockies may freeze.
+~
+The outfitter
+Before you leave, buy food, water, ammo, medicine and spare parts. You need at least 200 lb of food. Press a row, turn the wheels to set how many, then press again: the left wheel takes big steps, the right wheel small ones. A Backpack is optional insurance for the walk if the brahmin die.
+~
+The trail
+The cart rolls on by itself, one day at a time. Press the left wheel to stop and open the trail menu: supplies, party and health, medicine, pace, rations, rest, hunt, water and inventory. When something happens the cart stops and waits for a click. Stops, rivers and crossroads wait for your choice.
+~
+Cart and brahmin
+Two brahmin pull the cart at full speed. With one left the cart is slower. With none the party leaves the cart and walks, slower still. On foot, what does not fit in your packs is left behind, and each Backpack lets one person carry much more. Brahmin can bolt, fall in a river or die in an accident.
+~
+Pace and rations
+Pace sets the miles a day: Steady, Hustle or Forced march. Faster is harder on everyone. Rations set how much people eat: Full keeps them well, Scraps wear them down. Press the Pace or Rations row in the trail menu to switch. Bad weather slows the cart, and so does the cold.
+~
+Food and water
+Hunting brings meat but costs a day and some ammo. Pure water is safe. Dirty water is cheap and adds rads: fill it at a stop or a river for 2 caps. A spare part rigs a filter that cleans your dirty water: use Purify water in the trail menu. Choose which you drink first.
+~
+Health and rads
+Nobody heals while the cart rolls, so rest a day. A stimpak heals and RadAway clears rads: you pick who gets one. Dusters protect everyone from rad storms and the cold. Eyebot is a robot: it needs no duster or medicine, and only scrap metal and electronics mend it.
+~
+Fights
+Raiders, White Legs, deathclaws and wasteland creatures may attack. Choose Fight or Flee, or pay off a White Legs raid for 60 caps. A fight uses ammo, and your odds grow with weapons and perks. The Mysterious Stranger may step in and end it for free.
+~
+Weapons and gear
+Open Inventory to see weapons, perks and your job. Each fighter holds one weapon and it wears down in fights. Mend it with a repair kit, or Eyebot's laser with a spare part. Spare weapons ride in the pack. A weapon dealer in a town sells new ones.
+~
+Stops and rivers
+At a stop you can rest, hunt, fill water and use medicine. A waystation also has a shop, a weapon dealer, trading, local tips and sometimes a job. At a river you can wade, raft, ferry or hire a guide. Deep water is risky, so waiting a day may help.
+~
+Trading and talk
+Trade swaps goods for goods, never for caps: take a swap or leave it. The people you meet talk to you with a face and typed lines. Press the left wheel to show a line, then go on. The right wheel steps back and forward through the lines.
+~
+Roads and Narrows
+Twice the road splits and one way is bad. Scout with Eyebot or Dogmeat, or listen to a radio station. At the canyon take the Narrows or the Rim Road. In the Narrows the left wheel steers the raft between three lanes: dodge the rocks and logs.
+~
+Jobs and perks
+A stranger on the trail, or someone in a town, may offer a job. Take one at a time. Jobs pay caps and gear, and trail jobs also add a perk rank. Perks are small bonuses up to +3. Open Inventory to see your job, or to give it up.
+~
+Scores
+Reach Zion and your score goes into the Hall of Zion, the top 10. It counts who is alive and well, the cart and brahmin, parts and medicine, supplies and caps, and a bonus for low rads. The Mechanic scores double and the Scavenger triple. You can send your score to the online scoreboard.
+~
+Volume
+Volume Adjustment in the main menu has a Master volume for every sound, and a row for each music track and sound effect. Each one can be turned on or off, set from 0 to 15 and previewed. Press a row, turn a wheel to change it, press again to finish.

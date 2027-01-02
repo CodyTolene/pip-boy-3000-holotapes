@@ -1,0 +1,98 @@
+{
+  "id": "ziontrail",
+  "name": "Zion Trail",
+  "author": "@LlamaYeYe",
+  "version": "1.0.0",
+  "description": "An Oregon Trail-style survival game for the Pip-Boy 3000a: lead your party from the Capital Wasteland to Zion, in full colour.",
+  "icon": "storage/ZION_TRAIL.img",
+  "previews": [],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/ZIONTRAIL/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/CORE.JS",
+      "source": "storage/CORE.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/CORE2.JS",
+      "source": "storage/CORE2.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/CORE3.JS",
+      "source": "storage/CORE3.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SAY.JS",
+      "source": "storage/SAY.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/HYB.JS",
+      "source": "storage/HYB.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/HD.JS",
+      "source": "storage/HD.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ZNAT.BIN",
+      "source": "storage/ZNAT.c"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART.PAK",
+      "source": "storage/ART.pak"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ZTC.PAK",
+      "source": "storage/ZTC.pak"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/HELP.TXT",
+      "source": "storage/HELP.txt"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/BOTTLE_CAPS-AI-SFX.WAV",
+      "source": "storage/BOTTLE_CAPS-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/GAME_OVER.WAV",
+      "source": "storage/GAME_OVER.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/HOT_PURSUIT.WAV",
+      "source": "storage/HOT_PURSUIT.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/LAZY_MORNING_COFFEE.WAV",
+      "source": "storage/LAZY_MORNING_COFFEE.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/MYSTERIOUS_STRANGER.WAV",
+      "source": "storage/MYSTERIOUS_STRANGER.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/PRAIRIE_DOGS.WAV",
+      "source": "storage/PRAIRIE_DOGS.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/RADAWAY-AI-SFX.WAV",
+      "source": "storage/RADAWAY-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/REPAIRWEAPON-AI-SFX.WAV",
+      "source": "storage/REPAIRWEAPON-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/STIMPAK-AI-SFX.WAV",
+      "source": "storage/STIMPAK-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/WIN.WAV",
+      "source": "storage/WIN.wav"
+    }
+  ],
+  "storageOptional": []
+}
