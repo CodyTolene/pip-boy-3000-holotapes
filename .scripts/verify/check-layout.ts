@@ -87,6 +87,20 @@ function directChild(value: unknown, directory: string): value is string {
   );
 }
 
+/**
+ * True for a file anywhere under `directory`: directly in it or in any of its
+ * subfolders. Empty, `.` and `..` segments are rejected.
+ */
+function nestedChild(value: unknown, directory: string): value is string {
+  if (typeof value !== 'string' || !value.startsWith(`${directory}/`)) {
+    return false;
+  }
+  const segments = value.slice(directory.length + 1).split('/');
+  return segments.every(
+    (segment) => segment.length > 0 && segment !== '.' && segment !== '..',
+  );
+}
+
 /** Content filenames use an uppercase stem and a lowercase extension. */
 function hasValidSourceFilename(relativePath: string): boolean {
   const base = relativePath.split('/').pop() ?? '';
@@ -239,9 +253,9 @@ async function validateHolotape(
 
   const required = storageEntries(metadata.storage);
   for (const entry of required) {
-    if (!directChild(entry.source, 'storage')) {
+    if (!nestedChild(entry.source, 'storage')) {
       problems.push(
-        `${relative(metadataPath)}: storage source must be storage/<FILE>: ${String(entry.source)}`,
+        `${relative(metadataPath)}: storage source must be under storage/: ${String(entry.source)}`,
       );
     } else if (!hasValidSourceFilename(entry.source)) {
       problems.push(

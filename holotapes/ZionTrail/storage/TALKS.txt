@@ -1,0 +1,450 @@
+
+back 0 225 Turn back
+cave 225 240 Cave
+d16 465 305 Trail news
+d17 770 223 Trail news
+d18 993 261 Trail news
+d19 1254 237 Trail news
+dhr 1491 312 The forbidden road
+dl 1803 458 Farewell
+ev0 2261 353 On the trail
+ev1 2614 370 On the trail
+ev13 2984 298 On the trail
+ev14 3282 336 On the trail
+ev15 3282 336 On the trail
+ev16 3618 239 On the trail
+ev17 3857 277 On the trail
+ev18 4134 257 On the trail
+ev19 4391 239 On the trail
+ev2 4630 513 On the trail
+ev3 5143 301 On the trail
+ev4 5444 371 On the trail
+
+
+
+
+
+
+
+
+ev5 5815 362 On the trail
+ev6 6177 265 On the trail
+ev7 6442 248 On the trail
+f0 6690 1021 White Legs raiders!
+f1 7711 256 Giant mantises!
+f2 7967 244 A yao guai!
+f3 8211 251 Cazadores!
+f4 8462 211 Rad scorpions!
+f5 8673 214 A gecko pack!
+f6 8887 859 Super mutants!
+f7 9746 245 A rogue Mr. Gutsy!
+f8 9991 260 A deathclaw!
+foot 10251 329 Trail news
+gate 10580 300 The gate of hands
+hunt0 10880 191 Hunt
+hunt1 11071 194 Hunt
+jg 11265 569 The Burned Man
+jt0 11834 305 Joshua Graham
+jt1 12139 308 Joshua Graham
+
+
+
+
+
+jt2 12447 288 Joshua Graham
+jtr 12735 212 Joshua Graham
+jx 12947 229 Joshua Graham
+lowfood 13176 266 Trail news
+narrows 13442 298 The Narrows
+nbad 13740 213 The Narrows
+nofood 13953 224 Trail news
+nok 14177 170 The Narrows
+nowater 14347 248 Trail news
+pitd 14595 56 The Pitt
+pitf 14651 129 The Pitt
+pitl 14780 155 The Pitt
+pitt 14935 294 The Pitt
+pl0 15229 242 A gas station
+pl1 15471 262 A roadside diner
+pl2 15733 290 A little chapel
+pl3 16023 302 An abandoned vault
+pl4 16325 331 A radio station
+
+
+
+
+
+
+
+
+
+
+
+
+
+pl5 16656 216 An old barn
+pl6 16872 259 A pile of wrecked cars
+pl7 17131 279 An abandoned caravan
+pl8 17410 307 A crashed vertibird
+pl9 17717 245 A row of graves
+r0f 17962 396 Fight
+r0l 18358 381 Fight
+r0p 18739 443 Fight
+r0w 19182 412 Fight
+r1f 19594 237 Fight
+r1l 19831 228 Fight
+r1w 20059 232 Fight
+r2f 19594 237 Fight
+r2l 19831 228 Fight
+r2w 20059 232 Fight
+r3f 19594 237 Fight
+r3l 19831 228 Fight
+r3w 20059 232 Fight
+r4f 19594 237 Fight
+r4l 19831 228 Fight
+r4w 20059 232 Fight
+r5f 19594 237 Fight
+
+
+
+
+
+
+
+
+
+
+r5l 19831 228 Fight
+r5w 20059 232 Fight
+r6f 20291 170 Fight
+r6l 20461 304 Fight
+r6w 20765 258 Fight
+r7f 21023 54 Fight
+r7l 21077 132 Fight
+r7w 21209 180 Fight
+r8f 21389 131 Fight
+r8l 21520 122 Fight
+r8w 21642 134 Fight
+rCf 19594 237 Fight
+rCl 19831 228 Fight
+rCw 20059 232 Fight
+rXs 21776 164 Fight
+rest 21940 719 Rest
+rift 22659 157 The Rift
+riftw 22816 273 Trail news
+rim 23089 246 Zion Canyon
+rimr 23335 218 Zion Canyon
+rvbad 23553 228 River
+rvok 23781 160 River
+s1 23941 326 Allegheny Ridge
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+s10 24267 281 Front Range Waystation
+s11 24548 288 High Pass
+s12 24836 332 Continental Divide Camp
+s13 25168 190 Green River
+s14 25358 255 Crossroads
+s15 25613 252 Salt Flats Waystation
+s16 25865 197 Provo Bay
+s17 26062 254 Nephi
+s18 26316 320 New Canaan Ruins
+s19 26636 254 La Verkin Ford
+s2 26890 388 The Pitt
+s20 27278 317 Springdale Gate
+s3 27595 253 Ohio River
+s4 27848 284 Midwest Waystation
+s5 28132 256 Mississippi River
+s6 28388 249 Missouri River
+s7 28637 337 Prairie Trading Post
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+s8 28974 222 Crossroads
+s9 29196 219 Dust Basin
+scout 29415 237 Scout
+slc 29652 189 Salt Lake City
+start 29841 586 Departure
+win 30427 965 Zion Canyon
+xrb 31392 799 Crossroads
+xrl 32191 273 Crossroads
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      L: Back we go. Two days lost, but we're alive.|R: Two days for nothing. I hate walking backwards.
+O: Retreat in good order. No shame in it.|L: Not a bit. We take the other road.
+~L: Back we go. Two days lost, but we're alive.B: Bweep? Boop-boop...|L: Eyebot hears water dripping. A cave, just off the road.
+R: A cave! Might be loot. Might be a nest. Fifty-fifty.|O: Forty-sixty. Weapons ready, lights low.
+~L: A cave off the road. Might be shelter, might be a nest.L: Eyebot's gone dark. No more beeps.|D: Whiiine... woof.
+O: It was a machine. I know. But it stood watch longer than I did.|R: Don't get weepy. ...Okay, a little.
+R: Go ahead, make a sound, you hunk of scrap. Please.|L: It's not going to. Say goodbye, then walk on.
+~L: Eyebot's gone dark. No more beeps.L: Dogmeat's gone. He wasn't just a dog.|O: He was a good soldier. Better than most I've known.
+R: He was the best of us. Don't say he wasn't.|B: Bweeep... brrt...|L: Eyebot agrees.
+~L: Dogmeat's gone. He wasn't just a dog.L: The Outcast's down. He never once left his post.|R: Grumpy old steel-head. He'd hate us standing here crying.
+R: He said nobody breaks formation. He was the formation.|L: Then we hold it for him. Move out.
+~L: The Outcast's down. He never once left his post.O: She swung first and she swung last. That's a fighter's way out.|L: Take the hammer. She'd want it used.
+L: Roxie's gone. Nobody's going to swing first anymore.|D: Whine... woof.
+~L: Roxie's gone. Nobody's going to swing first anymore.L: White handprints on every wall. The Dead Horses paint them on ground they forbid.|O: We shouldn't be here. Turn back.
+R: Handprints. Hundreds of them. Whoever painted these wasn't asking nicely.|L: A warning. We press on at our own risk.
+~L: White handprints on every wall. The Dead Horses forbid this ground.O: {N} is down. Command falls to me. And I have no orders for this.|R: Don't say it like that. Don't say it like it's a report.
+R: {N}? {N}! Get up! Please!|B: Bweeep... brrt... bweeeep...|D: Awooooooo...
+O: {N} led us honestly. That's all a person can ask.|D: Whiiine... woof.
+B: Bweeep... brrt...|D: Awoooo...
+R: {N}. I'll carry on, if you can hear me. ...I'll carry on.
+O: {N} is dead. The mission ends here.
+B: Bweeep... brrt... bweeeep...
+D: Awoooooo...R: Radroaches in the food! Hold still, I'll smash every last one.|O: Not with the hammer. You'll finish what they started.
+D: Grrr... Ruff! Ruff ruff!|L: Dogmeat smelled them first. Count what's left in the sacks.
+B: Brrt... brrt-brrt?|L: Eyebot says the roaches left through the floor. The sack's lighter, though.
+~L: Radroaches in the food. Of course.L: That animal has more legs than sense. Which way did it go?|R: Over there, chewing on something it shouldn't. I'll fetch it.
+L: Stay together and keep the line tight. Strays cost us days.|O: Rope them in, then. A loose animal is a loose end.
+D: Woof! Woof! Arf arf!|L: Dogmeat's herding. Good dog. Show us which way it went.
+~L: Strays cost us days. Keep a tight line.B: Zzzt-bweeeep! Bip-bip!|L: Eyebot's rad counter is screaming. Dusters up, everybody!
+O: Radiation front, closing fast. Cover your face and breathe slow.|R: Easy for you to say. The only one it doesn't bother is Eyebot.|B: Bweep-boop! Dee-dee-doo!
+~L: Radiation front. Dusters up and breathe slow.L: Dust wall coming. Wrap your faces and get down behind the cart.|D: Woof! Woof! Grrr!
+R: My teeth are full of sand. I can taste the whole wasteland.|O: Quiet. Shelter first, complain later.
+B: Brrt... wheeeoooo...|L: Eyebot says the storm's thick. Better to wait it out than walk blind.
+~L: Dust wall. Cover your face and wait it out.R: Snow! In my wasteland? I hate it.|O: Pull your cloak tight. The cold kills quietly. Keep moving your toes.
+L: The pass is shut. We wait it out. Huddle close to the brahmin.|D: Whiiine... woof.
+~L: Blizzard. We wait it out and keep warm.O: Rockfall. Fresh cuts in the stone. This road wants us dead.|L: Then it wants us to hurry. Dig, and mind the ledge.
+R: I'll break the boulders. That's what this hammer's for!|L: Slow, Roxie. One bad swing and the whole slope comes down.
+~L: Rockfall. Dig, and mind the ledge.L: The wash is running knee high. Can't cross, can't camp. We wait.|B: Bweep-boop...|L: Eyebot says it'll drop by morning.
+R: Free water! Fill every canteen!|O: It's runoff. Dirty. Boil it or filter it first.
+~L: Flooded wash. We wait until the water drops.O: Glowing moss. Green and hungry. Keep the animals away from it.|L: We'll steer wide around every pool from now on.
+D: Grrr... Ruff! Ruff!|R: Dogmeat doesn't like it either. Move along, nothing to see.
+~L: Glowing moss. Steer clear of it.O: That joint was cracked before we left. Steel remembers.|L: It does. Hand me the wrench and hold the cart.
+C: Spare part, a little grease and some language. She'll roll again.|T: Move over. I can rebuild this cart from memory. And spite.|W: The cart is tired. Everything breaks on a long road. We mend it and go on.|R: Want me to hit it?|L: No. Put the hammer down.
+B: Bweep! Bip-bip-bip!|L: Eyebot found the broken piece. Good eyes. Now find me another one.
+~L: Spare part, grease, patience. She'll roll again.R: Caps! Somebody hid a stash and forgot about it.|O: Or somebody died next to it. Eyes open.
+D: Woof! Bark bark!|L: Good nose. We split it. Boots and bullets first.
+B: Bip-bip-boop! Dee-dee!|L: Eyebot found it with its sensors. Best scout on the road.
+~L: Caps in the dirt. Take them and keep moving.L: Somebody's burning up. Water and rest. Keep everyone close.|O: Fever on the trail. We have no medic. Do what you can.
+R: It's just a sniffle. I've walked off worse.|L: You're green. Drink, sit, and don't argue.
+B: Brrt... boop... boop?|L: Eyebot's scanning the camp for fever. Nobody marches until it says so.
+~L: Fever on the trail. Water, rest, and watch each other.O: We're off the road. I said the compass was bent.|L: Then we find the road again. Quietly, and together.
+R: Is it me, or have we passed that same dead tree three times?|L: It's not you. Eyes on the old road signs.
+B: Wheeeooo... bweep!|L: Eyebot found a road marker through the dust. We're back on the road.
+~L: We're off the road. Slow down and find it again.R: My canteen's bone dry. Did somebody stab it?|O: Thorn or a bad seam. Water's a resource. Don't waste it on complaints.
+L: We'll patch it with tape and spit. Water is life on this road.|D: Woof... woof?
+~L: A leak. Patch it. Water's worth more than caps out here.L: Half the rations are bad. Hot days or cold nights, either way it's gone.|O: Waste. The Brotherhood counted every ounce.
+R: Smells like week-old brahmin. Pass.|L: Throw it out. We eat what's still good.
+~L: Spoiled food. We eat what's still good.w2: Outsiders. This is White Legs land. Leave the cart and walk away.|L: We're only passing through. Nobody has to die.|w2: Passing through? Everyone passes through. Nobody passes back!
+w2: My club is hungry! It has been hungry since the river!|R: Mine too, big mouth. Let's see which hits harder.
+w1: Outsiders. This is White Legs land. Leave the cart and walk away.|L: We're only passing through. Nobody has to die.|w3: Then walk faster. Or stay, and let my arrows choose.
+w3: Stand still, outsiders. I never miss.|O: Neither do we. Weapons up.|w1: Then we will see who is faster.
+w1: You walk on White Legs land without asking.|L: We're only passing through. Nobody has to die.|w2: Passing through? Everyone passes through. Nobody passes back!
+w2: My club is hungry! It has been hungry since the river!|R: Mine too, big mouth. Let's see which hits harder.|w3: Enough talk. My arrows are hungry too.
+~e: Outsiders. This is White Legs land. Leave the cart and walk away.|L: We're only passing through. Nobody has to die.B: Zzzt! Brrt-brrt-brrt!|L: Eyebot's locked on. Mantises, closing fast. Hold your fire until they're close.
+R: Giant bugs! My favorite! Do they crunch?|O: Aim for the joints. Don't swing wild.
+~L: Mantises, closing fast. Hold your fire until they're close.D: Grrr... Ruff! Ruff ruff!|L: A yao guai. Big bear, bigger temper. Don't run, it's faster than you.
+O: Yao guai. Mutated bear. Armor-piercing rounds or nothing.|R: A bear! Finally, a fair fight.
+~L: A yao guai. Don't run, it's faster than you.O: Cazadores. Poison stingers, fast wings. One sting and your legs go.|L: Stay together. Don't let one get behind us.
+B: Bwoop! Brrt-bip-bip!|L: Eyebot says they're flying low. Weapons up!
+~L: Cazadores. Stay together, and don't let one get behind us.R: Scorpions the size of dogs. And they hiss like a kettle.|L: Stay clear of the tails. Poison.
+D: Woof! Woof! Arf arf!|O: Scorpions. Shoot the tail first, then the claws.
+~L: Scorpions. Stay clear of the tails.L: Geckos. Small and fast. A pack hunts, so don't stray.|D: Grrr... Woof! Woof!
+R: Lizards! Free dinner!|O: Free if you win. Try not to get bitten on the way.
+~L: Geckos. A pack hunts together, so we stay together.m2: Puny humans! Mutant hear you talk, talk, talk! Mutant smash!|L: Super mutant. Hold the line!|m2: Mutant was told wait for dark! Mutant smash anyway!
+m2: Little hammer lady! Mutant smash hammer lady first!|R: Come and try it, big green.
+m2: Fresh meat! Mutant hungry! Mutant eat after smash!|O: Aim for the knees. Nobody breaks formation.
+m1: Puny humans! Mutant hear you talk, talk, talk! Mutant smash!|L: Super mutants. Hold the line!|m3: Quiet! Mutant say wait for dark! Now they see us!
+m3: Mutant late! Wrong canyon! Mutant smash first, ask directions after!|R: Green lunatics. Perfect.|m1: Hammer lady funny! Mutant smash hammer lady first!
+m1: Fresh meat! Mutant hungry! Mutant eat after smash!|O: Aim for the knees. Nobody breaks formation.|m3: Mutant not scared! Mutant never scared!
+~e: Puny humans! Mutant smash!|L: Hold the line! Super mutants!B: Bweeep! Zzt! Bweeeep!|L: Eyebot's panicking. A rogue Mr. Gutsy! It's after Eyebot!
+O: Mr. Gutsy. Military-grade flamer. Get behind cover.|R: A robot with a flamethrower and a fancy accent. I'm in love.
+~L: A rogue Mr. Gutsy. Get behind cover!O: Deathclaw. Don't fire until it's close. Armor-piercing, if you've got it.|L: If it gets to us, we're done. Make every shot count.
+R: That thing is bigger than my hammer. And my hammer's pretty big.|D: Whine... woof...
+~L: A deathclaw. Make every shot count.R: Now we walk. The cart stays. I'm not pulling it.|L: Nobody's asking you to. Pack light and keep moving.
+O: On foot. Slower, quieter. A soldier could do worse.|L: We carry what we can and leave the rest.
+D: Woof! Woof!|L: Dogmeat's happy to walk. At least one of us is.
+~L: Now we walk. We carry what we can and leave the rest.O: That green fire lights the sky over Salt Lake City. The White Legs live there.|L: Then we've taken the wrong road. Do we go through?
+B: Bweeep... brrt... bwoop...|L: Eyebot says the glow is radioactive. That's no campfire.
+~L: A gate of white handprints, and green fire beyond. That's no campfire.L: Nothing today. We tighten our belts.|O: Tomorrow, then. Same spot, quieter steps.
+R: There was a rabbit. A very fast rabbit.|L: I'm sure there was.
+~L: Nothing today. We tighten our belts.R: Dinner! And I didn't even swing.|L: Nice shooting. Cook it before it spoils.
+D: Woof! Woof! Arf!|L: Dogmeat's proud. He's already eaten his share.
+~L: Good shooting. Cook it before it spoils.j: Sit. Few travel this way, and fewer stop. The fire is warm, and the water is clean.|C: Obliged. We're bound for Zion, and a rest would do us good.|T: Thanks. Zion, eventually, if the cart agrees.|W: We thank you. We walk to Zion, and the road is long.
+j: Sit. Few travel this way. Your dog may sit as well. He has more sense than most.|D: Woof! Arf!|L: He likes you. That does not happen often.
+j: Sit. Few travel this way. Your machine may stay. It sings better than most men I have met.|B: Bweep-boop! Dee-doo?|L: That's a happy chirp. Eyebot approves of the fire.C: Tell me about the White Legs. What are we facing?|T: The White Legs. Let me guess, they are not friendly.|W: Tell me of the White Legs. What do they want?|j: They came to Zion for blood and ruin. They paint themselves white, and they show no mercy.|j: Keep your ammo dry, and keep a good shot on watch.C: Which road to Zion, the Narrows or the Rim Road?|T: Narrows or Rim Road? Pick the one that kills us slower.|W: Two roads lie ahead of us. Which one should we walk?|j: The Narrows is quick, but the river keeps its own hours.|j: The Rim Road is four days above the canyon. Safer, but the White Legs ride it.C: What brings a man like you to a cave in the canyon?|T: What's your story? Nobody lives in a cave for fun.|W: Why do you stay in this cave, alone?|j: I came to Zion with a debt to settle. The tribes took me in, and I stand with them.|j: Deal fairly with them, and they will remember it.j: I take no caps. Goods for goods, and a fair swap on both sides.|L: Fair enough. Show us what you have.
+j: Water, ammo, stimpaks, RadAway, parts. I take no caps, only a fair swap.|L: Let's see what we can swap.j: Go with care. Keep to the shade, and keep your water close.|L: Thank you for the fire. We will remember it.
+L: We should be going. Thank you for everything.|j: Walk well. Zion is closer than you fear, and harder than you hope.L: Food's running low. A hunt now saves us later.|O: A day for hunting costs less than a day of hunger.
+R: I can hunt! Hit something, eat it. Simple.|L: Take a rifle, not the hammer. Meat doesn't survive the hammer.
+~L: Food's running low. A hunt now saves us later.L: The Narrows. Walls on both sides and a river that doesn't stop. Hold on tight.|R: This is going to be the best thing I've ever done.
+O: A flash flood would end us in the Narrows. I don't like it.|L: We watch the sky. And keep the raft steady.
+~L: The Narrows. Walls on both sides. Hold on tight.L: The raft's gone. Everyone out of the water!|O: Hold onto something! Don't let go!
+R: Coughing... I take it back. I hate the Narrows.|L: Get out of the river. Now.
+~L: The raft's gone! Everyone out of the water!R: My stomach's growling at me. In a rude tone.|L: We're out of food. Hunt, or go hungry.
+O: Out of food. Starvation kills slowly, then all at once.|L: Then we hunt today. Ammo and sharp eyes.
+~L: Out of food. We hunt today.R: Again! Again! Do it again!|O: No. Once was enough.
+L: We made it. Sheer walls behind us, and Zion ahead.|D: Awooooo!
+~L: We made it. Sheer walls behind us, Zion ahead.L: The canteens are dry. Water, now, or we die in this dust.|O: Two days without it and we start dropping.
+R: My tongue's glued to my teeth. Is that normal?|L: That's thirst. Find water. Even dirty.
+~L: The canteens are dry. Find water, even dirty.B: BWEEEEP!|L: It's too big! Run!
+~L: It's too big! Run!R: They're hiding in the steam! Hit them!|O: Feral. Don't let them reach your throat.
+~L: They're feral. Don't let them reach us.R: Steel, parts, ammo! Look at all of it!|O: The mill still has its stock. Take what you can carry and go.
+~L: Steel, parts, ammo. Take what you can carry.O: The mill. Nothing living. That makes me more nervous than something living.|L: We go in carefully. In and out.
+R: Steel, rails, bones. This place looks hungry.|B: Brrt... bweep... bweep.|L: Eyebot hears something moving in the steam. Weapons up.
+~L: The mill's silent. In and out, carefully.R: The Nuka-Cola sign's still up. Think the pumps still work?|O: Those pumps ran dry two centuries ago. Parts, maybe.
+L: Gas station. Pre-war. Might have parts, might have ghouls.|D: Woof! Woof!
+~L: A gas station. Parts, maybe. Ghouls, maybe.R: A diner! I'd kill for a plate of fried mirelurk.|L: Settle for sealed cans. If any are left.
+O: The tables are still set. Somebody ate here the day the bombs fell.|L: Let's see what's in the pantry. Quietly.
+~L: A diner. The pantry might still hold something.L: A chapel. Roof's mostly there. Pews still in rows.|R: I could rest in a pew. Haven't sat on a real seat in a week.
+O: Faith. The Brotherhood had its own creed once. Steel and code.|L: Every road needs a place to stop. Let's use this one.
+~L: A chapel. A place to rest, if the roof holds.O: Vault-Tec. Pre-war shelter. Experiments, usually. Careful.|L: The door's open. That's never a good sign. Eyes sharp.
+R: Vault door's stuck open. What's in there, a hundred ghouls?|B: Bwoop... brrt-brrt?|L: Eyebot doesn't like it either. Stay close.
+~L: A vault with the door open. Never a good sign.L: A radio station. The dish is still up. It might still catch a signal.|B: Dee-doo-dee! Bip-bip!|L: Eyebot likes the old tunes. Let it listen a moment.
+O: An antenna array. Brotherhood scribes would give an arm for this.|R: Give it to me, I'll hit it until it plays something good.
+~L: A radio station. The dish is still standing.R: A barn. Hay, maybe a goat. Maybe a brahmin!|O: Maybe a raider with a shotgun. Check the doors first.
+D: Woof! Woof! Arf!|L: Dogmeat found something in the straw. Let's have a look.
+~L: A barn. Hay, and maybe more.O: A graveyard of cars. Engines intact, some of them. Good salvage.|R: Pop the trunks. Somebody always leaves something behind.
+L: Rusted wrecks, lined up like a funeral. Strip what's good.|B: Brrt-brrt... wheeeoo.
+~L: A row of wrecked cars. Good for salvage.L: A caravan. Wagons burned out, canvas torn. Raiders, most likely.|O: Or something worse. Check for tracks before touching anything.
+R: Somebody's trade run ended here. Poor sods.|L: Search the wagons. They don't need it anymore.
+~L: A caravan, burned out. Raiders, most likely.O: A vertibird. The markings are burned off. Enclave or Brotherhood, I can't tell.|B: Bweeeep! Dee-doo-bip!|L: Eyebot knows the make. An old friend, maybe.
+R: A flying wreck! Can I climb on it?|O: No. The rotors are cracked and the wreck is hot. Look, don't touch.
+~L: A vertibird wreck. Hot, so be careful.L: A row of graves. Wooden crosses. Somebody cared enough to bury them.|D: Whine... woof.
+R: Don't look at me like that. I'll say a word. A short one.|O: Make it respectful. They earned it.
+~L: A row of graves. We take only what they don't need.w1: Run, outsiders. Run back to where you came from.|L: Keep moving. Don't look back.
+w2: Cowards! Come back and swing, you rabbits!|O: Ignore him. Retreat in good order.
+w2: Run, outsiders. Run back to where you came from.|L: Keep moving. Don't look back.
+w3: Run! My arrows run faster than you!|L: Keep moving. Don't look back.
+~e: Cowards! Come back and swing!|L: Keep moving. Don't look back.w2: Weak! Where is your fight now?|O: Fall back! Pull the wounded! We regroup!
+w3: Outsiders bleed like everyone else.|L: Fall back! Get the wounded behind the cart!
+w1: Weak! Where is your fight now?|O: Fall back! Pull the wounded! We regroup!
+L: They're good. Patch the hurt, keep moving.|R: I'll remember their faces. Every one.
+~L: They're good. Patch the hurt and keep moving.w1: A wise choice. The toll is paid. Go.|R: Sixty caps! I could have broken them for free.|L: Not today, Roxie.
+w2: A wise choice. The toll is paid. Go.|L: Move out before they change their minds.
+w3: Sixty caps. You may pass.|O: Paying raiders is a bad habit. We'll regret it.
+w1: Sixty caps. You may pass.|O: Paying raiders is a bad habit. We'll regret it.
+~e: A wise choice. The toll is paid. Go.|L: Move out before they change their minds.w1: You fight well. The White Legs will remember this.|L: Tell them we're just travelers.
+w2: My club will find you again, outsiders!|L: There won't be a next time.
+R: That's it? I barely broke a sweat.|O: Don't get cocky. They'll be back, with more.
+w3: I will remember your faces. Next time, my arrow finds you.|L: There won't be a next time.
+~e: You fight well. The White Legs will remember this.|L: Let them.L: Keep moving. Don't give anything a reason to follow.|O: Nothing's behind us. We hold here a minute and check for wounds.
+R: We ran. I'm not proud.|L: Alive is better than proud.
+~L: Keep moving. Don't give anything a reason to follow.O: Sloppy. We got hurt because we were sloppy.|L: Then be less sloppy. Patch up and move.
+R: That hurt more than I expected. Next time, I strike first.|L: Next time, we plan.
+~L: That hurt more than it should. Patch up and move.R: Next!|O: There's no next. Tidy up and we move on.
+D: Woof! Woof! Awoooo!|L: Dogmeat's celebrating. Save the howls, we have miles to go.
+B: Bip-bip-boop!|L: Eyebot says all clear. The way is free.
+~L: Done. Tidy up and we move on.m2: Run, little humans! Mutant chase after! Maybe!|L: Go, go, go!
+m1: Run, little humans! Mutant chase after! Maybe!|L: Go, go, go!
+~e: Run, little humans!|L: Go, go, go!m3: Haha! Puny human falls! Mutant win!|L: Fall back! Get the wounded out!
+m2: Haha! Puny human falls! Mutant win!|L: Fall back! Get the wounded out!
+O: They hit harder than expected. Pull back, tend the wounds.|R: I'll hit harder next time.
+~e: Haha! Puny human falls!|L: Fall back! Get the wounded out!R: Mutant smash? How about hammer smash!|O: Good formation. They didn't get past the line.
+m1: Mutant leave! Mutant come back! Mutant...|L: Not today, big fella.
+m2: Mutant leave! Mutant come back! Mutant...|L: Not today, big fella.
+~L: Not today, big fella.L: Run! Get Eyebot away from it!|B: Bweeeeep!
+~L: Run!B: Brrt... brrt... boop...|L: That flamer hit hard. Eyebot's rattled. Steady, we'll patch up.
+~L: That hurt. Steady, we'll patch up.B: Bweep! Bip-bip-boop!|L: Eyebot says it's down. Strip the wreck for parts.
+R: Not so splendid now, is it?|O: Salvage first, jokes later.
+~L: It's down. Strip the wreck for parts.R: Running from a deathclaw. Smartest thing we've done all week.|L: Agreed. Faster.
+~L: Faster. Don't stop until it's out of sight.L: It tore through us. Is everyone alive?|O: Barely. Patch what you can. Move.
+~L: It tore through us. Patch what you can.R: We drove off a deathclaw. I can't believe it.|O: Don't celebrate. Check for wounds.
+~L: We drove off a deathclaw. Check for wounds.R: Who was THAT?|O: No name, no rank. A man in a coat who shoots well.
+L: I don't ask. I just say thank you.|D: Woof... woof!
+~L: I don't ask. I just say thank you.R: A campfire! Marshmallows would be nice. Do they still make marshmallows?|O: Not for two centuries. Eat your beans.
+O: Two hours on watch, two hours of rest. No arguing.|L: Fine by me. Take first watch.
+D: Woof... woof.|L: Dogmeat's already asleep by the fire. Smart dog.
+B: Dee-doo... bwoop... bip.|L: Eyebot's humming. It does that when it's content.
+R: You ever think about what we'll find in Zion?|L: Water. Green. Maybe peace. That's enough.
+O: Lyons went soft, you know. Protecting wastelanders over technology. That's why I left.|L: And yet you're here, protecting us.|O: That's different. This is a mission.
+L: Another day down. How many to go?|O: Too many. Sleep anyway.
+~L: Another day down. How many to go?B: BWEEEEP! BWEEEEP!|L: The ground... back! Everybody back!
+O: The road's gone! Fall back!|R: It's too late! Hold on!
+~L: The ground... back! Everybody back!O: That's the Rift. Red fire and broken overpasses. Nothing comes back from there.|L: Then we don't go in. We turn back.
+B: Bweeep... brrt... brrt...|L: Eyebot says the ground ahead is hollow. I'd turn back.
+~L: That's the Rift. Nothing comes back from there. We turn back.O: The Rim Road. Long, high and exposed. But dry.|L: Dry is good. Keep the cart on the inside of the curve.
+B: Bweep... wheeeeo...|L: Eyebot's enjoying the view. You can see the whole canyon from up here.
+~L: The Rim Road. Long and high, but dry.w1: Zion belongs to us now. Turn around.|L: Not a chance. Hold the road!
+w3: From above. They never look up.|O: Take cover! Archer on the ridge!
+~w1: Zion belongs to us now. Turn around.|L: Not a chance. Hold the road!L: Check the cart and check the people. See what the river took.|O: We should have used the ferry.
+R: I swallowed half the river!|L: Cough it out and keep moving.
+~L: Check the cart and check the people. See what the river took.L: All across. Count noses.|R: Wet, cold, alive. Beats the alternative.
+O: Good crossing. Nobody lost their footing.|D: Woof! Woof!
+~L: All across. Count noses.O: Allegheny Ridge. The Capital is ninety miles behind us. Few Outcasts ever come this far.|L: Last chance to turn around. Nobody's turning around.
+R: The ridge road looks long. And steep.|L: Every road to Zion is long. Keep your packs shut, the roaches love this stretch.
+~L: Allegheny Ridge. The Capital's far behind us now.L: Front Range. The Rockies start right behind that wall of rock.|O: Nights turn cold from fall on. Buy dusters and wool, in that order.
+R: Mountains! Real ones! Look at the size of them!|L: Look all you want. Then buy supplies.
+~L: Front Range. The Rockies start behind that wall.L: High Pass. Thin air, thin trail. We rest here before the descent.|R: I can't breathe. Is that normal?|O: Yes. Walk slowly.
+B: Wheee... bwoop... bweep.|L: Eyebot says the pass is higher than anything it's logged. First time.
+~L: High Pass. Thin air, thin trail. Rest before the descent.L: The Continental Divide. Every drop of rain west of here runs to the far ocean.|O: And the White Legs raid the trail beyond. Check your ammo.
+R: White Legs, huh? Good. I've been itching to hit something that hits back.|L: Save it for when they come. And they will.
+~L: The Continental Divide. The White Legs raid the trail beyond.L: The Green River. The water really is green. That can't be good.|O: Don't drink it raw.
+D: Woof! Arf!|R: Dogmeat's thirsty. Just not for that.
+~L: The Green River. I wouldn't drink it raw.L: Another fork. This one decides everything.|O: One road runs into the Rift. Red fire and broken overpasses. Nothing comes back from there.
+B: Bweeep! Dee-dee-doo!|L: Eyebot's willing to scout. It always is.
+~L: Another fork. This one decides everything.R: It's so white. My eyes hurt. Where are my goggles?|L: In your pack. Put them on.
+O: Salt flats. Flat as a drill field. Nowhere to hide, so move fast.|L: And nowhere for anyone to hide from us either.
+~L: Salt flats. Nowhere to hide, so we move fast.L: Provo Bay. Utah. We're in White Legs country now.|O: Eyes up. Hands near weapons.
+D: Grrr... Ruff!|R: Dogmeat smells something. Raiders, probably.
+~L: Provo Bay. White Legs country from here on.L: Nephi. White handprints on the walls. Dead Horses markings.|O: Ground they forbid. We walk around it.
+R: A town with a name. First in a while.|L: Named for a prophet. Nothing left but the sign.
+~L: Nephi. White handprints on the walls. We walk around.L: New Canaan. Burned to the ground. It was a settlement of missionaries once.|O: Nothing left standing. The White Legs hit anyone between them and Zion.
+R: Charred walls and no bodies. Where did everybody go?|L: Some fled to Zion. The tribes took them in.
+~L: New Canaan, burned to the ground. Nothing is left standing.L: La Verkin Ford. The last river between us and Zion.|O: The last obstacle before the canyon gate. Don't drop your guard now.
+B: Bweep-boop! Dee-doo!|L: Eyebot sees red rock beyond the water. Zion's walls.
+~L: La Verkin Ford. The last river before Zion.O: The Pitt. The steel city. Elder Lyons marched through here once. Nobody sane lives here now.|L: Then we won't stay. Nothing here is safe to buy, drink or sleep on.
+R: The mill's still standing. Steel everywhere, and a smell that makes my teeth ache.|B: Brrt... brrrt...|L: Eyebot doesn't like it either. Nobody wanders off.
+~L: The Pitt. Nothing here is safe to buy, drink or sleep on.L: Springdale Gate. The Narrows or the Rim Road. Fast and wet, or long and watched.|O: The Narrows is a river with walls. The cart goes round by the Rim Road.
+R: Rafting? I'm in. Wet, loud, dangerous. Perfect.|L: We take the Narrows only if the raft holds. Eyes open.
+~L: Springdale Gate. The Narrows or the Rim Road.L: The Ohio River. Wide and slow. Check the depth before we cross.|O: Mind the current. Rads in the water and worse in the mud.
+D: Woof! Woof! Arf!|R: Dogmeat wants a swim. We all do, but not in that.
+~L: The Ohio River. Check the depth before we cross.L: A waystation. Traders and a roof. Restock, rest, ask about the road.|O: Watch the prices. Merchants charge for every breath out here.
+R: Finally, a place with chairs. And hopefully a keg.|L: Water and ammo first. Then a keg.
+~L: A waystation. Restock, rest, and ask about the road.L: The Mississippi. Mile-wide and moving. The first big crossing.|O: Raft or ferry. No wading. A river that size eats caravans whole.
+B: Bweep! Boop-boop-bip!|L: Eyebot says the current's strong. I believe it.
+~L: The Mississippi. Raft or ferry. No wading.L: The Missouri. Muddy and fast. Same rules as the last river.|R: Same rules, same wet boots.
+O: Another river. This continent is more water than road.|L: The plains are on the other side. We'll dry out.
+~L: The Missouri. Muddy and fast. Same rules.L: The Prairie Trading Post. The last good stop before the crossroads and the basin.|O: Water, ammo, food. The basin has none of it. Stock up.
+R: Open sky, empty plains. I could swing a hammer for a mile and not hit a thing.|L: Don't. Save your arms. The Dust Basin needs them.
+~L: The last good stop before the crossroads and the basin.L: Two roads. Nothing says which is safe.|O: One of them runs to Salt Lake City. We don't go there.
+B: Bweep? Brrt-brrt?|L: Eyebot wants to scout ahead. It's a day well spent.
+~L: Two roads. Nothing says which one is safe.O: The Dust Basin. Rad storms roll through here. Dusters on, everybody.|R: I'll wear a sack if it helps.
+L: No water for days. Count every drop.|D: Whine... woof.
+~L: The Dust Basin. No water for days. Count every drop.B: Bweep-boop! Dee-dee-doo!|L: Eyebot's back. It saw the road ahead, and it isn't pleased with one of them.
+D: Woof! Woof!|L: Dogmeat's been down both roads. His nose says one of them stinks.
+~L: Nobody left to scout. We choose by guess.w1: You came to our city. You will not leave it.|L: Back to back! Hold the line!|w2: Nobody leaves! Nobody!
+~w1: You came to our city. You will not leave it.|L: Back to back! Hold the line!C: Two thousand miles to Zion. Cart's loaded, brahmin's fed. Let's roll.|T: Two thousand miles on a cart held together with wire and spite. What could go wrong?|W: Two thousand miles. The land will show us the way, if we listen to it.|O: Fort Independence is behind us. Outcasts don't look back. Move out.|R: Two thousand miles? I've swung this hammer for worse reasons. Let's go.
+B: Bweep-boop! Dee-doo-dee-doo!|L: That's a happy chirp. It likes the open road.|D: Woof! Woof! Arf!|L: Dogmeat's ready too. Then we're all agreed. West.
+~L: Two thousand miles to Zion. One step at a time.C: Zion Canyon. Two thousand miles, and the cart held. I'd call that a fair day's work.|T: Two thousand miles and the cart's still rolling. Don't tell me I can't fix anything.|W: Zion. The red walls, the river, the green. The land remembers those who respect it.|O: Mission complete. Elder Lyons would call it reckless. I call it done.
+C: End of the line. Nobody quit on the road. That's what counts.|T: Zion. Hot damn. Somebody write that down before I forget I did it.|W: Zion. We were all walking toward it, even when we didn't know the way.|R: Two thousand miles, and I swung first at everything. Best trip ever.
+B: Bweeeeep! Dee-doo-dee-doo-dee!|L: Eyebot's chirping its head off. I think that's approval.|D: Awooooooo! Woof! Woof!|L: Even Dogmeat's got something to say. We made it.
+C: Zion. Made it.|T: Zion. Somehow.|W: Zion. At last.|L: Whatever comes next, we walked all this way to see it.
+~C: Zion Canyon. We made it.|T: Zion. Somehow.|W: Zion. At last.B: Kzzt... Keep off the {R} road at the next crossroads. It does not come back. Kzzt...|L: Eyebot kept the broadcast. That's what the voice said. Whether it told the truth is another matter.
+B: Bweep! Kzzt... Keep off the {R} road at the next crossroads. It does not come back...|O: A voice on a radio. Could be a warning, could be bait. I'd scout before I trusted it.
+B: Kzzt... Keep off the {R} road at the next crossroads. It does not come back. Kzzt...|R: So we don't go {R}. Easy. I like easy.|L: If the radio is honest. We scout first, if we can.
+B: Kzzt... Keep off the {R} road at the next crossroads. It does not come back. Kzzt...|D: Grrr... Woof!|L: Dogmeat doesn't like that voice. I don't blame him.
+~L: Eyebot played the radio again: keep off the {R} road. If the voice told the truth.L: The radio said to keep off the {R} road. I hope the voice told the truth.
+O: The radio said keep off the {R} road. Don't trust a voice you can't see.|L: Neither do I. But it's all we have.
+R: The radio guy said no {R} road. I'd listen.|L: We listen. And we stay careful.

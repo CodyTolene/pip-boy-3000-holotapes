@@ -57,6 +57,7 @@ holotapes/<YourHolotape>/
   storage/          Required files, uppercase stems, lowercase extensions
     APP.ts          Main source
     TYPES.d.ts      Local types, when needed
+    art/            Subfolders are allowed, when there are many files
   optional/         storageOptional files, when used
   previews/         Preview media, when used
   metadata.json     Registration entry (hand-written)
@@ -79,10 +80,13 @@ Rules:
   filename stems and lowercase extensions. `storage/APP.ts` emits
   `storage/APP.JS` and `storage/APP.MIN.JS`. On-device paths remain fully
   uppercase to match the Pip-Boy development team's SD card convention.
-- Every metadata `storage` `source` is directly under `storage/`, every
-  `storageOptional` `source` is directly under `optional/`, and every preview is
-  directly under `previews/`. The metadata icon is directly under `storage/` (no
-  `assets/` folder).
+- Every metadata `storage` `source` is under `storage/`, either directly in it
+  or in a subfolder of it (`storage/art/S07.img`). A holotape with a lot of
+  files should group them in subfolders, lowercase in the repository and
+  uppercase on the device (`HOLO/MYAPP/ART/S07.IMG`), which also keeps each
+  folder quick to search on the SD card. Every `storageOptional` `source` is
+  directly under `optional/`, and every preview is directly under `previews/`.
+  The metadata icon is directly under `storage/` (no `assets/` folder).
 - Every holotape has exactly one metadata icon: a transparent PNG or IMG that is
   exactly 120 by 120 pixels. Layout validation rejects anything else.
 - Types used by one holotape go in that holotape's `TYPES.d.ts`. Only things the
@@ -512,7 +516,7 @@ holotape, report failures by rule ID, and give each holotape its own verdict.
 | R18 | `README.md` documents the controls; `ChangeLog` has an entry for the change.                                                                         |
 | R19 | `npm run verify` passes and no generated `.js`, `.min.js`, or registry is committed.                                                                 |
 | R20 | Files under `storage/`, `optional/`, and `previews/` use uppercase stems and lowercase extensions. TypeScript lives under `storage/` or `optional/`. |
-| R21 | Every `storage` `source` is directly under `storage/`.                                                                                               |
+| R21 | Every `storage` `source` is under `storage/`, directly or in a subfolder of it.                                                                      |
 | R22 | Every `storageOptional` `source` is directly under `optional/`.                                                                                      |
 | R23 | Every preview is directly under `previews/`; the metadata icon is directly under `storage/`.                                                         |
 | R24 | The icon is a transparent PNG or IMG and exactly 120x120 pixels.                                                                                     |

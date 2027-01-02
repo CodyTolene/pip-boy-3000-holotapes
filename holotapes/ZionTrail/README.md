@@ -96,6 +96,27 @@ file `ZUI.TXT` next to `ZNAT.BIN` (the first one is the background).
 - **Memory:** the colour screen needs about 1,530 free blocks of memory at the
   start of the game.
 
+## Files
+
+Everything the game installs goes in `HOLO/ZIONTRAIL/` on the card. In this
+repository the sources are in `storage/`:
+
+| Folder or file                    | What it holds                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `APP.ts`, `CORE*.ts`, `SAY.ts`    | The launcher and the game core, always loaded.                                                                |
+| `scene/*.ts`                      | One file per scene (shop, camp, fights and so on). A scene is read from the card only while it is on screen.  |
+| `art/<NAME>.img`                  | The pictures in the Pip-Boy's own four shades (2bpp), one file each.                                          |
+| `art_color/<NAME>_C.img`          | The same pictures in colour, one file each. `G<number>_C.img` are the group pictures, listed in `GROUPS.dat`. |
+| `HYB.ts`, `HD.ts`, `ZNAT.c`       | The colour screen: the picture loaders and the compiled code.                                                 |
+| `TALKS.txt`, `FTD.txt`, `WRD.txt` | Text tables: the dialogue, the fights and the wrecks.                                                         |
+| `HELP.txt`                        | The Game Mechanics and Control Functions pages.                                                               |
+| `sfx/*.wav`                       | The music and the sound effects.                                                                              |
+
+To use a picture of your own, put a file with the same name and in the same
+format as the one in `art/` in `HOLO/ZIONTRAIL/MYART/` (for example
+`MYART/TITLE.IMG`). The game then draws yours instead of its own, without the
+colour.
+
 ## Sound Effects
 
 The Stimpak, RadAway, weapon repair and caps sound effects were generated with

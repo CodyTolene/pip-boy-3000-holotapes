@@ -42,56 +42,2160 @@
       "source": "storage/ZNAT.c"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/ART.PAK",
-      "source": "storage/ART.pak"
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/CAMP.JS",
+      "source": "storage/scene/CAMP.ts"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/ZTC.PAK",
-      "source": "storage/ZTC.pak"
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/END.JS",
+      "source": "storage/scene/END.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/EVENTS.JS",
+      "source": "storage/scene/EVENTS.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/FIGHT.JS",
+      "source": "storage/scene/FIGHT.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/FRES.JS",
+      "source": "storage/scene/FRES.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/GEAR.JS",
+      "source": "storage/scene/GEAR.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/LOOT.JS",
+      "source": "storage/scene/LOOT.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/NARROWS.JS",
+      "source": "storage/scene/NARROWS.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/NAT.JS",
+      "source": "storage/scene/NAT.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/NET.JS",
+      "source": "storage/scene/NET.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/NETQ.JS",
+      "source": "storage/scene/NETQ.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/OOPS.JS",
+      "source": "storage/scene/OOPS.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/PLACE.JS",
+      "source": "storage/scene/PLACE.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/QUEST.JS",
+      "source": "storage/scene/QUEST.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/SHOP.JS",
+      "source": "storage/scene/SHOP.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/SITE.JS",
+      "source": "storage/scene/SITE.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/START.JS",
+      "source": "storage/scene/START.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/STOPS.JS",
+      "source": "storage/scene/STOPS.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/STOPS2.JS",
+      "source": "storage/scene/STOPS2.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/TALK.JS",
+      "source": "storage/scene/TALK.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/TRADE.JS",
+      "source": "storage/scene/TRADE.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/TRAVEL.JS",
+      "source": "storage/scene/TRAVEL.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/VOL.JS",
+      "source": "storage/scene/VOL.ts"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SCENE/WRECK.JS",
+      "source": "storage/scene/WRECK.ts"
     },
     {
       "pipboy": "HOLO/ZIONTRAIL/HELP.TXT",
       "source": "storage/HELP.txt"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/BOTTLE_CAPS-AI-SFX.WAV",
-      "source": "storage/BOTTLE_CAPS-AI-SFX.wav"
+      "pipboy": "HOLO/ZIONTRAIL/TALKS.TXT",
+      "source": "storage/TALKS.txt"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/GAME_OVER.WAV",
-      "source": "storage/GAME_OVER.wav"
+      "pipboy": "HOLO/ZIONTRAIL/FTD.TXT",
+      "source": "storage/FTD.txt"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/HOT_PURSUIT.WAV",
-      "source": "storage/HOT_PURSUIT.wav"
+      "pipboy": "HOLO/ZIONTRAIL/WRD.TXT",
+      "source": "storage/WRD.txt"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/LAZY_MORNING_COFFEE.WAV",
-      "source": "storage/LAZY_MORNING_COFFEE.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/BOTTLE_CAPS-AI-SFX.WAV",
+      "source": "storage/sfx/BOTTLE_CAPS-AI-SFX.wav"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/MYSTERIOUS_STRANGER.WAV",
-      "source": "storage/MYSTERIOUS_STRANGER.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/GAME_OVER.WAV",
+      "source": "storage/sfx/GAME_OVER.wav"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/PRAIRIE_DOGS.WAV",
-      "source": "storage/PRAIRIE_DOGS.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/HOT_PURSUIT.WAV",
+      "source": "storage/sfx/HOT_PURSUIT.wav"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/RADAWAY-AI-SFX.WAV",
-      "source": "storage/RADAWAY-AI-SFX.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/LAZY_MORNING_COFFEE.WAV",
+      "source": "storage/sfx/LAZY_MORNING_COFFEE.wav"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/REPAIRWEAPON-AI-SFX.WAV",
-      "source": "storage/REPAIRWEAPON-AI-SFX.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/MYSTERIOUS_STRANGER.WAV",
+      "source": "storage/sfx/MYSTERIOUS_STRANGER.wav"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/STIMPAK-AI-SFX.WAV",
-      "source": "storage/STIMPAK-AI-SFX.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/PRAIRIE_DOGS.WAV",
+      "source": "storage/sfx/PRAIRIE_DOGS.wav"
     },
     {
-      "pipboy": "HOLO/ZIONTRAIL/WIN.WAV",
-      "source": "storage/WIN.wav"
+      "pipboy": "HOLO/ZIONTRAIL/SFX/RADAWAY-AI-SFX.WAV",
+      "source": "storage/sfx/RADAWAY-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SFX/REPAIRWEAPON-AI-SFX.WAV",
+      "source": "storage/sfx/REPAIRWEAPON-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SFX/STIMPAK-AI-SFX.WAV",
+      "source": "storage/sfx/STIMPAK-AI-SFX.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/SFX/WIN.WAV",
+      "source": "storage/sfx/WIN.wav"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/B_BARN.IMG",
+      "source": "storage/art/B_BARN.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/B_CHAPEL.IMG",
+      "source": "storage/art/B_CHAPEL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/B_DINER.IMG",
+      "source": "storage/art/B_DINER.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/B_GAS.IMG",
+      "source": "storage/art/B_GAS.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/B_RADIO.IMG",
+      "source": "storage/art/B_RADIO.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/B_VAULT.IMG",
+      "source": "storage/art/B_VAULT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/CAVE.IMG",
+      "source": "storage/art/CAVE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/CAZADORL.IMG",
+      "source": "storage/art/CAZADORL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/CROSSA.IMG",
+      "source": "storage/art/CROSSA.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/CROSSB.IMG",
+      "source": "storage/art/CROSSB.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DEATHCLAWL.IMG",
+      "source": "storage/art/DEATHCLAWL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DHGATE.IMG",
+      "source": "storage/art/DHGATE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DHROAD.IMG",
+      "source": "storage/art/DHROAD.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DIVIDE.IMG",
+      "source": "storage/art/DIVIDE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DOG_AC.IMG",
+      "source": "storage/art/DOG_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DOG_SI.IMG",
+      "source": "storage/art/DOG_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DOG_SL.IMG",
+      "source": "storage/art/DOG_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DOG_ST.IMG",
+      "source": "storage/art/DOG_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/DOG_WK.IMG",
+      "source": "storage/art/DOG_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_CARA.IMG",
+      "source": "storage/art/EV_CARA.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_DUST.IMG",
+      "source": "storage/art/EV_DUST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_FLOOD.IMG",
+      "source": "storage/art/EV_FLOOD.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_GRAV.IMG",
+      "source": "storage/art/EV_GRAV.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_PILE.IMG",
+      "source": "storage/art/EV_PILE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_RAD.IMG",
+      "source": "storage/art/EV_RAD.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_ROCK.IMG",
+      "source": "storage/art/EV_ROCK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_SAND.IMG",
+      "source": "storage/art/EV_SAND.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_SNOW.IMG",
+      "source": "storage/art/EV_SNOW.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EV_VERT.IMG",
+      "source": "storage/art/EV_VERT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EYE_AC.IMG",
+      "source": "storage/art/EYE_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EYE_SI.IMG",
+      "source": "storage/art/EYE_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EYE_SL.IMG",
+      "source": "storage/art/EYE_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EYE_ST.IMG",
+      "source": "storage/art/EYE_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/EYE_WK.IMG",
+      "source": "storage/art/EYE_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/GECKOL.IMG",
+      "source": "storage/art/GECKOL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/GRAVE.IMG",
+      "source": "storage/art/GRAVE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/GUTSY.IMG",
+      "source": "storage/art/GUTSY.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_B.IMG",
+      "source": "storage/art/HD_B.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_C.IMG",
+      "source": "storage/art/HD_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_D.IMG",
+      "source": "storage/art/HD_D.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_G.IMG",
+      "source": "storage/art/HD_G.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_J.IMG",
+      "source": "storage/art/HD_J.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_K.IMG",
+      "source": "storage/art/HD_K.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_L.IMG",
+      "source": "storage/art/HD_L.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_O.IMG",
+      "source": "storage/art/HD_O.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_R.IMG",
+      "source": "storage/art/HD_R.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_S.IMG",
+      "source": "storage/art/HD_S.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_T.IMG",
+      "source": "storage/art/HD_T.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_U.IMG",
+      "source": "storage/art/HD_U.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_V.IMG",
+      "source": "storage/art/HD_V.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_W.IMG",
+      "source": "storage/art/HD_W.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_X.IMG",
+      "source": "storage/art/HD_X.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_Y.IMG",
+      "source": "storage/art/HD_Y.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HD_Z.IMG",
+      "source": "storage/art/HD_Z.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/HUNTER.IMG",
+      "source": "storage/art/HUNTER.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/IN_0.IMG",
+      "source": "storage/art/IN_0.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/IN_1.IMG",
+      "source": "storage/art/IN_1.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/IN_2.IMG",
+      "source": "storage/art/IN_2.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_AMMO.IMG",
+      "source": "storage/art/I_AMMO.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_BRAH.IMG",
+      "source": "storage/art/I_BRAH.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_CAPS.IMG",
+      "source": "storage/art/I_CAPS.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_DIRTY.IMG",
+      "source": "storage/art/I_DIRTY.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_DUST.IMG",
+      "source": "storage/art/I_DUST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_FOOD.IMG",
+      "source": "storage/art/I_FOOD.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_KIT.IMG",
+      "source": "storage/art/I_KIT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_PACK.IMG",
+      "source": "storage/art/I_PACK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_PART.IMG",
+      "source": "storage/art/I_PART.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_RAD.IMG",
+      "source": "storage/art/I_RAD.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_SCRAP.IMG",
+      "source": "storage/art/I_SCRAP.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_STIM.IMG",
+      "source": "storage/art/I_STIM.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/I_WATER.IMG",
+      "source": "storage/art/I_WATER.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/JOSHUA.IMG",
+      "source": "storage/art/JOSHUA.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/KIT.IMG",
+      "source": "storage/art/KIT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/LEAVE.IMG",
+      "source": "storage/art/LEAVE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/LOG.IMG",
+      "source": "storage/art/LOG.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/LOGO.IMG",
+      "source": "storage/art/LOGO.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MANTIS.IMG",
+      "source": "storage/art/MANTIS.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MANTIS2.IMG",
+      "source": "storage/art/MANTIS2.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MANTIS3.IMG",
+      "source": "storage/art/MANTIS3.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MEC_AC.IMG",
+      "source": "storage/art/MEC_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MEC_FT.IMG",
+      "source": "storage/art/MEC_FT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MEC_SI.IMG",
+      "source": "storage/art/MEC_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MEC_SL.IMG",
+      "source": "storage/art/MEC_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MEC_ST.IMG",
+      "source": "storage/art/MEC_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/MEC_WK.IMG",
+      "source": "storage/art/MEC_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/NARROWS.IMG",
+      "source": "storage/art/NARROWS.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/NARROWSB.IMG",
+      "source": "storage/art/NARROWSB.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/NIGHT.IMG",
+      "source": "storage/art/NIGHT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/NIGHTCAMP.IMG",
+      "source": "storage/art/NIGHTCAMP.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/NIGHTCAMPC.IMG",
+      "source": "storage/art/NIGHTCAMPC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/NIGHTCAMPZ.IMG",
+      "source": "storage/art/NIGHTCAMPZ.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/PITT.IMG",
+      "source": "storage/art/PITT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RAFT.IMG",
+      "source": "storage/art/RAFT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RAIDBG.IMG",
+      "source": "storage/art/RAIDBG.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD0_02.IMG",
+      "source": "storage/art/RD0_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD0_06.IMG",
+      "source": "storage/art/RD0_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD0_09.IMG",
+      "source": "storage/art/RD0_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD0_13.IMG",
+      "source": "storage/art/RD0_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD0_17.IMG",
+      "source": "storage/art/RD0_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD0_23.IMG",
+      "source": "storage/art/RD0_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD1_02.IMG",
+      "source": "storage/art/RD1_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD1_06.IMG",
+      "source": "storage/art/RD1_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD1_09.IMG",
+      "source": "storage/art/RD1_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD1_13.IMG",
+      "source": "storage/art/RD1_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD1_17.IMG",
+      "source": "storage/art/RD1_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD1_23.IMG",
+      "source": "storage/art/RD1_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD2_02.IMG",
+      "source": "storage/art/RD2_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD2_06.IMG",
+      "source": "storage/art/RD2_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD2_09.IMG",
+      "source": "storage/art/RD2_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD2_13.IMG",
+      "source": "storage/art/RD2_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD2_17.IMG",
+      "source": "storage/art/RD2_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RD2_23.IMG",
+      "source": "storage/art/RD2_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE0_02.IMG",
+      "source": "storage/art/RE0_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE0_06.IMG",
+      "source": "storage/art/RE0_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE0_09.IMG",
+      "source": "storage/art/RE0_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE0_13.IMG",
+      "source": "storage/art/RE0_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE0_17.IMG",
+      "source": "storage/art/RE0_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE0_23.IMG",
+      "source": "storage/art/RE0_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE1_02.IMG",
+      "source": "storage/art/RE1_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE1_06.IMG",
+      "source": "storage/art/RE1_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE1_09.IMG",
+      "source": "storage/art/RE1_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE1_13.IMG",
+      "source": "storage/art/RE1_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE1_17.IMG",
+      "source": "storage/art/RE1_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE1_23.IMG",
+      "source": "storage/art/RE1_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE2_02.IMG",
+      "source": "storage/art/RE2_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE2_06.IMG",
+      "source": "storage/art/RE2_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE2_09.IMG",
+      "source": "storage/art/RE2_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE2_13.IMG",
+      "source": "storage/art/RE2_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE2_17.IMG",
+      "source": "storage/art/RE2_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RE2_23.IMG",
+      "source": "storage/art/RE2_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RF_05.IMG",
+      "source": "storage/art/RF_05.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RF_08.IMG",
+      "source": "storage/art/RF_08.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RF_10.IMG",
+      "source": "storage/art/RF_10.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RF_18.IMG",
+      "source": "storage/art/RF_18.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RF_21.IMG",
+      "source": "storage/art/RF_21.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROCK.IMG",
+      "source": "storage/art/ROCK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROX_AC.IMG",
+      "source": "storage/art/ROX_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROX_FT.IMG",
+      "source": "storage/art/ROX_FT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROX_SI.IMG",
+      "source": "storage/art/ROX_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROX_SL.IMG",
+      "source": "storage/art/ROX_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROX_ST.IMG",
+      "source": "storage/art/ROX_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/ROX_WK.IMG",
+      "source": "storage/art/ROX_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RP_02.IMG",
+      "source": "storage/art/RP_02.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RP_06.IMG",
+      "source": "storage/art/RP_06.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RP_09.IMG",
+      "source": "storage/art/RP_09.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RP_13.IMG",
+      "source": "storage/art/RP_13.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RP_17.IMG",
+      "source": "storage/art/RP_17.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/RP_23.IMG",
+      "source": "storage/art/RP_23.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S01.IMG",
+      "source": "storage/art/S01.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S03.IMG",
+      "source": "storage/art/S03.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S03N.IMG",
+      "source": "storage/art/S03N.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S04.IMG",
+      "source": "storage/art/S04.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S05.IMG",
+      "source": "storage/art/S05.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S07.IMG",
+      "source": "storage/art/S07.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S07N.IMG",
+      "source": "storage/art/S07N.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S08.IMG",
+      "source": "storage/art/S08.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S10.IMG",
+      "source": "storage/art/S10.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S11.IMG",
+      "source": "storage/art/S11.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S12.IMG",
+      "source": "storage/art/S12.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S14.IMG",
+      "source": "storage/art/S14.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S14N.IMG",
+      "source": "storage/art/S14N.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S15.IMG",
+      "source": "storage/art/S15.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S15N.IMG",
+      "source": "storage/art/S15N.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S16.IMG",
+      "source": "storage/art/S16.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S16N.IMG",
+      "source": "storage/art/S16N.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S18.IMG",
+      "source": "storage/art/S18.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S19.IMG",
+      "source": "storage/art/S19.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S19N.IMG",
+      "source": "storage/art/S19N.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S20.IMG",
+      "source": "storage/art/S20.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S21.IMG",
+      "source": "storage/art/S21.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S22.IMG",
+      "source": "storage/art/S22.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S51.IMG",
+      "source": "storage/art/S51.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/S52.IMG",
+      "source": "storage/art/S52.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCAV.IMG",
+      "source": "storage/art/SCAV.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCORPIONL.IMG",
+      "source": "storage/art/SCORPIONL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCV_AC.IMG",
+      "source": "storage/art/SCV_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCV_FT.IMG",
+      "source": "storage/art/SCV_FT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCV_SI.IMG",
+      "source": "storage/art/SCV_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCV_SL.IMG",
+      "source": "storage/art/SCV_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCV_ST.IMG",
+      "source": "storage/art/SCV_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SCV_WK.IMG",
+      "source": "storage/art/SCV_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SH_L.IMG",
+      "source": "storage/art/SH_L.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SH_M.IMG",
+      "source": "storage/art/SH_M.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SH_S.IMG",
+      "source": "storage/art/SH_S.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SH_X.IMG",
+      "source": "storage/art/SH_X.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SLCITY.IMG",
+      "source": "storage/art/SLCITY.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SM_BLADE.IMG",
+      "source": "storage/art/SM_BLADE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SM_GUN.IMG",
+      "source": "storage/art/SM_GUN.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/SM_ROCKET.IMG",
+      "source": "storage/art/SM_ROCKET.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STL_AC.IMG",
+      "source": "storage/art/STL_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STL_FT.IMG",
+      "source": "storage/art/STL_FT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STL_SI.IMG",
+      "source": "storage/art/STL_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STL_SL.IMG",
+      "source": "storage/art/STL_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STL_ST.IMG",
+      "source": "storage/art/STL_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STL_WK.IMG",
+      "source": "storage/art/STL_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/STRANGER.IMG",
+      "source": "storage/art/STRANGER.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TITLE.IMG",
+      "source": "storage/art/TITLE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TRD_AC.IMG",
+      "source": "storage/art/TRD_AC.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TRD_FT.IMG",
+      "source": "storage/art/TRD_FT.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TRD_SI.IMG",
+      "source": "storage/art/TRD_SI.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TRD_SL.IMG",
+      "source": "storage/art/TRD_SL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TRD_ST.IMG",
+      "source": "storage/art/TRD_ST.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/TRD_WK.IMG",
+      "source": "storage/art/TRD_WK.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/WANDER.IMG",
+      "source": "storage/art/WANDER.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/WIN.IMG",
+      "source": "storage/art/WIN.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/WL_BOW.IMG",
+      "source": "storage/art/WL_BOW.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/WL_CLUB.IMG",
+      "source": "storage/art/WL_CLUB.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/WL_KNIFE.IMG",
+      "source": "storage/art/WL_KNIFE.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART/YAOGUAIL.IMG",
+      "source": "storage/art/YAOGUAIL.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/B_BARN_C.IMG",
+      "source": "storage/art_color/B_BARN_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/B_CHAPEL_C.IMG",
+      "source": "storage/art_color/B_CHAPEL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/B_DINER_C.IMG",
+      "source": "storage/art_color/B_DINER_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/B_GAS_C.IMG",
+      "source": "storage/art_color/B_GAS_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/B_RADIO_C.IMG",
+      "source": "storage/art_color/B_RADIO_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/B_VAULT_C.IMG",
+      "source": "storage/art_color/B_VAULT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/CAVE_C.IMG",
+      "source": "storage/art_color/CAVE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/CAZADORL_C.IMG",
+      "source": "storage/art_color/CAZADORL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/CROSSA_C.IMG",
+      "source": "storage/art_color/CROSSA_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/CROSSB_C.IMG",
+      "source": "storage/art_color/CROSSB_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DEATHCLAWL_C.IMG",
+      "source": "storage/art_color/DEATHCLAWL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DHGATE_C.IMG",
+      "source": "storage/art_color/DHGATE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DHROAD_C.IMG",
+      "source": "storage/art_color/DHROAD_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DIVIDE_C.IMG",
+      "source": "storage/art_color/DIVIDE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DOG_AC_C.IMG",
+      "source": "storage/art_color/DOG_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DOG_SI_C.IMG",
+      "source": "storage/art_color/DOG_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DOG_SL_C.IMG",
+      "source": "storage/art_color/DOG_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DOG_ST_C.IMG",
+      "source": "storage/art_color/DOG_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/DOG_WK_C.IMG",
+      "source": "storage/art_color/DOG_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_CARA_C.IMG",
+      "source": "storage/art_color/EV_CARA_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_DUST_C.IMG",
+      "source": "storage/art_color/EV_DUST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_FLOOD_C.IMG",
+      "source": "storage/art_color/EV_FLOOD_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_GRAV_C.IMG",
+      "source": "storage/art_color/EV_GRAV_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_PILE_C.IMG",
+      "source": "storage/art_color/EV_PILE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_RAD_C.IMG",
+      "source": "storage/art_color/EV_RAD_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_ROCK_C.IMG",
+      "source": "storage/art_color/EV_ROCK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_SAND_C.IMG",
+      "source": "storage/art_color/EV_SAND_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_SNOW_C.IMG",
+      "source": "storage/art_color/EV_SNOW_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EV_VERT_C.IMG",
+      "source": "storage/art_color/EV_VERT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EYE_AC_C.IMG",
+      "source": "storage/art_color/EYE_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EYE_SI_C.IMG",
+      "source": "storage/art_color/EYE_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EYE_SL_C.IMG",
+      "source": "storage/art_color/EYE_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EYE_ST_C.IMG",
+      "source": "storage/art_color/EYE_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/EYE_WK_C.IMG",
+      "source": "storage/art_color/EYE_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G102_C.IMG",
+      "source": "storage/art_color/G102_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G104_C.IMG",
+      "source": "storage/art_color/G104_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G114_C.IMG",
+      "source": "storage/art_color/G114_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G130_C.IMG",
+      "source": "storage/art_color/G130_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G146_C.IMG",
+      "source": "storage/art_color/G146_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G147_C.IMG",
+      "source": "storage/art_color/G147_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G148_C.IMG",
+      "source": "storage/art_color/G148_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G149_C.IMG",
+      "source": "storage/art_color/G149_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G150_C.IMG",
+      "source": "storage/art_color/G150_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G151_C.IMG",
+      "source": "storage/art_color/G151_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G152_C.IMG",
+      "source": "storage/art_color/G152_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G153_C.IMG",
+      "source": "storage/art_color/G153_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G154_C.IMG",
+      "source": "storage/art_color/G154_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G155_C.IMG",
+      "source": "storage/art_color/G155_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G156_C.IMG",
+      "source": "storage/art_color/G156_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G157_C.IMG",
+      "source": "storage/art_color/G157_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G158_C.IMG",
+      "source": "storage/art_color/G158_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G159_C.IMG",
+      "source": "storage/art_color/G159_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G160_C.IMG",
+      "source": "storage/art_color/G160_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G161_C.IMG",
+      "source": "storage/art_color/G161_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G162_C.IMG",
+      "source": "storage/art_color/G162_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G164_C.IMG",
+      "source": "storage/art_color/G164_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G165_C.IMG",
+      "source": "storage/art_color/G165_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G166_C.IMG",
+      "source": "storage/art_color/G166_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G167_C.IMG",
+      "source": "storage/art_color/G167_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G168_C.IMG",
+      "source": "storage/art_color/G168_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G170_C.IMG",
+      "source": "storage/art_color/G170_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G171_C.IMG",
+      "source": "storage/art_color/G171_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G172_C.IMG",
+      "source": "storage/art_color/G172_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G173_C.IMG",
+      "source": "storage/art_color/G173_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G174_C.IMG",
+      "source": "storage/art_color/G174_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G176_C.IMG",
+      "source": "storage/art_color/G176_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G177_C.IMG",
+      "source": "storage/art_color/G177_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G178_C.IMG",
+      "source": "storage/art_color/G178_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G179_C.IMG",
+      "source": "storage/art_color/G179_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G180_C.IMG",
+      "source": "storage/art_color/G180_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G183_C.IMG",
+      "source": "storage/art_color/G183_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G184_C.IMG",
+      "source": "storage/art_color/G184_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G185_C.IMG",
+      "source": "storage/art_color/G185_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G186_C.IMG",
+      "source": "storage/art_color/G186_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G187_C.IMG",
+      "source": "storage/art_color/G187_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G188_C.IMG",
+      "source": "storage/art_color/G188_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G189_C.IMG",
+      "source": "storage/art_color/G189_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G190_C.IMG",
+      "source": "storage/art_color/G190_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G194_C.IMG",
+      "source": "storage/art_color/G194_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G195_C.IMG",
+      "source": "storage/art_color/G195_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G196_C.IMG",
+      "source": "storage/art_color/G196_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G197_C.IMG",
+      "source": "storage/art_color/G197_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G198_C.IMG",
+      "source": "storage/art_color/G198_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G199_C.IMG",
+      "source": "storage/art_color/G199_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G19_C.IMG",
+      "source": "storage/art_color/G19_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G203_C.IMG",
+      "source": "storage/art_color/G203_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G204_C.IMG",
+      "source": "storage/art_color/G204_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G205_C.IMG",
+      "source": "storage/art_color/G205_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G206_C.IMG",
+      "source": "storage/art_color/G206_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G207_C.IMG",
+      "source": "storage/art_color/G207_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G208_C.IMG",
+      "source": "storage/art_color/G208_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G210_C.IMG",
+      "source": "storage/art_color/G210_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G211_C.IMG",
+      "source": "storage/art_color/G211_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G213_C.IMG",
+      "source": "storage/art_color/G213_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G214_C.IMG",
+      "source": "storage/art_color/G214_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G215_C.IMG",
+      "source": "storage/art_color/G215_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G216_C.IMG",
+      "source": "storage/art_color/G216_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G217_C.IMG",
+      "source": "storage/art_color/G217_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G218_C.IMG",
+      "source": "storage/art_color/G218_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G219_C.IMG",
+      "source": "storage/art_color/G219_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G220_C.IMG",
+      "source": "storage/art_color/G220_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G221_C.IMG",
+      "source": "storage/art_color/G221_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G222_C.IMG",
+      "source": "storage/art_color/G222_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G223_C.IMG",
+      "source": "storage/art_color/G223_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G224_C.IMG",
+      "source": "storage/art_color/G224_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G226_C.IMG",
+      "source": "storage/art_color/G226_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G227_C.IMG",
+      "source": "storage/art_color/G227_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G228_C.IMG",
+      "source": "storage/art_color/G228_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G229_C.IMG",
+      "source": "storage/art_color/G229_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G22_C.IMG",
+      "source": "storage/art_color/G22_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G230_C.IMG",
+      "source": "storage/art_color/G230_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G231_C.IMG",
+      "source": "storage/art_color/G231_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G232_C.IMG",
+      "source": "storage/art_color/G232_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G234_C.IMG",
+      "source": "storage/art_color/G234_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G235_C.IMG",
+      "source": "storage/art_color/G235_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G236_C.IMG",
+      "source": "storage/art_color/G236_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G237_C.IMG",
+      "source": "storage/art_color/G237_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G238_C.IMG",
+      "source": "storage/art_color/G238_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G239_C.IMG",
+      "source": "storage/art_color/G239_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G240_C.IMG",
+      "source": "storage/art_color/G240_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G242_C.IMG",
+      "source": "storage/art_color/G242_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G243_C.IMG",
+      "source": "storage/art_color/G243_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G244_C.IMG",
+      "source": "storage/art_color/G244_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G245_C.IMG",
+      "source": "storage/art_color/G245_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G246_C.IMG",
+      "source": "storage/art_color/G246_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G247_C.IMG",
+      "source": "storage/art_color/G247_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G248_C.IMG",
+      "source": "storage/art_color/G248_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G24_C.IMG",
+      "source": "storage/art_color/G24_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G34_C.IMG",
+      "source": "storage/art_color/G34_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G3_C.IMG",
+      "source": "storage/art_color/G3_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G51_C.IMG",
+      "source": "storage/art_color/G51_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G54_C.IMG",
+      "source": "storage/art_color/G54_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G56_C.IMG",
+      "source": "storage/art_color/G56_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G69_C.IMG",
+      "source": "storage/art_color/G69_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G6_C.IMG",
+      "source": "storage/art_color/G6_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G74_C.IMG",
+      "source": "storage/art_color/G74_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G78_C.IMG",
+      "source": "storage/art_color/G78_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G80_C.IMG",
+      "source": "storage/art_color/G80_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G83_C.IMG",
+      "source": "storage/art_color/G83_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G84_C.IMG",
+      "source": "storage/art_color/G84_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G8_C.IMG",
+      "source": "storage/art_color/G8_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/G99_C.IMG",
+      "source": "storage/art_color/G99_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/GRAVE_C.IMG",
+      "source": "storage/art_color/GRAVE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/GROUPS.DAT",
+      "source": "storage/art_color/GROUPS.dat"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/GUTSY_C.IMG",
+      "source": "storage/art_color/GUTSY_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_B_C.IMG",
+      "source": "storage/art_color/HD_B_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_C_C.IMG",
+      "source": "storage/art_color/HD_C_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_D_C.IMG",
+      "source": "storage/art_color/HD_D_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_G_C.IMG",
+      "source": "storage/art_color/HD_G_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_J_C.IMG",
+      "source": "storage/art_color/HD_J_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_K_C.IMG",
+      "source": "storage/art_color/HD_K_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_L_C.IMG",
+      "source": "storage/art_color/HD_L_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_O_C.IMG",
+      "source": "storage/art_color/HD_O_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_R_C.IMG",
+      "source": "storage/art_color/HD_R_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_S_C.IMG",
+      "source": "storage/art_color/HD_S_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_T_C.IMG",
+      "source": "storage/art_color/HD_T_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_U_C.IMG",
+      "source": "storage/art_color/HD_U_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_V_C.IMG",
+      "source": "storage/art_color/HD_V_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_W_C.IMG",
+      "source": "storage/art_color/HD_W_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_X_C.IMG",
+      "source": "storage/art_color/HD_X_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_Y_C.IMG",
+      "source": "storage/art_color/HD_Y_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HD_Z_C.IMG",
+      "source": "storage/art_color/HD_Z_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/HUNTER_C.IMG",
+      "source": "storage/art_color/HUNTER_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/IN_0_C.IMG",
+      "source": "storage/art_color/IN_0_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/IN_1_C.IMG",
+      "source": "storage/art_color/IN_1_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/IN_2_C.IMG",
+      "source": "storage/art_color/IN_2_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/I_STIM_C.IMG",
+      "source": "storage/art_color/I_STIM_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/JOSHUA_C.IMG",
+      "source": "storage/art_color/JOSHUA_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/LEAVE_C.IMG",
+      "source": "storage/art_color/LEAVE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MANTIS2_C.IMG",
+      "source": "storage/art_color/MANTIS2_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MANTIS3_C.IMG",
+      "source": "storage/art_color/MANTIS3_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MEC_AC_C.IMG",
+      "source": "storage/art_color/MEC_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MEC_FT_C.IMG",
+      "source": "storage/art_color/MEC_FT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MEC_SI_C.IMG",
+      "source": "storage/art_color/MEC_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MEC_SL_C.IMG",
+      "source": "storage/art_color/MEC_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MEC_ST_C.IMG",
+      "source": "storage/art_color/MEC_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/MEC_WK_C.IMG",
+      "source": "storage/art_color/MEC_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/NIGHTCAMPC_C.IMG",
+      "source": "storage/art_color/NIGHTCAMPC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/NIGHTCAMPZ_C.IMG",
+      "source": "storage/art_color/NIGHTCAMPZ_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/NIGHTCAMP_C.IMG",
+      "source": "storage/art_color/NIGHTCAMP_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/NIGHT_C.IMG",
+      "source": "storage/art_color/NIGHT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/PITT_C.IMG",
+      "source": "storage/art_color/PITT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RAIDBG_C.IMG",
+      "source": "storage/art_color/RAIDBG_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD0_02_C.IMG",
+      "source": "storage/art_color/RD0_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD0_06_C.IMG",
+      "source": "storage/art_color/RD0_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD0_09_C.IMG",
+      "source": "storage/art_color/RD0_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD0_13_C.IMG",
+      "source": "storage/art_color/RD0_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD0_17_C.IMG",
+      "source": "storage/art_color/RD0_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD0_23_C.IMG",
+      "source": "storage/art_color/RD0_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD1_02_C.IMG",
+      "source": "storage/art_color/RD1_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD1_06_C.IMG",
+      "source": "storage/art_color/RD1_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD1_09_C.IMG",
+      "source": "storage/art_color/RD1_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD1_13_C.IMG",
+      "source": "storage/art_color/RD1_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD1_17_C.IMG",
+      "source": "storage/art_color/RD1_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD1_23_C.IMG",
+      "source": "storage/art_color/RD1_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD2_02_C.IMG",
+      "source": "storage/art_color/RD2_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD2_06_C.IMG",
+      "source": "storage/art_color/RD2_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD2_09_C.IMG",
+      "source": "storage/art_color/RD2_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD2_13_C.IMG",
+      "source": "storage/art_color/RD2_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD2_17_C.IMG",
+      "source": "storage/art_color/RD2_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RD2_23_C.IMG",
+      "source": "storage/art_color/RD2_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE0_06_C.IMG",
+      "source": "storage/art_color/RE0_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE0_09_C.IMG",
+      "source": "storage/art_color/RE0_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE0_13_C.IMG",
+      "source": "storage/art_color/RE0_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE0_17_C.IMG",
+      "source": "storage/art_color/RE0_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE0_23_C.IMG",
+      "source": "storage/art_color/RE0_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE1_02_C.IMG",
+      "source": "storage/art_color/RE1_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE1_06_C.IMG",
+      "source": "storage/art_color/RE1_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE1_09_C.IMG",
+      "source": "storage/art_color/RE1_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE1_13_C.IMG",
+      "source": "storage/art_color/RE1_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE1_17_C.IMG",
+      "source": "storage/art_color/RE1_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE1_23_C.IMG",
+      "source": "storage/art_color/RE1_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE2_02_C.IMG",
+      "source": "storage/art_color/RE2_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE2_06_C.IMG",
+      "source": "storage/art_color/RE2_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE2_09_C.IMG",
+      "source": "storage/art_color/RE2_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE2_13_C.IMG",
+      "source": "storage/art_color/RE2_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE2_17_C.IMG",
+      "source": "storage/art_color/RE2_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RE2_23_C.IMG",
+      "source": "storage/art_color/RE2_23_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RF_05_C.IMG",
+      "source": "storage/art_color/RF_05_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RF_08_C.IMG",
+      "source": "storage/art_color/RF_08_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RF_10_C.IMG",
+      "source": "storage/art_color/RF_10_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RF_18_C.IMG",
+      "source": "storage/art_color/RF_18_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RF_21_C.IMG",
+      "source": "storage/art_color/RF_21_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/ROX_AC_C.IMG",
+      "source": "storage/art_color/ROX_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/ROX_FT_C.IMG",
+      "source": "storage/art_color/ROX_FT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/ROX_SI_C.IMG",
+      "source": "storage/art_color/ROX_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/ROX_SL_C.IMG",
+      "source": "storage/art_color/ROX_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/ROX_ST_C.IMG",
+      "source": "storage/art_color/ROX_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/ROX_WK_C.IMG",
+      "source": "storage/art_color/ROX_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RP_02_C.IMG",
+      "source": "storage/art_color/RP_02_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RP_06_C.IMG",
+      "source": "storage/art_color/RP_06_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RP_09_C.IMG",
+      "source": "storage/art_color/RP_09_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RP_13_C.IMG",
+      "source": "storage/art_color/RP_13_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/RP_17_C.IMG",
+      "source": "storage/art_color/RP_17_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S01_C.IMG",
+      "source": "storage/art_color/S01_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S03N_C.IMG",
+      "source": "storage/art_color/S03N_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S03_C.IMG",
+      "source": "storage/art_color/S03_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S04_C.IMG",
+      "source": "storage/art_color/S04_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S05_C.IMG",
+      "source": "storage/art_color/S05_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S07N_C.IMG",
+      "source": "storage/art_color/S07N_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S07_C.IMG",
+      "source": "storage/art_color/S07_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S08_C.IMG",
+      "source": "storage/art_color/S08_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S10_C.IMG",
+      "source": "storage/art_color/S10_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S11_C.IMG",
+      "source": "storage/art_color/S11_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S12_C.IMG",
+      "source": "storage/art_color/S12_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S14N_C.IMG",
+      "source": "storage/art_color/S14N_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S14_C.IMG",
+      "source": "storage/art_color/S14_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S15N_C.IMG",
+      "source": "storage/art_color/S15N_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S15_C.IMG",
+      "source": "storage/art_color/S15_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S16N_C.IMG",
+      "source": "storage/art_color/S16N_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S16_C.IMG",
+      "source": "storage/art_color/S16_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S18_C.IMG",
+      "source": "storage/art_color/S18_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S19N_C.IMG",
+      "source": "storage/art_color/S19N_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S19_C.IMG",
+      "source": "storage/art_color/S19_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S20_C.IMG",
+      "source": "storage/art_color/S20_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S21_C.IMG",
+      "source": "storage/art_color/S21_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S22_C.IMG",
+      "source": "storage/art_color/S22_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S51_C.IMG",
+      "source": "storage/art_color/S51_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/S52_C.IMG",
+      "source": "storage/art_color/S52_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCAV_C.IMG",
+      "source": "storage/art_color/SCAV_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCORPIONL_C.IMG",
+      "source": "storage/art_color/SCORPIONL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCV_AC_C.IMG",
+      "source": "storage/art_color/SCV_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCV_FT_C.IMG",
+      "source": "storage/art_color/SCV_FT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCV_SI_C.IMG",
+      "source": "storage/art_color/SCV_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCV_SL_C.IMG",
+      "source": "storage/art_color/SCV_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCV_ST_C.IMG",
+      "source": "storage/art_color/SCV_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SCV_WK_C.IMG",
+      "source": "storage/art_color/SCV_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SH_L_C.IMG",
+      "source": "storage/art_color/SH_L_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SH_M_C.IMG",
+      "source": "storage/art_color/SH_M_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SH_S_C.IMG",
+      "source": "storage/art_color/SH_S_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SH_X_C.IMG",
+      "source": "storage/art_color/SH_X_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SM_BLADE_C.IMG",
+      "source": "storage/art_color/SM_BLADE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SM_GUN_C.IMG",
+      "source": "storage/art_color/SM_GUN_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/SM_ROCKET_C.IMG",
+      "source": "storage/art_color/SM_ROCKET_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STL_AC_C.IMG",
+      "source": "storage/art_color/STL_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STL_FT_C.IMG",
+      "source": "storage/art_color/STL_FT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STL_SI_C.IMG",
+      "source": "storage/art_color/STL_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STL_SL_C.IMG",
+      "source": "storage/art_color/STL_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STL_ST_C.IMG",
+      "source": "storage/art_color/STL_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STL_WK_C.IMG",
+      "source": "storage/art_color/STL_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/STRANGER_C.IMG",
+      "source": "storage/art_color/STRANGER_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/TRD_AC_C.IMG",
+      "source": "storage/art_color/TRD_AC_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/TRD_FT_C.IMG",
+      "source": "storage/art_color/TRD_FT_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/TRD_SI_C.IMG",
+      "source": "storage/art_color/TRD_SI_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/TRD_SL_C.IMG",
+      "source": "storage/art_color/TRD_SL_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/TRD_ST_C.IMG",
+      "source": "storage/art_color/TRD_ST_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/TRD_WK_C.IMG",
+      "source": "storage/art_color/TRD_WK_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/WANDER_C.IMG",
+      "source": "storage/art_color/WANDER_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/WL_BOW_C.IMG",
+      "source": "storage/art_color/WL_BOW_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/WL_CLUB_C.IMG",
+      "source": "storage/art_color/WL_CLUB_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/WL_KNIFE_C.IMG",
+      "source": "storage/art_color/WL_KNIFE_C.img"
+    },
+    {
+      "pipboy": "HOLO/ZIONTRAIL/ART_COLOR/YAOGUAIL_C.IMG",
+      "source": "storage/art_color/YAOGUAIL_C.img"
     }
   ],
   "storageOptional": []
