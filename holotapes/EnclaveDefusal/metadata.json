@@ -1,0 +1,34 @@
+{
+  "id": "hamdefus",
+  "name": "ARMED! Enclave Protocol",
+  "author": "@joemto20-tech",
+  "version": "1.0.0",
+  "description": "A fictional timed tile-routing puzzle for the Pip-Boy.",
+  "icon": "storage/HAMDEFUS.img",
+  "previews": [
+    "previews/BOOT.png",
+    "previews/SETUP.png",
+    "previews/COUNTDOWN.png",
+    "previews/PUZZLE.png"
+  ],
+  "type": "game",
+  "readme": "README.md",
+  "storage": [
+    {
+      "pipboy": "HOLO/HAMDEFUS/APP.JS",
+      "source": "storage/APP.ts"
+    },
+    {
+      "pipboy": "HOLO/HAMDEFUS/RENDER.BIN",
+      "source": "storage/RENDER.c"
+    }
+  ],
+  "storageOptional": [
+    {
+      "pipboy": "HOLO/HAMDEFUS/EMERGENCY.AVI",
+      "source": "optional/EMERGENCY.avi",
+      "label": "Emergency intro video",
+      "sizeKB": 109
+    }
+  ]
+}

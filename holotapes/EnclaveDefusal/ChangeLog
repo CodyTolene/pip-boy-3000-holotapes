@@ -1,0 +1,6 @@
+1.0.0 (2026-12-31)
+- Initial public release.
+- Timed tile-routing puzzle with configurable timer and three grids.
+- Enclave-inspired intro, cosmetic motion status and stock UI sounds.
+- Full-color native renderer with partial LCD redraws.
+- Centered branding on setup and active play, with flanking status indicators.
