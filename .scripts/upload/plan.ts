@@ -41,6 +41,26 @@ export interface UploadFile {
   source: string;
 }
 
+/**
+ * The `files` list of the `.info` file. A file in a subfolder of the
+ * holotape's folder (`HOLO/MYAPP/ART/S07.IMG`) is listed as that subfolder
+ * with a trailing slash (`HOLO/MYAPP/ART/`), once, in place of every file in
+ * it. The OS reads every `.info` file into memory to build the ITEMS > MISC
+ * list, and one that names hundreds of files runs it out of memory.
+ */
+export function infoFileList(devicePaths: string[]): string[] {
+  const listed: string[] = [];
+  for (const devicePath of devicePaths) {
+    const parts = devicePath.split('/');
+    const entry =
+      parts[0] === 'HOLO' && parts.length > 3
+        ? `${parts.slice(0, 3).join('/')}/`
+        : devicePath;
+    if (!listed.includes(entry)) listed.push(entry);
+  }
+  return listed;
+}
+
 /** Everything one upload writes, in order. The `.info` file is last. */
 export interface UploadPlan {
   /** Every file including the `.info` file. */
@@ -215,7 +235,7 @@ export async function createUploadPlan(
       id,
       name,
       version: metadata.version ?? '0.0.0',
-      files: files.map((file) => file.devicePath).join(','),
+      files: infoFileList(files.map((file) => file.devicePath)).join(','),
       src: stripLeadingSlash(
         appEntry?.pipboy ?? `HOLO/${id.toUpperCase()}/APP.JS`,
       ),

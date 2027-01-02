@@ -90,6 +90,10 @@ What it does:
    size check only, and the output says so.
 6. Writes `APPINFO/<ID>.info` (`id`, `name`, `version`, `files`, `src`, `icon`)
    last, then reboots the device so the holotape registers under ITEMS > MISC.
+   In `files`, a file in a subfolder of the holotape's folder is listed as that
+   subfolder (`HOLO/MYAPP/ART/`), once, in place of every file in it. The OS
+   reads every `.info` file to build that page, and one naming hundreds of files
+   runs it out of memory.
 
 The commands are the ones pip-boy.com sends for its own installs. Files a
 previous upload wrote that the holotape no longer lists are left on the SD card.

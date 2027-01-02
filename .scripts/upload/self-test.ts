@@ -35,6 +35,7 @@ import { crc32 } from 'node:zlib';
 
 import { PipBoyDevice, type SerialLink } from './device.ts';
 import { describePrinted, tidyForLog } from './log.ts';
+import { infoFileList } from './plan.ts';
 import {
   chunkBytes,
   encodeChunks,
@@ -535,6 +536,29 @@ async function testLog(): Promise<void> {
   log('the log leaves the contents of the files out');
 }
 
+function testInfoFileList(): void {
+  // Files in a subfolder of the holotape's folder are listed as the folder,
+  // once; files beside APP.JS and files outside HOLO/ are listed as they are.
+  assert.deepEqual(
+    infoFileList([
+      'HOLO/MYAPP/APP.JS',
+      'HOLO/MYAPP/ART/S07.IMG',
+      'HOLO/MYAPP/ART/S08.IMG',
+      'HOLO/MYAPP/ART/DEEP/S09.IMG',
+      'HOLO/MYAPP/SFX/WIN.WAV',
+      'HOLO/MYAPP/DATA.JSON',
+      'APPINFO/MYAPP.IMG',
+    ]),
+    [
+      'HOLO/MYAPP/APP.JS',
+      'HOLO/MYAPP/ART/',
+      'HOLO/MYAPP/SFX/',
+      'HOLO/MYAPP/DATA.JSON',
+      'APPINFO/MYAPP.IMG',
+    ],
+  );
+}
+
 function testMarkerParsing(): void {
   const marker = markerFor('abc');
   const payload = '{"ok":true,"value":{"a":"}{\\"","b":[1,2]}}';
@@ -560,6 +584,7 @@ function testMarkerParsing(): void {
 export async function runSelfTest(): Promise<void> {
   process.stdout.write('Upload self-test (no serial port is opened)\n');
   testMarkerParsing();
+  testInfoFileList();
   await testConnection();
   await testLog();
   await testRoundTrip();
